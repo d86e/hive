@@ -3,6 +3,7 @@ import path from "node:path";
 import { runInherit } from "./exec.js";
 import { resolveCore } from "./route.js";
 import { syncAgentsMd } from "./agents-md.js";
+import { installClaudeHook } from "./hooks.js";
 
 const ROLE_FILES = ["queen", "coder", "tester"];
 
@@ -36,6 +37,9 @@ export function init(repo, { force = false, quiet = false } = {}) {
     const wrote = writeIfMissing(target, fs.readFileSync(template(path.join("roles", role + ".md")), "utf8"), force);
     steps.push({ label: ".hive/roles/" + role + ".md", code: 0, note: wrote ? "created" : "kept" });
   }
+
+  const claude = installClaudeHook(repo);
+  steps.push({ label: ".claude/settings.json (hive guard)", code: 0, note: claude.note });
 
   const agentsBlock = fs.readFileSync(template("AGENTS.md"), "utf8");
   const agents = syncAgentsMd(repo, agentsBlock);

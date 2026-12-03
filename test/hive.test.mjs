@@ -99,3 +99,41 @@ test("an unknown command exits 2", () => {
   const { dir, env } = fixture();
   assert.equal(hive(dir, env, ["wibble"]).status, 2);
 });
+test("init installs a hive guard PreToolUse hook, once", () => {
+  const { dir, env } = fixture();
+  hive(dir, env, ["init"]);
+  const file = path.join(dir, ".claude", "settings.json");
+  const first = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.equal(first.hooks.PreToolUse.length, 1);
+  assert.equal(first.hooks.PreToolUse[0].matcher, "Write|Edit|MultiEdit");
+  assert.equal(first.hooks.PreToolUse[0].hooks[0].command, "hive guard --from-stdin");
+
+  hive(dir, env, ["init"]);
+  const second = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.equal(second.hooks.PreToolUse.length, 1);
+});
+
+test("the guard hook merges into settings an owner already wrote", () => {
+  const { dir, env } = fixture();
+  fs.mkdirSync(path.join(dir, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude", "settings.json"), JSON.stringify({
+    permissions: { allow: ["Bash(git status)"] },
+    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo bash" }] }] },
+  }, null, 2) + "\n");
+
+  hive(dir, env, ["init"]);
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude", "settings.json"), "utf8"));
+  assert.deepEqual(settings.permissions.allow, ["Bash(git status)"]);
+  assert.equal(settings.hooks.PreToolUse.length, 2);
+  assert.equal(settings.hooks.PreToolUse[0].matcher, "Bash");
+  assert.equal(settings.hooks.PreToolUse[1].matcher, "Write|Edit|MultiEdit");
+});
+
+test("doctor reports the guard hook, and warns without it", () => {
+  const { dir, env } = fixture();
+  const before = hive(dir, env, ["doctor"]);
+  assert.match(before.stdout, /warn guard hook/);
+  hive(dir, env, ["init"]);
+  const after = hive(dir, env, ["doctor"]);
+  assert.match(after.stdout, /ok   guard hook/);
+});

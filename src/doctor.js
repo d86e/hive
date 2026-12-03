@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { capture } from "./exec.js";
 import { resolveCore } from "./route.js";
+import { checkClaudeHook } from "./hooks.js";
 
 export function doctor(repo) {
   const checks = [];
@@ -31,6 +32,9 @@ export function doctor(repo) {
     hook = path.resolve(repo, hookPath.stdout.trim());
     add("pre-commit hook", fs.existsSync(hook), fs.existsSync(hook) ? hook : "missing (run moc init)");
   }
+
+  const claude = checkClaudeHook(repo);
+  add("guard hook", claude.ok, claude.detail);
 
   for (const check of checks) process.stdout.write((check.ok ? "ok   " : "warn ") + check.name.padEnd(18) + check.detail + "\n");
   return checks.every((check) => check.ok) ? 0 : 1;
