@@ -134,6 +134,31 @@ content outside the markers is never touched; the block is replaced in place.
 | **A board** | agents, task lanes, event tail — read-only. |
 | **One entry point** | `hive init` wires everything; every subcommand routes to the tool that owns it. |
 
+## Inside DSH
+
+DSH Web has a **Hive** tab next to the conversation (labelled 蜂群 in Chinese). It is a
+separate plugin, `dsh-hive-panel`, and the Hive you already know still applies; five
+things change:
+
+- **The repository follows the Session.** The tab reads the working directory of the
+  Session it is open in. Two Sessions in the same repository read the same refs and see
+  the same board — Queen mode is the exception, it is per Session.
+- **An uninitialised repository can be set up from the UI.** With no `refs/hive/v1`
+  yet, the tab offers *Initialise Hive* and runs `hive init` in that repository. It
+  needs the plugin's `writable` setting on.
+- **The initialising Session becomes the Queen.** After a successful init from the
+  tab, that Session loads `.hive/roles/queen.md` and plans only: it splits goals into cards, it does not
+  edit code or commit. `/queen off` returns it to normal work; other Sessions are not
+  affected.
+- **Commands run under the Session's sandbox and a fixed allowlist.** Every button maps
+  to one fixed CLI action with validated arguments; it runs through DSH's command
+  execution layer, so the sandbox policy, output caps and cancellation apply. The
+  browser never sends a shell command.
+- **The resident work belongs to the DSH service.** With `dsh-hive-runner` installed, a
+  supervisor inside the DSH service keeps taking ready cards while the UI is closed. No
+  launchd job and no separate panel process or port: the tab is a same-origin route in
+  DSH itself, and the standalone `hive-panel` (7717) is optional.
+
 ## Commands
 
 | Command | Goes to |
