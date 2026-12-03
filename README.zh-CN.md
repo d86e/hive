@@ -132,15 +132,67 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | **看板** | agent、任务泳道、事件尾巴——只读。 |
 | **一个入口** | `hive init` 接好一切；每个子命令路由到拥有它的工具。 |
 
-## 在 DSH 里
+## 模式 A —— 装进 DSH：常驻蜂群 + 面板
 
-DSH Web 的会话旁边有一个 **Hive / 蜂群** 标签页，看的就是当前会话所在仓库的 Hive 状态。从 DSH 里用时，有五点不同：
+前置：Node ≥ 22，DSH 桌面版以服务方式常驻。
 
-- **仓库跟着会话走。** 标签页读它所在会话的工作目录；同一个仓库开多个会话，读到的是同一批 refs、同一块看板。女王模式例外，它按会话算。
-- **没初始化的仓库可以在界面上初始化。** `refs/hive/v1` 还不存在时，标签页显示「初始化 Hive」按钮，点一下就在该仓库执行 `hive init`（需要插件开启写操作）。
-- **执行初始化的会话会进入女王模式。** 从标签页初始化成功后，该会话加载 `.hive/roles/queen.md`，只拆卡不写代码、不提交；`/queen off` 退出，其他会话不受影响。
-- **命令走会话的 sandbox 和固定白名单。** 每个按钮对应一个固定的 CLI 动作，参数逐项校验后经 DSH 的命令执行层运行，sandbox 策略、输出上限和取消都生效；浏览器不发送命令行。
-- **常驻执行归 DSH 服务。** 装了 `dsh-hive-runner` 后，DSH 服务里的 supervisor 会持续接 ready 卡，界面关掉也照跑；不需要 launchd，也不需要另起面板服务或端口——标签页本身就是 DSH 里的一条同源路由，独立的 `hive-panel`（7717）是可选的。
+1. **装五个 CLI。** `@d86e/hive` 是入口（`init`、`roles` 和所有子命令），`hive-consensus` 管租约与看板，`hive-tasks` 管任务卡，`hive-runner` 跑一轮，`merge-on-commit` 在提交时做三方合并：
+```bash
+npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
+```
+
+2. **初始化仓库。** 依次执行 moc、consensus、tasks 的初始化，然后写入 `.hive/roles.yaml`、角色契约、钩子和 `AGENTS.md` 区块：
+```bash
+hive init
+```
+
+3. **手动把两个插件加进** `~/.dsh/profiles/desktop/package.json`（DSH 管理这个文件），然后 `cd ~/.dsh/profiles/desktop && pnpm install`：
+```diff
+   "dependencies": {
++    "dsh-hive-panel": "^0.1.2",
++    "dsh-hive-runner": "^0.6.0",
+   },
+   "dsh": { "profile": { "bundles": [
++    "dsh-hive-panel",
++    "dsh-hive-runner"
+   ] } }
+```
+
+4. **配置同一个 profile 的 `cordis.patch.yml`**，二进制写绝对路径——DSH 宿主进程不继承你的 shell PATH：
+```yaml
+- id: hive-panel
+  name: dsh-hive-panel
+  config: { writable: true, bins: { hive: /abs/hive, tasks: /abs/hive-tasks, run: /abs/hive-run, moc: /abs/moc } }
+- id: hive-runner
+  name: dsh-hive-runner
+  config: { repos: [/abs/your-repo] }
+```
+然后完全退出 DSH 桌面版再启动——刷新页面不够（之后每次改配置也一样）。用源码 checkout 的话，第 3 步把版本换成 `link:/path/to/...`。
+
+5. **用起来。** 打开该仓库的会话 → **Hive / 蜂群** 标签 → 自动进入女王模式，或点「让女王接管」 → 在输入框说目标 → 女王拆卡 → 智能体自动接卡 → 面板看进度；每个角色的并发在面板里改（默认 5，0 表示暂停该角色）。仓库跟着会话走，没初始化的仓库可以在标签页里初始化，女王模式按会话算（`/queen off` 退出），面板命令走会话的 sandbox。只有 DSH 进程在跑，蜂群才会继续执行——关掉就停，已认领的卡在租约过期后回到看板。
+
+**最小 5 分钟清单：** 装 CLI → `hive init` → profile 加两行 → `pnpm install` → 配 `bins` 和 `repos` → 重启 DSH → 打开 Hive 标签说一个目标。
+
+## 模式 B —— 和 Claude Code 配合：让它当执行者
+
+`hive init` 还给 Claude Code 装了两道闸。
+
+1. **`.claude/settings.json` 里的 PreToolUse 钩子。** 每次 `Write`/`Edit`/`MultiEdit` 之前，Claude Code 都会跑 `hive guard`；路径被别的 agent 持有时 hive 以 exit 2 退出，工具调用被阻止，模型能看到原因。这是防并发覆盖的第一道闸。
+2. **pre-commit 钩子，由 merge-on-commit 接管。** 提交时把基于旧版本的改动三方合并进本次提交，而不是静默覆盖别人的修改——第二道闸，hive 自己的租约检查链在它前面。**不要用 `--no-verify` 绕过**：那会跳过提交时的两道检查。
+
+两种用法：
+
+- **（a）你自己在 Claude Code 里干活。** 钩子会在你碰每个路径时替你拿租约，别人持有时把你挡下来。先给闸门一个稳定身份：`export HIVE_AGENT=you`。
+- **（b）让 Claude Code 当执行器。** 把卡片排进队列，用一轮执行驱动：
+```bash
+hive tasks add --title "add token refresh" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
+hive run --once --agent w1 --adapter claude
+```
+`--adapter claude` 让 `claude -p` 当执行器（角色在 `.hive/roles.yaml` 里写了 `adapter` 时以角色为准），需要 `claude` CLI 在 PATH 上。
+
+**和模式 A 的差别：** 没有常驻 supervisor，也没有面板；靠 `hive tasks ready/claim/done` 和 `hive run` 推进，你不敲命令时不会有东西自己动。
+
+**最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一张卡 → `hive tasks ready` → `hive run --once --adapter claude`。
 
 ## 命令
 

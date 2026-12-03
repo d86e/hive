@@ -134,30 +134,67 @@ content outside the markers is never touched; the block is replaced in place.
 | **A board** | agents, task lanes, event tail — read-only. |
 | **One entry point** | `hive init` wires everything; every subcommand routes to the tool that owns it. |
 
-## Inside DSH
+## Mode A — the resident swarm inside DSH
 
-DSH Web has a **Hive** tab next to the conversation (labelled 蜂群 in Chinese). It is a
-separate plugin, `dsh-hive-panel`, and the Hive you already know still applies; five
-things change:
+Node ≥ 22 and DSH Desktop running as a service.
 
-- **The repository follows the Session.** The tab reads the working directory of the
-  Session it is open in. Two Sessions in the same repository read the same refs and see
-  the same board — Queen mode is the exception, it is per Session.
-- **An uninitialised repository can be set up from the UI.** With no `refs/hive/v1`
-  yet, the tab offers *Initialise Hive* and runs `hive init` in that repository. It
-  needs the plugin's `writable` setting on.
-- **The initialising Session becomes the Queen.** After a successful init from the
-  tab, that Session loads `.hive/roles/queen.md` and plans only: it splits goals into cards, it does not
-  edit code or commit. `/queen off` returns it to normal work; other Sessions are not
-  affected.
-- **Commands run under the Session's sandbox and a fixed allowlist.** Every button maps
-  to one fixed CLI action with validated arguments; it runs through DSH's command
-  execution layer, so the sandbox policy, output caps and cancellation apply. The
-  browser never sends a shell command.
-- **The resident work belongs to the DSH service.** With `dsh-hive-runner` installed, a
-  supervisor inside the DSH service keeps taking ready cards while the UI is closed. No
-  launchd job and no separate panel process or port: the tab is a same-origin route in
-  DSH itself, and the standalone `hive-panel` (7717) is optional.
+1. **Install the five CLIs.** `@d86e/hive` is the entry point (`init`, `roles`, every subcommand), `hive-consensus` owns leases and the board, `hive-tasks` owns cards, `hive-runner` runs one round, `merge-on-commit` merges at commit time:
+```bash
+npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
+```
+
+2. **Initialise the repository.** moc, consensus and tasks run in order, then `.hive/roles.yaml`, the role contracts, the hooks and the `AGENTS.md` block are written:
+```bash
+hive init
+```
+
+3. **Add both plugins** by hand to `~/.dsh/profiles/desktop/package.json` (DSH manages that file), then `cd ~/.dsh/profiles/desktop && pnpm install`:
+```diff
+   "dependencies": {
++    "dsh-hive-panel": "^0.1.2",
++    "dsh-hive-runner": "^0.6.0",
+   },
+   "dsh": { "profile": { "bundles": [
++    "dsh-hive-panel",
++    "dsh-hive-runner"
+   ] } }
+```
+
+4. **Configure the same profile's `cordis.patch.yml`** with absolute binary paths — the DSH host does not inherit your shell PATH:
+```yaml
+- id: hive-panel
+  name: dsh-hive-panel
+  config: { writable: true, bins: { hive: /abs/hive, tasks: /abs/hive-tasks, run: /abs/hive-run, moc: /abs/moc } }
+- id: hive-runner
+  name: dsh-hive-runner
+  config: { repos: [/abs/your-repo] }
+```
+Then quit DSH Desktop completely and start it again — a page refresh is not enough. From checkouts, use `link:/path/to/...` instead of a version in step 3.
+
+5. **Work the board.** Open a Session in the repository → **Hive** tab (蜂群) → queen mode is automatic, or click **Let the Queen take over** → type the goal in the input box → the queen writes cards → workers claim them → watch the board; per-role concurrency is set in the panel (default 5, 0 pauses a role). The repository follows the Session, an uninitialised repository can be initialised from the tab, queen mode is per Session (`/queen off` exits), and panel commands run under the Session's sandbox. Only the running DSH process advances the swarm: quit it and work stops, and claimed cards return to the board when their lease expires.
+
+**Five-minute checklist:** install the CLIs → `hive init` → the two profile lines → `pnpm install` → `bins` and `repos` → restart DSH → open the Hive tab and state one goal.
+
+## Mode B — Claude Code as the executor
+
+`hive init` also teaches Claude Code two gates.
+
+1. **A PreToolUse hook in `.claude/settings.json`.** Before every `Write`/`Edit`/`MultiEdit`, Claude Code runs `hive guard`; when another agent holds a lease on that path hive exits 2, the tool call is blocked and the model sees why. This is the first gate against concurrent overwrites.
+2. **The pre-commit hook, handled by merge-on-commit.** At commit time a stale edit is three-way merged into the commit instead of silently overwriting someone else's change — the second gate, with hive's own lease check chained in front of it. Never use `--no-verify`: it skips both commit-time checks.
+
+Two ways to work:
+
+- **(a) You work inside Claude Code.** The hook claims paths as you touch them and makes you wait when someone else holds one. Give the gate a stable identity first: `export HIVE_AGENT=you`.
+- **(b) Claude Code is the executor.** Queue cards and let one round drive them:
+```bash
+hive tasks add --title "add token refresh" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
+hive run --once --agent w1 --adapter claude
+```
+`--adapter claude` makes `claude -p` the executor (an `adapter` set on a role in `.hive/roles.yaml` wins), and the `claude` CLI must be on PATH.
+
+**Different from mode A:** no resident supervisor, no panel. You move work with `hive tasks ready/claim/done` and `hive run`; nothing advances while you are not running a command.
+
+**Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one card → `hive tasks ready` → `hive run --once --adapter claude`.
 
 ## Commands
 
