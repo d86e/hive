@@ -15,6 +15,10 @@
   idempotent --force, contract preservation, comment/quote/indent preservation, inline
   flow maps, custom prompt paths, and the git/.hive environment errors.
 
+### Published
+
+- npm: `@d86e/hive@0.2.0` on 2026-12-04.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
