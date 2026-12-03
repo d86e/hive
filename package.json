@@ -1,7 +1,7 @@
 {
   "name": "@d86e/hive",
-  "version": "0.1.4",
-  "description": "One entry point for a Hive swarm: init, run, tasks, board, commit, stats, doctor and plan, routing to the four tools.",
+  "version": "0.2.0",
+  "description": "One entry point for a Hive swarm: init, roles, run, tasks, board, commit, stats, doctor and plan, routing to the four tools.",
   "type": "module",
   "bin": {
     "hive": "bin/hive.js"

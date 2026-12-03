@@ -2,6 +2,7 @@ import { spawnInherit } from "./exec.js";
 import { doctor } from "./doctor.js";
 import { init } from "./init.js";
 import { resolveCore, route } from "./route.js";
+import { roles } from "./roles.js";
 
 const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -10,6 +11,7 @@ const USAGE = [
   "",
   "USAGE",
   "  hive init [--force]              wire the three tools and write .hive/roles",
+  "  hive roles <list|add|rm> ...     inspect or change roles in .hive/roles.yaml",
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
   "  hive run [--once] ...            one round of agent work",
   "  hive plan --goal \"...\" [--apply]  the queen writes plan.json",
@@ -39,6 +41,7 @@ export async function main(argv) {
 
   if (first === "init") return init(repo, { force: rest.includes("--force") });
   if (first === "doctor") return doctor(repo);
+  if (first === "roles") return roles(rest, repo);
 
   const routed = route(argv);
   if (!routed) {

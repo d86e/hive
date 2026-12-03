@@ -137,6 +137,7 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | 命令 | 去向 |
 | --- | --- |
 | `hive init [--force]` | 三个 init、`.hive/roles.yaml`、角色契约 |
+| `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive tasks <cmd>` | add、ready、next、claim、done、fail、retry、block、renew、plan、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
 | `hive plan --goal ... [--apply]` | 蜂皇写 plan.json；`--apply` 才创建卡片 |
@@ -145,6 +146,27 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | `hive stats [--since 24h]` | 卡片与执行的聚合 |
 | `hive panel [--port 7717]` | 只读看板 |
 | `hive doctor` | git、HEAD、二进制、task ref、角色、钩子 |
+
+## 角色
+
+`.hive/roles.yaml` 是这个 umbrella 唯一拥有的文件，把角色映射到 runner 使用的设置：
+
+```yaml
+queen:
+  adapter: dsh
+  model: deepseek-pro
+  prompt: .hive/roles/queen.md
+```
+
+`adapter` 是编码宿主（`dsh`、`claude`、`codex`；runner 默认 `dsh`），`model` 传给适配器，`prompt` 是契约文件，从仓库根解析，注入到卡片提示的开头。也接受行内映射（`queen: { model: deepseek-pro }`）。
+
+| 命令 | 做什么 |
+| --- | --- |
+| `hive roles list [--json]` | 名字、adapter、model，以及契约文件是否存在 |
+| `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--force]` | 新建角色和 `.hive/roles/<name>.md`；`--force` 更新已有角色并重写契约 |
+| `hive roles rm <name> [--keep-file]` | 从 yaml 删除角色；契约文件保留，`--keep-file` 静默提示 |
+
+`add` 校验名字（`^[a-z][a-z0-9-]{1,31}$`），`--force` 下逐字节幂等。文件由一个面向行的子集解析器读写——没有 YAML 依赖——所以未被改动的行的注释、缩进和引号都会保留。
 
 ## 它拒绝成为什么
 

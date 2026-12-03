@@ -1,10 +1,10 @@
 # Hive umbrella contract
 
-Status: 0.1.0.
+Status: 0.2.0.
 
 ## 1. Scope
 
-The umbrella owns no state. It scaffolds configuration and routes subcommands.
+The umbrella owns no state beyond the role configuration it scaffolds. It writes `.hive/roles.yaml`, scaffolds the role contracts and routes subcommands.
 
 ## 2. init
 
@@ -19,7 +19,25 @@ hive init [--force]
 
 Existing role files are kept; --force rewrites them. Exit 1 if any init step fails.
 
-## 3. Routing
+## 3. roles
+
+```
+hive roles list [--json]
+hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--force]
+hive roles rm <name> [--keep-file]
+```
+
+`.hive/roles.yaml` maps a role name to `adapter`, `model` and `prompt` (the contract file,
+resolved from the repository root); inline flow maps are accepted. `list` reports name,
+adapter, model and whether the prompt file exists. `add` upserts one role entry and writes
+`.hive/roles/<name>.md`; names match `^[a-z][a-z0-9-]{1,31}$` and a duplicate is an error
+unless `--force` rewrites the entry and its contract. `rm` deletes the entry but keeps the
+contract file, unless `--keep-file` silences the hint. The parser is a zero-dependency,
+line-oriented subset of YAML; unchanged lines keep their comments, indentation and quotes.
+Exit 2 for argument errors (bad name, duplicate, unknown option), exit 1 outside git or
+without `.hive` (run `hive init` first).
+
+## 4. Routing
 
 | Subcommand | Core |
 | --- | --- |
@@ -32,17 +50,17 @@ Existing role files are kept; --force rewrites them. Exit 1 if any init step fai
 
 Arguments and the exit code are passed through unchanged.
 
-## 4. Binary resolution
+## 5. Binary resolution
 
 env override -> node_modules/<pkg> -> PATH. Overrides: HIVE_TASKS_BIN, HIVE_BIN,
 HIVE_RUN_BIN, MOC_BIN, HIVE_PANEL_BIN.
 
-## 5. doctor
+## 6. doctor
 
 Checks: git repository, HEAD, the four binaries, the task ref, roles.yaml, the pre-commit
 hook. Exit 1 when any check warns.
 
-## 6. Non-goals
+## 7. Non-goals
 
 - No state, no database, no daemon.
 - No reimplementation of the underlying commands.

@@ -139,6 +139,7 @@ content outside the markers is never touched; the block is replaced in place.
 | Command | Goes to |
 | --- | --- |
 | `hive init [--force]` | the three inits, `.hive/roles.yaml`, role contracts |
+| `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive tasks <cmd>` | add, ready, next, claim, done, fail, retry, block, renew, plan, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
 | `hive plan --goal ... [--apply]` | the queen writes plan.json; `--apply` creates the cards |
@@ -147,6 +148,27 @@ content outside the markers is never touched; the block is replaced in place.
 | `hive stats [--since 24h]` | cards and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |
 | `hive doctor` | git, HEAD, binaries, the task ref, roles, the hook |
+
+## Roles
+
+`.hive/roles.yaml` is the one file the umbrella owns. It maps a role to the settings the runner uses:
+
+```yaml
+queen:
+  adapter: dsh
+  model: deepseek-pro
+  prompt: .hive/roles/queen.md
+```
+
+`adapter` is the coding host (`dsh`, `claude`, `codex`; the runner defaults to `dsh`), `model` is passed to the adapter, and `prompt` is the contract file, resolved from the repository root and injected at the top of the card prompt. Inline maps (`queen: { model: deepseek-pro }`) are accepted too.
+
+| Command | What it does |
+| --- | --- |
+| `hive roles list [--json]` | name, adapter, model and whether the contract file exists |
+| `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--force]` | create a role and `.hive/roles/<name>.md`; `--force` updates an existing role and rewrites its contract |
+| `hive roles rm <name> [--keep-file]` | drop the role from the yaml; the contract is kept, `--keep-file` silences the hint |
+
+`add` validates names (`^[a-z][a-z0-9-]{1,31}$`) and is byte-idempotent with `--force`. The file is read and written by a line-oriented subset parser — no YAML dependency — so comments, indentation and quoting in lines it does not change are preserved.
 
 ## What it refuses to be
 
