@@ -668,9 +668,9 @@ scenario("scenario 8: a packed install brings its cores and init resolves them f
   }
   // merge-on-commit owns the commit path: it needs the portable npx fallback.
   assert.match(mocHook, /npx --yes /, "the merge-on-commit hook needs a portable npx fallback");
-  // The announce-only consensus hook must never download a CLI while committing.
-  assert.doesNotMatch(consensusHook, /npx/, "the announce-only hook must not fetch a CLI per commit");
-  assert.match(consensusHook, /pre-commit announcement skipped/, "the announce-only hook skips instead of blocking");
+  // The announce-only consensus hook uses the same resolution chain, npx last.
+  assert.match(consensusHook, /npx --yes hive-consensus@latest hook pre-commit/, "the consensus hook needs the same npx fallback as merge-on-commit");
+  assert.match(consensusHook, /pre-commit announcement skipped/, "the announce-only hook skips (with a reason) instead of blocking");
   assert.match(mocHook, /node_modules\/\.bin\/moc/);
   assert.match(consensusHook, /node_modules\/\.bin\/hive/);
 
