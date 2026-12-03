@@ -1,0 +1,56 @@
+import { spawnInherit } from "./exec.js";
+import { doctor } from "./doctor.js";
+import { init } from "./init.js";
+import { resolveCore, route } from "./route.js";
+
+const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+
+const USAGE = [
+  "hive " + VERSION,
+  "",
+  "USAGE",
+  "  hive init [--force]              wire the three tools and write .hive/roles",
+  "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
+  "  hive run [--once] ...            one round of agent work",
+  "  hive plan --goal \"...\" [--apply]  the queen writes plan.json",
+  "  hive board | mode | claim | release | renew | verdict | learn | recall | events",
+  "  hive commit ...                  merge-on-commit",
+  "  hive stats [--since 24h] [--json]",
+  "  hive panel [--port 7717]         the read-only board",
+  "  hive doctor                      check the wiring",
+  "",
+  "ENVIRONMENT",
+  "  HIVE_TASKS_BIN, HIVE_BIN, HIVE_RUN_BIN, MOC_BIN, HIVE_PANEL_BIN",
+].join("\n");
+
+export async function main(argv) {
+  const [first, ...rest] = argv;
+
+  if (!first || first === "help" || first === "--help" || first === "-h") {
+    process.stdout.write(USAGE + "\n");
+    return 0;
+  }
+  if (first === "--version" || first === "-V" || first === "version") {
+    process.stdout.write(VERSION + "\n");
+    return 0;
+  }
+
+  const repo = process.cwd();
+
+  if (first === "init") return init(repo, { force: rest.includes("--force") });
+  if (first === "doctor") return doctor(repo);
+
+  const routed = route(argv);
+  if (!routed) {
+    process.stderr.write("hive: unknown command: " + first + "\n\n" + USAGE + "\n");
+    return 2;
+  }
+
+  const binary = resolveCore(routed.core, repo);
+  try {
+    return await spawnInherit(binary.command, [...binary.args, ...routed.args], { cwd: repo });
+  } catch (error) {
+    process.stderr.write("hive: cannot run " + routed.core + " (" + binary.command + "): " + error.message + "\n");
+    return 127;
+  }
+}

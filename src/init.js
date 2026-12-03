@@ -1,0 +1,48 @@
+import fs from "node:fs";
+import path from "node:path";
+import { runInherit } from "./exec.js";
+import { resolveCore } from "./route.js";
+
+const ROLE_FILES = ["queen", "coder", "tester"];
+
+function template(name) {
+  return path.resolve(import.meta.dirname, "..", "templates", name);
+}
+
+function writeIfMissing(target, content, force) {
+  if (fs.existsSync(target) && !force) return false;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, content);
+  return true;
+}
+
+export function init(repo, { force = false, quiet = false } = {}) {
+  const steps = [];
+  const stateDir = path.join(repo, ".hive");
+
+  for (const [name, label] of [["commit", "merge-on-commit"], ["board", "hive-consensus"], ["tasks", "hive-tasks"]]) {
+    const binary = resolveCore(name, repo);
+    const code = runInherit(binary.command, [...binary.args, "init"], { cwd: repo });
+    steps.push({ label: label + " init", code });
+  }
+
+  const rolesPath = path.join(stateDir, "roles.yaml");
+  const wroteRoles = writeIfMissing(rolesPath, fs.readFileSync(template("roles.yaml"), "utf8"), force);
+  steps.push({ label: ".hive/roles.yaml", code: wroteRoles ? 0 : 0, note: wroteRoles ? "created" : "kept" });
+
+  for (const role of ROLE_FILES) {
+    const target = path.join(stateDir, "roles", role + ".md");
+    const wrote = writeIfMissing(target, fs.readFileSync(template(path.join("roles", role + ".md")), "utf8"), force);
+    steps.push({ label: ".hive/roles/" + role + ".md", code: 0, note: wrote ? "created" : "kept" });
+  }
+
+  if (!quiet) {
+    for (const step of steps) {
+      process.stdout.write((step.code === 0 ? "ok   " : "fail ") + step.label + (step.note ? " (" + step.note + ")" : "") + "\n");
+    }
+    process.stdout.write("\nnext: hive-tasks add --title \"first task\" --role coder --scope <path>\n");
+    process.stdout.write("      hive board\n");
+  }
+
+  return steps.some((step) => step.code !== 0) ? 1 : 0;
+}

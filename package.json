@@ -1,0 +1,42 @@
+{
+  "name": "@thf85/hive",
+  "version": "0.1.0",
+  "description": "One entry point for a Hive swarm: init, run, tasks, board, commit, stats, doctor and plan, routing to the four tools.",
+  "type": "module",
+  "bin": {
+    "hive": "bin/hive.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "README.md",
+    "README.zh-CN.md",
+    "SPEC.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "git",
+    "agents",
+    "swarm",
+    "cli",
+    "hive",
+    "multi-agent"
+  ],
+  "license": "MIT",
+  "author": "Tommy <thf85@qq.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/d86e/hive.git"
+  },
+  "bugs": {
+    "url": "https://github.com/d86e/hive/issues"
+  },
+  "homepage": "https://github.com/d86e/hive#readme"
+}

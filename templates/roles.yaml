@@ -1,0 +1,11 @@
+# Hive roles: each one maps to an adapter, a model and a contract file.
+# Uncomment model/adapter when you want per-role routing.
+queen:
+  prompt: .hive/roles/queen.md
+coder:
+  prompt: .hive/roles/coder.md
+tester:
+  prompt: .hive/roles/tester.md
+# architect:
+#   model: deepseek-pro
+#   prompt: .hive/roles/architect.md
