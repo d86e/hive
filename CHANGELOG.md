@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.3] - 2026-12-04
+
+### Added
+
+- `@d86e/hive` declares hive-consensus, hive-tasks, hive-runner and merge-on-commit as
+  dependencies (not optional): `npx @d86e/hive init` now installs the four CLIs with the
+  umbrella and works without a global install.
+- resolveCore gained a tier before PATH: after the repository's node_modules it resolves
+  the umbrella's own installed dependencies, both when npm nests them under the package
+  and when it hoists them next to it in the same node_modules (the npx cache layout).
+- `hive hook ...` routes to hive-consensus, so an installed git hook that finds `hive` on
+  PATH (the router) reaches the consensus gate instead of exiting 2.
+
+### Tests
+
+- 5 unit tests for binary resolution: env override, repository node_modules, nested
+  umbrella dependency, hoisted umbrella dependency (npx cache), and the PATH fallback
+  (including the anti-recursion names for board and commit).
+- e2e scenario 8: npm-packs all five local packages, installs the tarballs into a scratch
+  project, and asserts the packaged `init` wires all three tools from its own
+  node_modules with portable hooks and the full .hive scaffold.
+
 ## [0.2.2] - 2026-12-04
 
 ### Added

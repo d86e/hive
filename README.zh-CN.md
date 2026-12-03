@@ -8,7 +8,7 @@
 
 没有服务端。没有数据库。没有守护进程。没有 SDK。
 
-3,679 行零依赖 JavaScript · 5 个工具 · 55 个测试 · 35+ 个命令 · 零运行时依赖
+5 个自家 CLI · 35+ 个命令 · 零第三方依赖
 
 [![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
@@ -27,7 +27,10 @@
 npx @d86e/hive init
 ```
 
-它会装好提交钩子、协调用的 ref 和角色契约，然后打印它接了什么。给蜂群一件活：
+它会装好提交钩子、协调用的 ref 和角色契约，然后打印它接了什么。四个核心 CLI 是
+`@d86e/hive` 的 dependencies，npx 会把它们和主包一起装好；`init` 解析每个核心时先看
+主包自带的 `node_modules`、再看 `PATH`，所以旧版本的全局命令抢不走 npx 装下的版本。
+全程不需要全局安装。给蜂群一件活：
 
 ```bash
 hive tasks add --title "auth 改成对象入参" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
@@ -73,7 +76,7 @@ refs/hive/v1/mode     free，或者流水线红着时的 freeze
 | 租约是效率，合并是正确性 | 漏掉一次租约也不会写坏仓库 |
 | 冲突带着标记提交，而不是阻塞 | 队列从不等一个人 |
 | 执行器跑完一轮就退出 | 没有守护进程、没有监督树、没有卡住的进程 |
-| 零运行时依赖 | 没有供应链、没有安装步骤、没有版本矩阵 |
+| 主包只依赖自家 CLI | npx 一次装上五个；没有第三方供应链 |
 
 ## 为什么不要控制面
 
@@ -233,7 +236,7 @@ queen:
 ## 怎样算生效
 
 `npm run test:e2e` 是验收闸门：七个场景，真实 git + 真实 CLI 二进制，在一次性临时仓库里跑（不 mock），
-一个场景一个临时目录。七条全过才算 Hive 可用：
+一个场景一个临时目录。八条全过才算 Hive 可用：
 
 1. **互斥认领** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径和 `hive guard` 都退出 2
    并指出 A；A 自己跑 `hive guard` 退出 0（自持放行）。
@@ -251,6 +254,9 @@ queen:
    目标阶段，而不是把卡判死。
 7. **reopen** —— `done` 卡 reopen 回 `pending` 且 attempt + 1；`--review-of` 的评审卡
    fail 时上游卡被 reopen。
+8. **打包安装** —— 五个本地同级仓库分别 npm pack 后装进一个临时工程；装出来的
+   `@d86e/hive` 自带四个核心 CLI 依赖，它的 `init` 只用主包自己的 node_modules
+   就把空仓库接好，钩子可移植，`.hive` 脚手架完整（`PATH` 上没有全局安装）。
 
 默认找同级 checkout，也可以显式指定二进制；只需要真实 CLI，不需要安装：
 

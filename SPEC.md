@@ -1,6 +1,6 @@
 # Hive umbrella contract
 
-Status: 0.2.0.
+Status: 0.2.3.
 
 ## 1. Scope
 
@@ -47,6 +47,7 @@ without `.hive` (run `hive init` first).
 | tasks | hive-tasks |
 | run, plan | hive-runner |
 | board, mode, claim, release, renew, verdict, learn, recall, events, status | hive-consensus |
+| hook | hive-consensus (internal: invoked by the installed git hook) |
 | commit | merge-on-commit |
 | stats | hive-tasks stats |
 | panel | hive-panel |
@@ -55,8 +56,15 @@ Arguments and the exit code are passed through unchanged.
 
 ## 5. Binary resolution
 
-env override -> node_modules/<pkg> -> PATH. Overrides: HIVE_TASKS_BIN, HIVE_BIN,
-HIVE_RUN_BIN, MOC_BIN, HIVE_PANEL_BIN.
+env override -> the repository's node_modules/<pkg> -> the umbrella's own installed
+dependencies -> PATH. Overrides: HIVE_TASKS_BIN, HIVE_BIN, HIVE_RUN_BIN, MOC_BIN,
+HIVE_PANEL_BIN.
+
+The umbrella declares hive-consensus, hive-tasks, hive-runner and merge-on-commit as
+dependencies (not optional). npm installs them with the umbrella, nested under the package
+or hoisted next to it in the same node_modules; both layouts are resolved, which is what
+makes `npx @d86e/hive init` work without a global install. The umbrella's own dependencies
+are tried before PATH so a stale global command cannot shadow the versions npx installed.
 
 ## 6. doctor
 

@@ -8,7 +8,7 @@
 
 No server. No database. No daemon. No SDK.
 
-3,679 lines of dependency-free JavaScript · 5 tools · 55 tests · 35+ commands · zero runtime dependencies
+5 first-party CLIs · 35+ commands · zero third-party dependencies
 
 [![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
@@ -27,7 +27,11 @@ In a project you already have under git:
 npx @d86e/hive init
 ```
 
-This installs the commit hook, the coordination refs and the role contracts, then prints what it wired. Give the swarm something to do:
+This installs the commit hook, the coordination refs and the role contracts, then prints what it wired.
+The four core CLIs are declared as dependencies of `@d86e/hive`, so npx installs them
+together with the umbrella; `init` resolves each core from the umbrella's own
+`node_modules` before `PATH`, so a stale global install cannot shadow the versions npx
+brought. Nothing is installed globally. Give the swarm something to do:
 
 ```bash
 hive tasks add --title "auth takes an object" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
@@ -73,7 +77,7 @@ That is the entire database. Every mutation is a compare-and-swap on one ref, so
 | Leases are efficiency, merge is correctness | a missed lease cannot corrupt the repository |
 | Conflicts are committed, not blocked | the queue never waits for a human |
 | The runner exits after one round | no daemon, no supervision tree, no stuck process |
-| Zero runtime dependencies | no supply chain, no install step, no version matrix |
+| The umbrella depends only on its own CLIs | npx installs all five together; no third-party supply chain |
 
 ## Why not a control plane
 
@@ -234,9 +238,9 @@ queen:
 
 ## How to know it works
 
-`npm run test:e2e` is the acceptance gate: seven scenarios, real git and the real CLI
+`npm run test:e2e` is the acceptance gate: eight scenarios, real git and the real CLI
 binaries in throwaway repositories (no mocks), one temporary repository per
-scenario. Hive counts as working only when all seven pass:
+scenario. Hive counts as working only when all eight pass:
 
 1. **Mutual exclusion** — `hive claim src/a.ts` exits 0 for A; the same claim and `hive guard` from B
    exit 2 and name A; A's own `hive guard` exits 0, so the holder is never blocked.
@@ -254,6 +258,10 @@ scenario. Hive counts as working only when all seven pass:
    rewinds to its target instead of failing the card.
 7. **Reopen** — a `done` card reopens to `pending` with attempt + 1; a failed `--review-of` card
    reopens its upstream card.
+8. **Packaging** — every local sibling is npm-packed and installed into a scratch project;
+   the packed `@d86e/hive` carries the four core CLIs as dependencies, and its `init` wires
+   a fresh repository from the umbrella's own node_modules with portable hooks and the full
+   `.hive` scaffold (no global install on `PATH`).
 
 The suite finds the sibling checkouts by default and accepts explicit binaries;
 it needs the real CLIs, no install step:

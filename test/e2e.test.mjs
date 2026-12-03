@@ -14,13 +14,15 @@ import { fileURLToPath } from "node:url";
  * temporary repository and is deleted when it finishes.
  *
  * Binary resolution mirrors the contract in SPEC.md section 5: an explicit
- * override, then a sibling checkout, then PATH. The override names are specific
- * to this suite so they cannot collide with the router's own HIVE_* variables.
+ * override, the repository's node_modules, the umbrella's own installed
+ * dependencies, then PATH. The override names are specific to this suite so they
+ * cannot collide with the router's own HIVE_* variables.
  *
  * The umbrella router resolves its cores from node_modules/<pkg> first, so each
  * throwaway repository gets a local "install" made of symlinks to the real
- * checkouts. That is the same layout npm produces; the binaries that run are the
- * real ones, not shims.
+ * checkouts plus node_modules/.bin wrappers, the same layout npm produces. The
+ * installed hooks resolve their CLI from that .bin directory, so no test reaches
+ * for the network. The binaries that run are the real ones, not shims.
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -70,9 +72,9 @@ function packageRoot(bin) {
 // node, which is why the local install uses node_modules and the router resolves
 // them there.
 const CORE_PACKAGES = [
-  ["hive-consensus", CLIS.consensus],
-  ["hive-tasks", CLIS.tasks],
-  ["merge-on-commit", CLIS.moc],
+  ["hive-consensus", CLIS.consensus, ["hive-consensus", "hive"]],
+  ["hive-tasks", CLIS.tasks, ["hive-tasks"]],
+  ["merge-on-commit", CLIS.moc, ["moc"]],
 ];
 
 // Variables the router itself reads. They must not leak in from the caller's
@@ -184,17 +186,27 @@ function makeRepo(t, label) {
   assert.equal(init.status, 0, "git init failed in " + dir + "\n" + render(init));
   git(dir, ["config", "user.email", "e2e@hive.test"]);
   git(dir, ["config", "user.name", "Hive E2E"]);
+  fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n");
   fs.writeFileSync(path.join(dir, "base.txt"), "base\n");
   git(dir, ["add", "-A"]);
   git(dir, ["commit", "-qm", "base"]);
 
   const nodeModules = path.join(dir, "node_modules");
-  fs.mkdirSync(nodeModules, { recursive: true });
-  for (const [name, bin] of CORE_PACKAGES) {
+  const binDir = path.join(nodeModules, ".bin");
+  fs.mkdirSync(binDir, { recursive: true });
+  for (const [name, bin, commands] of CORE_PACKAGES) {
     const root = packageRoot(bin);
     if (!root) continue; // PATH fallback: the router resolves the bare command instead
     const target = path.join(nodeModules, name);
     if (!fs.existsSync(target)) fs.symlinkSync(root, target, "dir");
+    // npm links every bin entry into node_modules/.bin; the installed hooks look
+    // there before PATH, which keeps this suite offline and on the real CLIs.
+    for (const command of commands) {
+      const wrapper = path.join(binDir, command);
+      if (fs.existsSync(wrapper)) continue;
+      fs.writeFileSync(wrapper, "#!/bin/sh\nexec " + JSON.stringify(process.execPath) + " " + JSON.stringify(bin) + ' "$@"\n');
+      fs.chmodSync(wrapper, 0o755);
+    }
   }
 
   return dir;
@@ -357,12 +369,16 @@ test("scenario 5: two writers on different lines both survive, and the hook chai
   assert.match(hook, /merge-on-commit/, "pre-commit must install merge-on-commit");
   assert.match(hook, /pre-commit\.moc-previous/, "pre-commit must chain the hook it replaced");
   assert.ok(
-    hook.indexOf("pre-commit.moc-previous") < hook.indexOf("moc.js"),
+    hook.indexOf("pre-commit.moc-previous") < hook.indexOf("node_modules/.bin/moc"),
     "the previous (consensus) hook must run before merge-on-commit:\n" + hook,
   );
+  assert.match(hook, /npx --yes merge-on-commit@latest/, "the moc hook needs a portable npx fallback");
   const previous = path.join(hookDir, "pre-commit.moc-previous");
   assert.ok(fs.existsSync(previous), "previous hook backup missing");
-  assert.match(fs.readFileSync(previous, "utf8"), /# hive-consensus/, "the chained hook should be hive-consensus");
+  const chained = fs.readFileSync(previous, "utf8");
+  assert.match(chained, /# hive-consensus/, "the chained hook should be hive-consensus");
+  assert.match(chained, /node_modules\/\.bin\/hive/, "the chained hook must resolve hive at run time");
+  assert.doesNotMatch(chained, /\/Users\//, "the chained hook must not embed a machine path");
 
   // Both writers start from the same base file.
   fs.writeFileSync(path.join(dir, "index.js"), "L1\nL2\nL3\n");
@@ -510,3 +526,122 @@ test("scenario 7: reopen restores a card, and a failed review reopens its upstre
   assert.match(upstreamAfter.reason || "", /test failed/, "the reopen reason should record the review failure");
   assert.ok(refExists(dir, "refs/hive/v1/tasks"), "the task ref must still exist");
 });
+
+// ---------------------------------------------------------------------------
+// 8. Packaging: "npx @d86e/hive init" must bring its four dependency CLIs and
+//    wire the repository from its own node_modules, without a global install.
+//    Simulated before publishing: npm pack every local sibling, install the
+//    tarballs into a scratch project, then run that CLI against a fresh repo.
+// ---------------------------------------------------------------------------
+test("scenario 8: a packed install brings its cores and init resolves them from its own node_modules", { timeout: 300_000 }, (t) => {
+  const siblings = [
+    path.join(SIBLINGS, "hive"),
+    path.join(SIBLINGS, "hive-consensus"),
+    path.join(SIBLINGS, "hive-tasks"),
+    path.join(SIBLINGS, "hive-runner"),
+    path.join(SIBLINGS, "merge-on-commit"),
+  ];
+  if (!siblings.every((dir) => fs.existsSync(path.join(dir, "package.json")))) {
+    t.skip("sibling package checkouts are not present");
+    return;
+  }
+
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "hive-pack-"));
+  t.after(() => fs.rmSync(work, { recursive: true, force: true }));
+  const packs = path.join(work, "packs");
+  const install = path.join(work, "install");
+  fs.mkdirSync(packs, { recursive: true });
+  fs.mkdirSync(install, { recursive: true });
+
+  const run = (command, args, options = {}) => {
+    const result = spawnSync(command, args, {
+      cwd: options.cwd || work,
+      encoding: "utf8",
+      env: baseEnv(options.env),
+    });
+    if (result.status !== 0 && !options.allowFail) {
+      assert.fail(command + " " + args.join(" ") + " failed\n" + render({ status: result.status, stdout: result.stdout || "", stderr: result.stderr || "" }));
+    }
+    return result;
+  };
+
+  // The tarballs stand in for the published versions of all five packages.
+  const dependencies = {};
+  for (const source of siblings) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(source, "package.json"), "utf8"));
+    run("npm", ["pack", "--silent", "--pack-destination", packs], { cwd: source });
+    const tarball = path.join(packs, manifest.name.replace(/^@/, "").replace("/", "-") + "-" + manifest.version + ".tgz");
+    assert.ok(fs.existsSync(tarball), "npm pack did not produce " + tarball);
+    dependencies[manifest.name] = "file:" + tarball;
+  }
+  fs.writeFileSync(
+    path.join(install, "package.json"),
+    JSON.stringify({ name: "hive-e2e-install", private: true, dependencies }, null, 2) + "\n",
+  );
+  run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: install });
+
+  // The packaged umbrella declares the four cores, and npm installed them all.
+  const umbrella = JSON.parse(fs.readFileSync(path.join(install, "node_modules", "@d86e", "hive", "package.json"), "utf8"));
+  for (const name of ["hive-consensus", "hive-tasks", "hive-runner", "merge-on-commit"]) {
+    assert.ok(umbrella.dependencies && umbrella.dependencies[name], "@d86e/hive must depend on " + name);
+    assert.ok(fs.existsSync(path.join(install, "node_modules", name, "package.json")), name + " was not installed with the umbrella");
+  }
+
+  const repo = path.join(work, "repo");
+  fs.mkdirSync(repo);
+  fs.writeFileSync(path.join(repo, ".gitignore"), "node_modules/\n");
+  const initGit = git(repo, ["init", "-q", "-b", "main"], { allowFail: true });
+  assert.equal(initGit.status, 0, "git init failed\n" + render(initGit));
+  git(repo, ["config", "user.email", "e2e@hive.test"]);
+  git(repo, ["config", "user.name", "Hive E2E"]);
+  fs.writeFileSync(path.join(repo, "base.txt"), "base\n");
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-qm", "base"]);
+
+  // PATH has node and git but no global Hive command: every core has to come
+  // from the umbrella's own node_modules.
+  const pathEnv = [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
+  const init = spawnSync(process.execPath, [path.join(install, "node_modules", "@d86e", "hive", "bin", "hive.js"), "init"], {
+    cwd: repo,
+    encoding: "utf8",
+    env: baseEnv({ PATH: pathEnv }),
+  });
+  assert.equal(init.status, 0, "packaged init failed\n" + render({ status: init.status, stdout: init.stdout || "", stderr: init.stderr || "" }));
+  const stdout = init.stdout || "";
+  for (const label of ["hive-consensus init", "hive-tasks init", "merge-on-commit init"]) {
+    assert.ok(stdout.includes("ok   " + label), "init step failed: " + label + "\n" + stdout);
+  }
+
+  // Hooks are portable: nothing from this machine, and a run-time fallback chain.
+  const hookDir = path.join(repo, ".git", "hooks");
+  const mocHook = fs.readFileSync(path.join(hookDir, "pre-commit"), "utf8");
+  const consensusHookPath = path.join(hookDir, "pre-commit.moc-previous");
+  assert.ok(fs.existsSync(consensusHookPath), "merge-on-commit did not chain the consensus hook");
+  const consensusHook = fs.readFileSync(consensusHookPath, "utf8");
+  const forbidden = [process.execPath, install, fs.realpathSync(install), repo, fs.realpathSync(repo)];
+  for (const [label, hook] of [["merge-on-commit", mocHook], ["hive-consensus", consensusHook]]) {
+    assert.doesNotMatch(hook, /\/Users\//, label + " hook embeds a home directory:\n" + hook);
+    assert.doesNotMatch(hook, /\.nvm/, label + " hook embeds an nvm path:\n" + hook);
+    assert.doesNotMatch(hook, /--no-install/, label + " hook must not use --no-install");
+    assert.match(hook, /npx --yes /, label + " hook needs a portable npx fallback");
+    assert.match(hook, /node_modules\/\.bin\//, label + " hook must prefer a repository install");
+    for (const value of forbidden) {
+      assert.ok(!hook.includes(value), label + " hook embeds a machine path (" + value + "):\n" + hook);
+    }
+  }
+  assert.match(mocHook, /node_modules\/\.bin\/moc/);
+  assert.match(consensusHook, /node_modules\/\.bin\/hive/);
+
+  // Everything init promises to scaffold is there, including the portable
+  // install record written by hive-consensus.
+  assert.ok(fs.existsSync(path.join(repo, ".hive", "roles.yaml")));
+  for (const role of ["queen", "coder", "tester"]) {
+    assert.ok(fs.existsSync(path.join(repo, ".hive", "roles", role + ".md")), role + " role file missing");
+  }
+  const record = JSON.parse(fs.readFileSync(path.join(repo, ".hive", "config.json"), "utf8"));
+  assert.equal(record.hive, "hive-consensus");
+  assert.doesNotMatch(JSON.stringify(record), /\/Users\//);
+  assert.ok(fs.existsSync(path.join(repo, ".claude", "settings.json")));
+  assert.match(fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8"), /hive-consensus:start/);
+});
+

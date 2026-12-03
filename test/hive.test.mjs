@@ -4,8 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 const CLI = path.resolve(import.meta.dirname, "..", "bin", "hive.js");
+const SOURCE_ROUTE = path.resolve(import.meta.dirname, "..", "src", "route.js");
+const CORE_ENV = ["HIVE_TASKS_BIN", "HIVE_BIN", "HIVE_RUN_BIN", "MOC_BIN", "HIVE_PANEL_BIN"];
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-cli-"));
@@ -138,4 +141,108 @@ test("doctor reports the guard hook, and warns without it", () => {
   hive(dir, env, ["init"]);
   const after = hive(dir, env, ["doctor"]);
   assert.match(after.stdout, /ok   guard hook/);
+});
+
+// ---------------------------------------------------------------------------
+// Binary resolution: env -> repository node_modules -> this package's own
+// installed dependencies -> PATH. The last two exist so `npx @d86e/hive init`
+// works without a global install, and so a stale global command never shadows
+// the versions the umbrella was installed with.
+// ---------------------------------------------------------------------------
+
+/** Build a fake install of this package, with dependencies in either layout. */
+function fakeInstall({ nested = [], hoisted = [] } = {}) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hive-install-"));
+  const packageRoot = path.join(tmp, "node_modules", "@d86e", "hive");
+  fs.mkdirSync(path.join(packageRoot, "src"), { recursive: true });
+  fs.copyFileSync(SOURCE_ROUTE, path.join(packageRoot, "src", "route.js"));
+  fs.writeFileSync(path.join(packageRoot, "package.json"), JSON.stringify({ name: "@d86e/hive", type: "module" }) + "\n");
+
+  const stub = (base, [pkg, bin]) => {
+    const file = path.join(base, pkg, bin);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "// stub\n");
+    return file;
+  };
+  let nestedBin = null;
+  for (const entry of nested) nestedBin = stub(path.join(packageRoot, "node_modules"), entry);
+  let hoistedBin = null;
+  for (const entry of hoisted) hoistedBin = stub(path.join(tmp, "node_modules"), entry);
+
+  const route = import(pathToFileURL(path.join(packageRoot, "src", "route.js")).href);
+  return { tmp, nestedBin, hoistedBin, route };
+}
+
+function scrubCoreEnv() {
+  for (const key of CORE_ENV) delete process.env[key];
+  return () => {
+    for (const key of CORE_ENV) delete process.env[key];
+  };
+}
+
+test("resolveCore finds a dependency hoisted next to the umbrella (npx cache layout)", async () => {
+  const restore = scrubCoreEnv();
+  try {
+    const install = fakeInstall({ hoisted: [["hive-tasks", path.join("bin", "hive-tasks.js")]] });
+    const route = await install.route;
+    const result = route.resolveCore("tasks", fs.mkdtempSync(path.join(os.tmpdir(), "hive-empty-")));
+    assert.equal(result.command, process.execPath);
+    assert.equal(fs.realpathSync(result.args[0]), fs.realpathSync(install.hoistedBin), "the installed dependency must be used, not PATH");
+  } finally {
+    restore();
+  }
+});
+
+test("resolveCore finds a dependency nested in the umbrella's node_modules", async () => {
+  const restore = scrubCoreEnv();
+  try {
+    const install = fakeInstall({ nested: [["hive-tasks", path.join("bin", "hive-tasks.js")]] });
+    const route = await install.route;
+    const result = route.resolveCore("tasks", fs.mkdtempSync(path.join(os.tmpdir(), "hive-empty-")));
+    assert.equal(fs.realpathSync(result.args[0]), fs.realpathSync(install.nestedBin));
+  } finally {
+    restore();
+  }
+});
+
+test("the repository's node_modules beats the umbrella's own dependencies", async () => {
+  const restore = scrubCoreEnv();
+  try {
+    const install = fakeInstall({ hoisted: [["hive-tasks", path.join("bin", "hive-tasks.js")]] });
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hive-repo-"));
+    const repoBin = path.join(repo, "node_modules", "hive-tasks", "bin", "hive-tasks.js");
+    fs.mkdirSync(path.dirname(repoBin), { recursive: true });
+    fs.writeFileSync(repoBin, "// repo install\n");
+    const result = (await install.route).resolveCore("tasks", repo);
+    assert.equal(fs.realpathSync(result.args[0]), fs.realpathSync(repoBin));
+  } finally {
+    restore();
+  }
+});
+
+test("the env override wins over every node_modules candidate", async () => {
+  const restore = scrubCoreEnv();
+  try {
+    const install = fakeInstall({ hoisted: [["hive-tasks", path.join("bin", "hive-tasks.js")]] });
+    process.env.HIVE_TASKS_BIN = "/custom/hive-tasks";
+    const result = (await install.route).resolveCore("tasks", fs.mkdtempSync(path.join(os.tmpdir(), "hive-empty-")));
+    assert.deepEqual(result, { command: "/custom/hive-tasks", args: [] });
+  } finally {
+    restore();
+  }
+});
+
+test("without an install resolveCore falls back to PATH command names, never to the router itself", async () => {
+  const restore = scrubCoreEnv();
+  try {
+    const install = fakeInstall();
+    const route = await install.route;
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hive-empty-"));
+    assert.deepEqual(route.resolveCore("tasks", repo), { command: "hive-tasks", args: [] });
+    assert.deepEqual(route.resolveCore("run", repo), { command: "hive-runner", args: [] });
+    assert.deepEqual(route.resolveCore("commit", repo), { command: "moc", args: [] });
+    assert.deepEqual(route.resolveCore("board", repo), { command: "hive-consensus", args: [] });
+  } finally {
+    restore();
+  }
 });

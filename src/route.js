@@ -9,14 +9,40 @@ const CORE = {
   panel: { env: "HIVE_PANEL_BIN", pkg: "hive-panel", bin: "bin/hive-panel.js" },
 };
 
-/** Resolve a core binary: env override, sibling node_modules, then PATH. */
+/**
+ * The cores this package depends on (they are declared in package.json, so npx
+ * installs them together with the umbrella). npm puts an installed package's
+ * dependencies either nested under the package or hoisted next to it in the
+ * same node_modules; both layouts are tried, so a plain install and an npx
+ * cache work the same way.
+ */
+function bundledCandidates(pkg, bin) {
+  const packageRoot = path.resolve(import.meta.dirname, "..");
+  const candidates = [path.join(packageRoot, "node_modules", pkg, bin)];
+
+  let installRoot = path.dirname(packageRoot);
+  if (path.basename(installRoot).startsWith("@")) installRoot = path.dirname(installRoot);
+  if (path.basename(installRoot) === "node_modules") candidates.push(path.join(installRoot, pkg, bin));
+
+  return candidates;
+}
+
+/**
+ * Resolve a core binary: env override, the repository's node_modules, the
+ * umbrella's own installed dependencies, then PATH.
+ *
+ * The umbrella's dependencies come before PATH on purpose: a stale global
+ * command must not shadow the versions this package was installed with.
+ */
 export function resolveCore(name, root = process.cwd()) {
   const entry = CORE[name];
   if (!entry) throw new Error("unknown core: " + name);
   if (process.env[entry.env]) return { command: process.env[entry.env], args: [] };
 
-  const local = path.join(root, "node_modules", entry.pkg, entry.bin);
-  if (fs.existsSync(local)) return { command: process.execPath, args: [local] };
+  const candidates = [path.join(root, "node_modules", entry.pkg, entry.bin), ...bundledCandidates(entry.pkg, entry.bin)];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return { command: process.execPath, args: [candidate] };
+  }
 
   // Never fall back to `hive` for the board core: the global `hive` bin is this
   // router, so spawning it would re-enter and recurse.
@@ -37,7 +63,9 @@ export function route(argv) {
   if (first === "panel") return { core: "panel", args: rest };
   if (first === "stats") return { core: "tasks", args: ["stats", ...rest] };
 
-  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "learn", "recall", "agents", "events", "status"];
+  // `hook` is the entry point git calls: the installed pre-commit hook may point
+  // at a `hive` on PATH, which can be this router, so it must reach hive-consensus.
+  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "learn", "recall", "agents", "events", "status", "hook"];
   if (consensus.includes(first)) return { core: "board", args: [first, ...rest] };
   return null;
 }
