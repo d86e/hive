@@ -250,8 +250,9 @@ queen:
 binaries in throwaway repositories (no mocks), one temporary repository per
 scenario. Hive counts as working only when all eight pass:
 
-1. **Overlapping announcements** — `hive claim src/a.ts` exits 0 for A; the same claim and `hive guard`
-   from B also exit 0 and report A as an overlap; nothing is refused.
+1. **Overlapping announcements** — `hive claim src/a.ts` exits 0 for A; the same claim from B also
+   exits 0 and reports A as an overlap; a `hive guard` from a third agent reports B; a commit lands
+   while the path is announced — nothing is refused.
 2. **TTL expiry** — an announcement taken with `--ttl 1s` is reported as an overlap while live
    and simply stops being reported after it expires (`sleep 1.4s`; B's claim still exits 0, now with no overlap).
 3. **Advisory freeze** — `hive mode freeze` pauses dispatch: a normal card claim is refused with the reason,

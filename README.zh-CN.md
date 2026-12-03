@@ -240,8 +240,8 @@ queen:
 `npm run test:e2e` 是验收闸门：八个场景，真实 git + 真实 CLI 二进制，在一次性临时仓库里跑（不 mock），
 一个场景一个临时目录。八条全过才算 Hive 可用：
 
-1. **重叠公告** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径和 `hive guard` 也退出 0，
-   并把 A 报成 overlap；没有任何一方被拒绝。
+1. **重叠公告** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径也退出 0，并把 A 报成
+   overlap；第三个 agent 的 `hive guard` 会把 B 报成 overlap；公告期间提交照常落地——没有任何一方被拒绝。
 2. **TTL 到期** —— `--ttl 1s` 的公告在有效期内会被报告为 overlap，过期后（`sleep 1.4s`）
    就不再被报告；B 的 `hive claim` 照样退出 0。
 3. **建议性 freeze** —— `hive mode freeze` 暂停派发：普通卡 claim 被拒绝并说明原因；

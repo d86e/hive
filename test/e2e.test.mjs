@@ -250,65 +250,74 @@ function doneCard(dir, id, agent, extra = []) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Mutual exclusion: one lease, one winner, and the holder may guard itself.
+// 1. Overlapping announcements: both agents succeed and the second sees an overlap.
 // ---------------------------------------------------------------------------
-scenario("scenario 1: a claim excludes another agent, guard refuses it, the holder passes", (t) => {
-  const dir = makeRepo(t, "exclusive");
-  const leaseRef = "refs/hive/v1/lease/src/a.ts/__key__";
+scenario("scenario 1: two agents announce one path, both succeed and the second sees the overlap", (t) => {
+  const dir = makeRepo(t, "announce");
+  const announcementRef = "refs/hive/v1/lease/src/a.ts/__key__";
 
-  const a = hive(dir, ["claim", "src/a.ts", "--task", "refactor auth"], { env: { HIVE_AGENT: "agent-A" } });
+  const a = hive(dir, ["claim", "src/a.ts", "--task", "refactor auth", "--json"], { env: { HIVE_AGENT: "agent-A" } });
   expectExit(a, 0, "A claim", dir);
-  assert.match(a.stdout, /granted agent-A src\/a\.ts/, "A claim should be granted\n" + render(a));
-  assert.ok(refExists(dir, leaseRef), "lease ref missing after A claim\nrefs: " + refsDump(dir));
+  assert.match(a.stdout, /"granted": true/, "A claim should be granted\n" + render(a));
+  assert.ok(refExists(dir, announcementRef), "announcement ref missing after A claim\nrefs: " + refsDump(dir));
   assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-A");
   assert.ok(refExists(dir, "refs/hive/v1/board/agent-A/__key__"), "board ref missing after A claim\nrefs: " + refsDump(dir));
 
-  const b = hive(dir, ["claim", "src/a.ts"], { env: { HIVE_AGENT: "agent-B" } });
-  expectExit(b, 2, "B claim", dir);
-  assert.match(b.stderr, /agent-A holds it/, "B claim should name the holder\n" + render(b));
-  assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-A", "B's refused claim must not steal the lease");
+  const b = hive(dir, ["claim", "src/a.ts", "--task", "polish", "--json"], { env: { HIVE_AGENT: "agent-B" } });
+  expectExit(b, 0, "B claim on an announced path", dir);
+  const overlap = parseJson(b, "B claim", dir);
+  assert.equal(overlap.granted, true, "an announcement never refuses another agent");
+  assert.equal(overlap.overlaps.length, 1, "B must see A's announcement as an overlap\n" + render(b));
+  assert.equal(overlap.overlaps[0].agent, "agent-A");
+  assert.match(b.stderr, /also announced by agent-A/, "B should report the overlapping announcer\n" + render(b));
+  assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-B", "the latest announcement is on the ref");
 
-  const guardB = hive(dir, ["guard", "src/a.ts"], { env: { HIVE_AGENT: "agent-B" } });
-  expectExit(guardB, 2, "B guard", dir);
-  assert.match(guardB.stderr, /agent-A holds it/, "B guard should name the holder\n" + render(guardB));
-  assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-A");
+  const guardB = hive(dir, ["guard", "src/a.ts", "--json"], { env: { HIVE_AGENT: "agent-C" } });
+  expectExit(guardB, 0, "guard on an announced path", dir);
+  assert.match(guardB.stderr, /also being written by agent-B/, "guard should report the overlap\n" + render(guardB));
+  assert.equal(parseJson(guardB, "C guard", dir).overlaps[0].agent, "agent-B");
 
-  const guardA = hive(dir, ["guard", "src/a.ts"], { env: { HIVE_AGENT: "agent-A" } });
-  expectExit(guardA, 0, "A guard", dir);
-  assert.match(guardA.stdout, /guarded agent-A src\/a\.ts/, "A guard should pass for its own lease\n" + render(guardA));
-  assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-A");
+  const commit = (() => {
+    fs.writeFileSync(path.join(dir, "a.txt"), "committed by agent-D\n");
+    git(dir, ["add", "a.txt"]);
+    return git(dir, ["commit", "-m", "D commits while A announced src/a.ts"], { allowFail: true, env: { HIVE_AGENT: "agent-D" } });
+  })();
+  assert.equal(commit.status, 0, "a commit is never refused by an announcement\n" + render(commit));
 });
 
 // ---------------------------------------------------------------------------
-// 2. TTL: a short lease is taken over once it expires.
+// 2. TTL: an announcement stops being reported as an overlap once it expires.
 // ---------------------------------------------------------------------------
-scenario("scenario 2: an expired --ttl 1s lease is claimed by the next agent", async (t) => {
+scenario("scenario 2: an expired --ttl 1s announcement stops overlapping, and the next claim still succeeds", async (t) => {
   const dir = makeRepo(t, "ttl");
 
-  const a = hive(dir, ["claim", "src/a.ts", "--ttl", "1s"], { env: { HIVE_AGENT: "agent-A" } });
+  const a = hive(dir, ["claim", "src/a.ts", "--ttl", "1s", "--json"], { env: { HIVE_AGENT: "agent-A" } });
   expectExit(a, 0, "A claim --ttl 1s", dir);
-  assert.match(a.stdout, /granted agent-A src\/a\.ts/, "A claim should be granted\n" + render(a));
+  assert.match(a.stdout, /"granted": true/, "A claim should be announced\n" + render(a));
 
   const first = leaseJson(dir, "src/a.ts");
   assert.equal(first.agent, "agent-A");
   const lifetime = Date.parse(first.expiresAt) - Date.parse(first.startedAt);
-  assert.equal(lifetime, 1000, "lease lifetime should be 1s, got " + lifetime + "ms");
+  assert.equal(lifetime, 1000, "announcement lifetime should be 1s, got " + lifetime + "ms");
 
   await sleep(1400);
 
-  const b = hive(dir, ["claim", "src/a.ts"], { env: { HIVE_AGENT: "agent-B" } });
+  const b = hive(dir, ["claim", "src/a.ts", "--json"], { env: { HIVE_AGENT: "agent-B" } });
   expectExit(b, 0, "B claim after expiry", dir);
-  assert.match(b.stdout, /granted agent-B src\/a\.ts/, "B should take over the expired lease\n" + render(b));
-  assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-B", "lease ref must now belong to B");
+  const after = parseJson(b, "B claim after expiry", dir);
+  assert.equal(after.granted, true, "a claim after expiry still succeeds");
+  assert.deepEqual(after.overlaps, [], "the expired announcement must not be reported as an overlap");
+  assert.match(b.stdout, /"agent": "agent-B"/, "B should announce the path\n" + render(b));
+  assert.equal(leaseJson(dir, "src/a.ts").agent, "agent-B", "the announcement ref must now describe B");
 
-  const leases = git(dir, ["for-each-ref", "--format=%(refname)", "refs/hive/v1/lease"]).stdout.trim().split("\n").filter(Boolean);
-  assert.deepEqual(leases, ["refs/hive/v1/lease/src/a.ts/__key__"], "takeover should replace, not duplicate, the lease ref");
+  const announcements = git(dir, ["for-each-ref", "--format=%(refname)", "refs/hive/v1/lease"]).stdout.trim().split("\n").filter(Boolean);
+  assert.deepEqual(announcements, ["refs/hive/v1/lease/src/a.ts/__key__"], "one announcement per key: the newer one replaces, it never duplicates");
 });
 
 // ---------------------------------------------------------------------------
-// 3. Freeze: normal cards wait, fix-tagged cards pass, free resumes.
+// 3. Freeze: advisory dispatch pause; fix-tagged cards still get through.
 // ---------------------------------------------------------------------------
-scenario("scenario 3: freeze blocks cards, lets fix-tagged cards through, and free resumes", (t) => {
+scenario("scenario 3: freeze pauses card dispatch, lets fix-tagged cards through, and free resumes", (t) => {
   const dir = makeRepo(t, "freeze");
   const modeRef = "refs/hive/v1/mode";
 
@@ -398,6 +407,9 @@ scenario("scenario 5: two writers on different lines both survive, and the hook 
   assert.match(chained, /# hive-consensus/, "the chained hook should be hive-consensus");
   assert.match(chained, /node_modules\/\.bin\/hive/, "the chained hook must resolve hive at run time");
   assert.doesNotMatch(chained, /\/Users\//, "the chained hook must not embed a machine path");
+  assert.match(chained, /hook pre-commit/, "the chained hook announces the commit");
+  assert.match(chained, /never blocks the commit/, "the chained hook must be announce-only");
+  assert.doesNotMatch(chained, /refusing to skip|fail-closed/, "consensus no longer gates commits");
 
   // Both writers start from the same base file.
   fs.writeFileSync(path.join(dir, "index.js"), "L1\nL2\nL3\n");
@@ -649,12 +661,16 @@ scenario("scenario 8: a packed install brings its cores and init resolves them f
     assert.doesNotMatch(hook, /\/Users\//, label + " hook embeds a home directory:\n" + hook);
     assert.doesNotMatch(hook, /\.nvm/, label + " hook embeds an nvm path:\n" + hook);
     assert.doesNotMatch(hook, /--no-install/, label + " hook must not use --no-install");
-    assert.match(hook, /npx --yes /, label + " hook needs a portable npx fallback");
     assert.match(hook, /node_modules\/\.bin\//, label + " hook must prefer a repository install");
     for (const value of forbidden) {
       assert.ok(!hook.includes(value), label + " hook embeds a machine path (" + value + "):\n" + hook);
     }
   }
+  // merge-on-commit owns the commit path: it needs the portable npx fallback.
+  assert.match(mocHook, /npx --yes /, "the merge-on-commit hook needs a portable npx fallback");
+  // The announce-only consensus hook must never download a CLI while committing.
+  assert.doesNotMatch(consensusHook, /npx/, "the announce-only hook must not fetch a CLI per commit");
+  assert.match(consensusHook, /pre-commit announcement skipped/, "the announce-only hook skips instead of blocking");
   assert.match(mocHook, /node_modules\/\.bin\/moc/);
   assert.match(consensusHook, /node_modules\/\.bin\/hive/);
 
