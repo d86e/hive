@@ -3,6 +3,11 @@ import { spawn, spawnSync } from "node:child_process";
 /** Run a command with inherited stdio and return its exit code. */
 export function runInherit(command, args, { cwd } = {}) {
   const result = spawnSync(command, args, { cwd, stdio: "inherit", env: process.env });
+  if (result.error) {
+    // A missing binary must explain itself; a bare 1 hid the cause entirely.
+    process.stderr.write("hive: cannot run " + command + ": " + result.error.message + "\n");
+    return 127;
+  }
   return result.status === null ? 1 : result.status;
 }
 
