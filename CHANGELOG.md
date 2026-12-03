@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.1] - 2026-12-04
+## [0.2.2] - 2026-12-04
 
 ### Added
 
@@ -8,11 +8,19 @@
   generated .hive/roles/<name>.md with a one-line role description. Newlines are folded to
   spaces, the text is trimmed, and more than 2000 characters is rejected; --force writes
   the new description too, while list --json keeps its shape.
+
+### Tests
+
+- 3 tests for the role description lifecycle: writing it, the 2000-character limit (2000
+  accepted, 2001 rejected), and --force overwriting the previous description.
+
+## [0.2.1] - 2026-12-04
+
+### Added
+
 - Cross-repo acceptance suite (npm run test:e2e) over real git and the real CLI binaries:
   exclusive claim, TTL takeover, freeze, board visibility, merge-on-commit hook chaining,
   stage chains with onFail, reopen and review-of.
-- 3 tests for the role description lifecycle: writing it, the 2000-character limit (2000
-  accepted, 2001 rejected), and --force overwriting the previous description.
 
 ### Fixed
 
