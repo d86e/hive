@@ -118,7 +118,7 @@ Every arrow into that bottom block is a compare-and-swap on a ref or an append t
 the board and the panel only read. Nothing else is shared, so nothing else can drift.
 
 `hive init` also keeps one marked block in `AGENTS.md` (`<!-- hive:start -->` … `<!-- hive:end -->`)
-in sync, so any agent that opens this repository learns the protocol without being told.\nExisting
+in sync, so any agent that opens this repository learns the protocol without being told. Existing
 content outside the markers is never touched; the block is replaced in place.
 
 ## What you get
