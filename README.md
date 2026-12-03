@@ -232,6 +232,43 @@ queen:
 
 `add` validates names (`^[a-z][a-z0-9-]{1,31}$`) and is byte-idempotent with `--force`. The file is read and written by a line-oriented subset parser — no YAML dependency — so comments, indentation and quoting in lines it does not change are preserved.
 
+## How to know it works
+
+`npm run test:e2e` is the acceptance gate: seven scenarios, real git and the real CLI
+binaries in throwaway repositories (no mocks), one temporary repository per
+scenario. Hive counts as working only when all seven pass:
+
+1. **Mutual exclusion** — `hive claim src/a.ts` exits 0 for A; the same claim and `hive guard` from B
+   exit 2 and name A; A's own `hive guard` exits 0, so the holder is never blocked.
+2. **TTL takeover** — a lease taken with `--ttl 1s` is refused to other agents while live
+   and taken over after it expires (`sleep 1.4s`; B's claim exits 0).
+3. **Freeze** — `hive mode freeze` makes a normal card claim exit 2; a `fix`-tagged card still
+   claims; `hive mode free` lets the normal card through.
+4. **Board visibility** — after a claim, `hive board --json` (and `refs/hive/v1/board/<agent>`)
+   shows the agent, its task and its files.
+5. **Merge on commit** — two writers edit different lines of the same file and
+   commit in sequence; the later commit contains both changes (three-way merge),
+   and `.git/hooks/pre-commit` runs merge-on-commit while chaining the hook it replaced.
+6. **Stage chains** — a code → test card advances on `done` (stage `test`, stage state
+   `pending`, card still `pending`); the tester's `done` finishes the card; an `onFail` stage
+   rewinds to its target instead of failing the card.
+7. **Reopen** — a `done` card reopens to `pending` with attempt + 1; a failed `--review-of` card
+   reopens its upstream card.
+
+The suite finds the sibling checkouts by default and accepts explicit binaries;
+it needs the real CLIs, no install step:
+
+```bash
+HIVE_E2E_HIVE_BIN=/path/to/hive/bin/hive.js \
+HIVE_E2E_CONSENSUS_BIN=/path/to/hive-consensus/bin/hive.js \
+HIVE_E2E_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \
+HIVE_E2E_MOC_BIN=/path/to/merge-on-commit/bin/moc.js \
+npm run test:e2e
+```
+
+Each scenario creates its own `git init` repository under the OS temp directory and
+deletes it afterwards; the suite never writes to the checkouts it tests.
+
 ## What it refuses to be
 
 - No topology (mesh, ring, hierarchical): leases already express exclusion; a topology is accounting.

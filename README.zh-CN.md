@@ -230,6 +230,41 @@ queen:
 
 `add` 校验名字（`^[a-z][a-z0-9-]{1,31}$`），`--force` 下逐字节幂等。文件由一个面向行的子集解析器读写——没有 YAML 依赖——所以未被改动的行的注释、缩进和引号都会保留。
 
+## 怎样算生效
+
+`npm run test:e2e` 是验收闸门：七个场景，真实 git + 真实 CLI 二进制，在一次性临时仓库里跑（不 mock），
+一个场景一个临时目录。七条全过才算 Hive 可用：
+
+1. **互斥认领** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径和 `hive guard` 都退出 2
+   并指出 A；A 自己跑 `hive guard` 退出 0（自持放行）。
+2. **TTL 接管** —— `--ttl 1s` 的租约在有效期内挡住别人，过期后（`sleep 1.4s`）B 的
+   `hive claim` 退出 0 接管。
+3. **freeze** —— `hive mode freeze` 下普通卡 claim 退出 2；带 `fix` 标签的卡仍可 claim；
+   `hive mode free` 后普通卡成功。
+4. **board 可见性** —— claim 之后 `hive board --json`（以及 `refs/hive/v1/board/<agent>`）
+   里有 agent、task 和 files。
+5. **merge-on-commit** —— 两个写入者改同一文件不同行并先后提交，后一次提交同时包含
+   两边改动（三方合并）；`.git/hooks/pre-commit` 里含 merge-on-commit，并链式
+   调用它替换掉的那个钩子。
+6. **阶段链** —— code → test 的卡 `done` 之后推进到 `test`（stage 变化、卡仍
+   `pending`）；tester `done` 后整卡 `done`；带 `onFail` 的阶段失败时回退到
+   目标阶段，而不是把卡判死。
+7. **reopen** —— `done` 卡 reopen 回 `pending` 且 attempt + 1；`--review-of` 的评审卡
+   fail 时上游卡被 reopen。
+
+默认找同级 checkout，也可以显式指定二进制；只需要真实 CLI，不需要安装：
+
+```bash
+HIVE_E2E_HIVE_BIN=/path/to/hive/bin/hive.js \
+HIVE_E2E_CONSENSUS_BIN=/path/to/hive-consensus/bin/hive.js \
+HIVE_E2E_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \
+HIVE_E2E_MOC_BIN=/path/to/merge-on-commit/bin/moc.js \
+npm run test:e2e
+```
+
+每个场景都在系统临时目录下自己 `git init` 一个仓库，跑完删除；测试不会写它验证的
+那几个 checkout。
+
 ## 它拒绝成为什么
 
 - 不做拓扑（mesh、ring、层级）：租约已经表达互斥，拓扑只是记账。

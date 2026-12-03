@@ -19,7 +19,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/hive.test.mjs test/roles.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs"
   },
   "keywords": [
     "git",
