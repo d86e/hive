@@ -13,7 +13,7 @@ No server. No database. No daemon. No SDK.
 [![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
 
 </div>
 
@@ -140,7 +140,7 @@ content outside the markers is never touched; the block is replaced in place.
 
 ## Mode A — the resident swarm inside DSH
 
-Node ≥ 22 and DSH Desktop running as a service.
+Node ≥ 22.19 and DSH Desktop running as a service (or a CLI-managed DSH profile).
 
 1. **Install the five CLIs.** `@d86e/hive` is the entry point (`init`, `roles`, every subcommand), `hive-consensus` owns leases and the board, `hive-tasks` owns cards, `hive-runner` runs one round, `merge-on-commit` merges at commit time:
 ```bash
@@ -152,32 +152,38 @@ npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 hive init
 ```
 
-3. **Add both plugins** by hand to `~/.dsh/profiles/desktop/package.json` (DSH manages that file), then `cd ~/.dsh/profiles/desktop && pnpm install`:
-```diff
-   "dependencies": {
-+    "dsh-hive-panel": "^0.1.2",
-+    "dsh-hive-runner": "^0.6.0",
-   },
-   "dsh": { "profile": { "bundles": [
-+    "dsh-hive-panel",
-+    "dsh-hive-runner"
-   ] } }
+3. **Install the two DSH plugins into the profile.** Quit DSH Desktop first; the `dsh` CLI of
+   the same version as the Desktop runtime must be on PATH. The command updates both
+   `dependencies` and `dsh.profile.bundles`:
+```bash
+dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 ```
+   If the Desktop app has never been opened, start it once so it creates the profile, then
+   quit it before running the command. For a CLI-managed profile use `dsh plugin --profile
+   web add ...` and restart with `dsh web`.
 
-4. **Configure the same profile's `cordis.patch.yml`** with absolute binary paths — the DSH host does not inherit your shell PATH:
+4. **Point the plugins at your repository** in the same profile's `cordis.patch.yml`.
+   Binaries do not need absolute paths: the plugins call `hive`, `hive-tasks`, `hive-run`
+   and `moc` from PATH (DSH's shell) and retry a missing one through npx. Set `bins` only
+   to pin a specific checkout; `repos` is the one required absolute path (run `pwd` in the
+   repository):
 ```yaml
 - id: hive-panel
   name: dsh-hive-panel
-  config: { writable: true, bins: { hive: /abs/hive, tasks: /abs/hive-tasks, run: /abs/hive-run, moc: /abs/moc } }
+  config: { writable: true }
+  # optional when a CLI is not installed globally:
+  # bins: { hive: /abs/hive, tasks: /abs/hive-tasks, run: /abs/hive-run, moc: /abs/moc }
 - id: hive-runner
   name: dsh-hive-runner
   config: { repos: [/abs/your-repo] }
 ```
-Then quit DSH Desktop completely and start it again — a page refresh is not enough. From checkouts, use `link:/path/to/...` instead of a version in step 3.
+Then quit DSH Desktop completely and start it again — a page refresh is not enough. From
+checkouts, use `dsh plugin --profile desktop add link:/path/to/dsh-hive-panel` instead of
+the npm name.
 
 5. **Work the board.** Open a Session in the repository → **Hive** tab (蜂群) → queen mode is automatic, or click **Let the Queen take over** → type the goal in the input box → the queen writes cards → workers claim them → watch the board; per-role concurrency is set in the panel (default 5, 0 pauses a role). The repository follows the Session, an uninitialised repository can be initialised from the tab, queen mode is per Session (`/queen off` exits), and panel commands run under the Session's sandbox. Only the running DSH process advances the swarm: quit it and work stops, and claimed cards return to the board when their lease expires.
 
-**Five-minute checklist:** install the CLIs → `hive init` → the two profile lines → `pnpm install` → `bins` and `repos` → restart DSH → open the Hive tab and state one goal.
+**Five-minute checklist:** install the CLIs → `hive init` → `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` (Desktop quit) → add `repos` and optional `bins` → restart DSH → open the Hive tab and state one goal.
 
 ## Mode B — Claude Code as the executor
 
@@ -275,7 +281,10 @@ npm run test:e2e
 ```
 
 Each scenario creates its own `git init` repository under the OS temp directory and
-deletes it afterwards; the suite never writes to the checkouts it tests.
+deletes it afterwards; the suite never writes to the checkouts it tests. On a machine
+without the sibling checkouts and without the CLIs on PATH, the suite skips with the list
+of missing binaries instead of failing — `npm test` (the unit suite) is enough for a
+standalone checkout.
 
 ## What it refuses to be
 

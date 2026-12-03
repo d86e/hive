@@ -55,6 +55,25 @@ const CLIS = {
   moc: locateCli("HIVE_E2E_MOC_BIN", path.join(SIBLINGS, "merge-on-commit", "bin", "moc.js"), ["moc", "merge-on-commit"]),
 };
 
+/** CLIs that are not resolvable here; the suite skips instead of failing. */
+const MISSING_CLIS = Object.entries(CLIS)
+  .filter(([, bin]) => !fs.existsSync(bin))
+  .map(([name]) => name);
+const SKIP_REASON = MISSING_CLIS.length === 0
+  ? false
+  : "missing sibling CLI(s) " + MISSING_CLIS.join(", ")
+    + "; clone hive-consensus/hive-tasks/merge-on-commit next to this repo, put them on PATH, "
+    + "or set HIVE_E2E_CONSENSUS_BIN / HIVE_E2E_TASKS_BIN / HIVE_E2E_MOC_BIN";
+
+/** Register a scenario; skip the whole suite with the prerequisite list when a CLI is missing. */
+function scenario(name, options, fn) {
+  if (typeof options === "function") {
+    fn = options;
+    options = {};
+  }
+  return test(name, SKIP_REASON === false ? options : { ...options, skip: SKIP_REASON }, fn);
+}
+
 /** The package root behind a bin file, or null when the path is not a checkout. */
 function packageRoot(bin) {
   try {
@@ -233,7 +252,7 @@ function doneCard(dir, id, agent, extra = []) {
 // ---------------------------------------------------------------------------
 // 1. Mutual exclusion: one lease, one winner, and the holder may guard itself.
 // ---------------------------------------------------------------------------
-test("scenario 1: a claim excludes another agent, guard refuses it, the holder passes", (t) => {
+scenario("scenario 1: a claim excludes another agent, guard refuses it, the holder passes", (t) => {
   const dir = makeRepo(t, "exclusive");
   const leaseRef = "refs/hive/v1/lease/src/a.ts/__key__";
 
@@ -263,7 +282,7 @@ test("scenario 1: a claim excludes another agent, guard refuses it, the holder p
 // ---------------------------------------------------------------------------
 // 2. TTL: a short lease is taken over once it expires.
 // ---------------------------------------------------------------------------
-test("scenario 2: an expired --ttl 1s lease is claimed by the next agent", async (t) => {
+scenario("scenario 2: an expired --ttl 1s lease is claimed by the next agent", async (t) => {
   const dir = makeRepo(t, "ttl");
 
   const a = hive(dir, ["claim", "src/a.ts", "--ttl", "1s"], { env: { HIVE_AGENT: "agent-A" } });
@@ -289,7 +308,7 @@ test("scenario 2: an expired --ttl 1s lease is claimed by the next agent", async
 // ---------------------------------------------------------------------------
 // 3. Freeze: normal cards wait, fix-tagged cards pass, free resumes.
 // ---------------------------------------------------------------------------
-test("scenario 3: freeze blocks cards, lets fix-tagged cards through, and free resumes", (t) => {
+scenario("scenario 3: freeze blocks cards, lets fix-tagged cards through, and free resumes", (t) => {
   const dir = makeRepo(t, "freeze");
   const modeRef = "refs/hive/v1/mode";
 
@@ -323,7 +342,7 @@ test("scenario 3: freeze blocks cards, lets fix-tagged cards through, and free r
 // ---------------------------------------------------------------------------
 // 4. Board visibility: a claim publishes the agent and the files it holds.
 // ---------------------------------------------------------------------------
-test("scenario 4: board --json shows the agent and files after a claim", (t) => {
+scenario("scenario 4: board --json shows the agent and files after a claim", (t) => {
   const dir = makeRepo(t, "board");
 
   const claim = hive(dir, ["claim", "src/a.ts", "--task", "refactor auth"], { env: { HIVE_AGENT: "agent-A" } });
@@ -356,7 +375,7 @@ test("scenario 4: board --json shows the agent and files after a claim", (t) => 
 // 5. merge-on-commit: a stale commit is three-way merged, and the installed
 //    pre-commit hook chains the hook it replaced.
 // ---------------------------------------------------------------------------
-test("scenario 5: two writers on different lines both survive, and the hook chain is installed", (t) => {
+scenario("scenario 5: two writers on different lines both survive, and the hook chain is installed", (t) => {
   const dir = makeRepo(t, "moc");
 
   const init = hive(dir, ["init"]);
@@ -411,7 +430,7 @@ test("scenario 5: two writers on different lines both survive, and the hook chai
 // 6. Stage chains: done advances one stage and keeps the card pending; the last
 //    stage finishes the card; an onFail stage rewinds the chain.
 // ---------------------------------------------------------------------------
-test("scenario 6: a code/test chain advances stage by stage and onFail rewinds", (t) => {
+scenario("scenario 6: a code/test chain advances stage by stage and onFail rewinds", (t) => {
   const dir = makeRepo(t, "stages");
   const stagesFile = path.join(dir, "stages.json");
   fs.writeFileSync(stagesFile, JSON.stringify([
@@ -486,7 +505,7 @@ test("scenario 6: a code/test chain advances stage by stage and onFail rewinds",
 // 7. Reopen: a done card goes back to pending; a failing review reopens its
 //    upstream implementation card.
 // ---------------------------------------------------------------------------
-test("scenario 7: reopen restores a card, and a failed review reopens its upstream", (t) => {
+scenario("scenario 7: reopen restores a card, and a failed review reopens its upstream", (t) => {
   const dir = makeRepo(t, "reopen");
 
   const card = addCard(dir, ["--title", "reopen me", "--role", "coder"]);
@@ -533,7 +552,7 @@ test("scenario 7: reopen restores a card, and a failed review reopens its upstre
 //    Simulated before publishing: npm pack every local sibling, install the
 //    tarballs into a scratch project, then run that CLI against a fresh repo.
 // ---------------------------------------------------------------------------
-test("scenario 8: a packed install brings its cores and init resolves them from its own node_modules", { timeout: 300_000 }, (t) => {
+scenario("scenario 8: a packed install brings its cores and init resolves them from its own node_modules", { timeout: 300_000 }, (t) => {
   const siblings = [
     path.join(SIBLINGS, "hive"),
     path.join(SIBLINGS, "hive-consensus"),
@@ -651,4 +670,3 @@ test("scenario 8: a packed install brings its cores and init resolves them from 
   assert.ok(fs.existsSync(path.join(repo, ".claude", "settings.json")));
   assert.match(fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8"), /hive-consensus:start/);
 });
-

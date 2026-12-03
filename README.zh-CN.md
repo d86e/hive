@@ -13,7 +13,7 @@
 [![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
 
 </div>
 
@@ -137,7 +137,7 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 
 ## 模式 A —— 装进 DSH：常驻蜂群 + 面板
 
-前置：Node ≥ 22，DSH 桌面版以服务方式常驻。
+前置：Node ≥ 22.19，DSH 桌面版以服务方式常驻（或使用 CLI 管理的 DSH profile）。
 
 1. **装五个 CLI。** `@d86e/hive` 是入口（`init`、`roles` 和所有子命令），`hive-consensus` 管租约与看板，`hive-tasks` 管任务卡，`hive-runner` 跑一轮，`merge-on-commit` 在提交时做三方合并：
 ```bash
@@ -149,32 +149,32 @@ npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 hive init
 ```
 
-3. **手动把两个插件加进** `~/.dsh/profiles/desktop/package.json`（DSH 管理这个文件），然后 `cd ~/.dsh/profiles/desktop && pnpm install`：
-```diff
-   "dependencies": {
-+    "dsh-hive-panel": "^0.1.2",
-+    "dsh-hive-runner": "^0.6.0",
-   },
-   "dsh": { "profile": { "bundles": [
-+    "dsh-hive-panel",
-+    "dsh-hive-runner"
-   ] } }
+3. **把两个 DSH 插件装进 profile。** 先完全退出 DSH 桌面版；`dsh` CLI 的版本要与桌面运行时一致，并且在 PATH 上。命令会同时更新 `dependencies` 和 `dsh.profile.bundles`：
+```bash
+dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 ```
+   桌面应用从没打开过的话，先启动一次让它生成 profile，再退出后执行。CLI 管理的 profile 用
+   `dsh plugin --profile web add ...`，重启方式换成 `dsh web`。
 
-4. **配置同一个 profile 的 `cordis.patch.yml`**，二进制写绝对路径——DSH 宿主进程不继承你的 shell PATH：
+4. **在同一个 profile 的 `cordis.patch.yml` 里指向你的仓库。** 二进制不需要绝对路径：插件从
+   PATH（DSH 的 shell）调用 `hive`、`hive-tasks`、`hive-run`、`moc`，找不到时自动用 npx
+   重试。只有要固定某个 checkout 时才写 `bins`；`repos` 是唯一必需的绝对路径（在仓库里跑 `pwd`）：
 ```yaml
 - id: hive-panel
   name: dsh-hive-panel
-  config: { writable: true, bins: { hive: /abs/hive, tasks: /abs/hive-tasks, run: /abs/hive-run, moc: /abs/moc } }
+  config: { writable: true }
+  # 可选：某个 CLI 没全局安装时
+  # bins: { hive: /abs/hive, tasks: /abs/hive-tasks, run: /abs/hive-run, moc: /abs/moc }
 - id: hive-runner
   name: dsh-hive-runner
   config: { repos: [/abs/your-repo] }
 ```
-然后完全退出 DSH 桌面版再启动——刷新页面不够（之后每次改配置也一样）。用源码 checkout 的话，第 3 步把版本换成 `link:/path/to/...`。
+然后完全退出 DSH 桌面版再启动——刷新页面不够（之后每次改配置也一样）。用源码 checkout 的话，
+第 3 步把 npm 包名换成 `link:/path/to/dsh-hive-panel`。
 
 5. **用起来。** 打开该仓库的会话 → **Hive / 蜂群** 标签 → 自动进入女王模式，或点「让女王接管」 → 在输入框说目标 → 女王拆卡 → 智能体自动接卡 → 面板看进度；每个角色的并发在面板里改（默认 5，0 表示暂停该角色）。仓库跟着会话走，没初始化的仓库可以在标签页里初始化，女王模式按会话算（`/queen off` 退出），面板命令走会话的 sandbox。只有 DSH 进程在跑，蜂群才会继续执行——关掉就停，已认领的卡在租约过期后回到看板。
 
-**最小 5 分钟清单：** 装 CLI → `hive init` → profile 加两行 → `pnpm install` → 配 `bins` 和 `repos` → 重启 DSH → 打开 Hive 标签说一个目标。
+**最小 5 分钟清单：** 装 CLI → `hive init` → 退出桌面版后 `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` → 配 `repos`（可选 `bins`）→ 重启 DSH → 打开 Hive 标签说一个目标。
 
 ## 模式 B —— 和 Claude Code 配合：让它当执行者
 
@@ -269,7 +269,8 @@ npm run test:e2e
 ```
 
 每个场景都在系统临时目录下自己 `git init` 一个仓库，跑完删除；测试不会写它验证的
-那几个 checkout。
+那几个 checkout。机器上没有同级 checkout、PATH 上也没有这些 CLI 时，整套 e2e 会带着
+缺失清单跳过，而不是失败——单独 clone 本仓库时 `npm test`（单元测试）就够了。
 
 ## 它拒绝成为什么
 
