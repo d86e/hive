@@ -14,6 +14,10 @@
 - 3 tests for the role description lifecycle: writing it, the 2000-character limit (2000
   accepted, 2001 rejected), and --force overwriting the previous description.
 
+### Published
+
+- npm: `@d86e/hive@0.2.2` on 2026-12-04.
+
 ## [0.2.1] - 2026-12-04
 
 ### Added
