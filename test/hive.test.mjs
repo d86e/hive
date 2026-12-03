@@ -50,9 +50,11 @@ test("init chains the three tools and writes role files", () => {
 
   const calls = fs.readFileSync(log, "utf8").trim().split("\n");
   assert.equal(calls.length, 3);
-  assert.match(calls[0], /^moc init/);
-  assert.match(calls[1], /^hive-core init/);
-  assert.match(calls[2], /^hive-tasks init/);
+  // merge-on-commit goes last so its hook chains the consensus hook instead of
+  // being overwritten by it.
+  assert.match(calls[0], /^hive-core init/);
+  assert.match(calls[1], /^hive-tasks init/);
+  assert.match(calls[2], /^moc init/);
 
   assert.ok(fs.existsSync(path.join(dir, ".hive", "roles.yaml")));
   for (const role of ["queen", "coder", "tester"]) {

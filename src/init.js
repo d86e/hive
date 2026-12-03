@@ -22,7 +22,9 @@ export function init(repo, { force = false, quiet = false } = {}) {
   const steps = [];
   const stateDir = path.join(repo, ".hive");
 
-  for (const [name, label] of [["commit", "merge-on-commit"], ["board", "hive-consensus"], ["tasks", "hive-tasks"]]) {
+  // merge-on-commit installs last: it chains whatever hook is already there, so
+  // running it before hive-consensus would let consensus overwrite the merge hook.
+  for (const [name, label] of [["board", "hive-consensus"], ["tasks", "hive-tasks"], ["commit", "merge-on-commit"]]) {
     const binary = resolveCore(name, repo);
     const code = runInherit(binary.command, [...binary.args, "init"], { cwd: repo });
     steps.push({ label: label + " init", code });
