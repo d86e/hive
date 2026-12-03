@@ -89,6 +89,38 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 | Failure mode | the control plane is down | git still works; every command is local |
 | Where coordination lives | beside the repo | in the repo, and travels with `git push` |
 
+## Architecture
+
+```
+        Human / IDE / CLI                        direct git usage is fine too
+               │
+               ▼
+      ┌──────────────────┐
+      │    @d86e/hive     │   init · plan · run · tasks · stats · board · commit · doctor
+      └────────┬─────────┘
+    ┌──────────┼──────────────┬──────────────────┐
+    ▼          ▼              ▼                  ▼
+ hive-runner  hive-tasks  hive-consensus   merge-on-commit      hive-panel
+ one round    cards, DAG  leases, board    commit-time merge    read-only board
+    │          │              │                  │                  │
+    └──────────┴──────┬───────┴──────────────────┴──────────────────┘
+                      ▼
+        Git repository — the only database
+          refs/hive/v1/tasks   tree of cards
+          refs/hive/v1/lease   who may write this path, until when
+          refs/hive/v1/board   agent presence and heartbeat
+          refs/hive/v1/mode    free | freeze (circuit breaker while tests are red)
+          .hive/events.jsonl   append-only telemetry
+```
+
+Every arrow into that bottom block is a compare-and-swap on a ref or an append to the log:
+`claim` swaps the card blob and takes leases, a commit goes through the hook and `merge-tree`,
+the board and the panel only read. Nothing else is shared, so nothing else can drift.
+
+`hive init` also keeps one marked block in `AGENTS.md` (`<!-- hive:start -->` … `<!-- hive:end -->`)
+in sync, so any agent that opens this repository learns the protocol without being told.\nExisting
+content outside the markers is never touched; the block is replaced in place.
+
 ## What you get
 
 | Capability | What it means |

@@ -89,6 +89,36 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | 故障模式 | 控制面挂了 | git 还好；每个命令都是本地的 |
 | 协调住在哪 | 仓库旁边 | 仓库里面，跟着 `git push` 走 |
 
+## 架构
+
+```
+        人 / IDE / CLI                        也可以直接用 git
+               │
+               ▼
+      ┌──────────────────┐
+      │    @d86e/hive     │   init · plan · run · tasks · stats · board · commit · doctor
+      └────────┬─────────┘
+    ┌──────────┼──────────────┬──────────────────┐
+    ▼          ▼              ▼                  ▼
+ hive-runner  hive-tasks  hive-consensus   merge-on-commit      hive-panel
+ 跑一轮       卡片与 DAG   租约、看板      提交时三方合并       只读看板
+    │          │              │                  │                  │
+    └──────────┴──────┬───────┴──────────────────┴──────────────────┘
+                      ▼
+        Git 仓库——唯一的数据库
+          refs/hive/v1/tasks   一棵卡片树
+          refs/hive/v1/lease   谁可以写这个路径，到什么时候
+          refs/hive/v1/board   agent 的在场与心跳
+          refs/hive/v1/mode    free | freeze（测试红时的熔断）
+          .hive/events.jsonl   只追加的遥测
+```
+
+指向最底层的每一根箭头，都是一次 ref 上的 CAS 或一次日志追加：`claim` 换卡片 blob 并拿租约，
+提交走钩子和 `merge-tree`，看板与面板只读。除此之外没有共享的东西，也就没有会漂移的东西。
+
+`hive init` 还会维护 `AGENTS.md` 里一个带标记的区块（`<!-- hive:start -->` … `<!-- hive:end -->`），
+任何 agent 打开仓库就能读到协议，不需要口头交代。标记之外的内容永远不动，区块原地替换。
+
 ## 你得到什么
 
 | 能力 | 含义 |

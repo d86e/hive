@@ -1,0 +1,52 @@
+<!-- hive:start -->
+## Hive — how an agent works in this repository
+
+This project coordinates agent work through git refs. There is no server and no database:
+`refs/hive/v1/*` and `.hive/` are the source of truth.
+
+### The golden path
+
+```bash
+hive tasks ready --json            # or: hive tasks next --json
+hive tasks claim <id> --agent $HIVE_AGENT
+# edit only the card scope, then:
+git add -A && git commit -m "task <id>: <what changed>"
+hive tasks done <id> --verify      # runs the card acceptance command
+```
+
+If a runner started you, it already claimed the card and will record the result: edit,
+commit, exit. Do not run `claim` or `done` yourself.
+
+### Rules
+
+1. Touch only the paths in the card scope. `resource:...` entries are leases, not files.
+2. Always commit before exiting; an exit without a commit is a failure.
+3. Do not bypass the gate: no `--no-verify`, no direct `update-ref` on `refs/hive/**`.
+4. Read what earlier agents learned: `hive recall <path>`; add one: `hive learn <path> "..."`.
+5. When `refs/hive/v1/mode` is `freeze`, only cards tagged `fix` are claimable.
+
+### Where the state lives
+
+```
+refs/hive/v1/tasks    a tree: one blob per card
+refs/hive/v1/lease    who may write this path, until when
+refs/hive/v1/board    what each agent is doing right now
+refs/hive/v1/mode     free, or freeze while the pipeline is red
+.hive/events.jsonl    append-only telemetry
+```
+
+### Commands you will need
+
+| Command | Purpose |
+| --- | --- |
+| `hive tasks ready` / `next` | what is left, best first |
+| `hive tasks claim <id>` | take a card (card CAS + path leases) |
+| `hive tasks done <id> --verify` | finish, run acceptance, record the commit |
+| `hive tasks fail <id> --reason` | record a failure; attempt stays |
+| `hive board` | who is doing what |
+| `hive stats` | counts by state and role |
+| `hive run --once` | one round of agent work |
+| `hive doctor` | check the wiring |
+
+Full protocol: `.hive/roles.yaml` for roles, `hive tasks --help` for the rest.
+<!-- hive:end -->
