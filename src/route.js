@@ -18,7 +18,9 @@ export function resolveCore(name, root = process.cwd()) {
   const local = path.join(root, "node_modules", entry.pkg, entry.bin);
   if (fs.existsSync(local)) return { command: process.execPath, args: [local] };
 
-  const bare = name === "commit" ? "moc" : name === "board" ? "hive" : entry.pkg;
+  // Never fall back to `hive` for the board core: the global `hive` bin is this
+  // router, so spawning it would re-enter and recurse.
+  const bare = name === "commit" ? "moc" : name === "board" ? "hive-consensus" : entry.pkg;
   return { command: bare, args: [] };
 }
 
@@ -29,7 +31,9 @@ export function route(argv) {
   if (first === "tasks") return { core: "tasks", args: rest };
   if (first === "run") return { core: "run", args: rest };
   if (first === "plan") return { core: "run", args: ["plan", ...rest] };
-  if (first === "commit") return { core: "commit", args: rest };
+  // moc is invoked as `moc commit ...`; the router owns the word "commit", so it
+  // has to put the subcommand back instead of forwarding "-m" to the tool.
+  if (first === "commit") return { core: "commit", args: ["commit", ...rest] };
   if (first === "panel") return { core: "panel", args: rest };
   if (first === "stats") return { core: "tasks", args: ["stats", ...rest] };
 

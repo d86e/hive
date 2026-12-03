@@ -9,7 +9,12 @@ export function runInherit(command, args, { cwd } = {}) {
 /** Fire and forget: returns without waiting for stdio to close. */
 export function spawnInherit(command, args, { cwd } = {}) {
   const child = spawn(command, args, { cwd, stdio: "inherit", env: process.env });
-  return new Promise((resolve) => child.on("close", (code) => resolve(code === null ? 1 : code)));
+  return new Promise((resolve) => {
+    // A missing binary emits "error", not "close"; without this handler the
+    // process crashes with an unhandled event instead of returning 127.
+    child.on("error", () => resolve(127));
+    child.on("close", (code) => resolve(code === null ? 1 : code));
+  });
 }
 
 export function capture(command, args, { cwd } = {}) {
