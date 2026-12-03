@@ -8,7 +8,7 @@
 
 3,679 行零依赖 JavaScript · 5 个工具 · 55 个测试 · 35+ 个命令 · 零运行时依赖
 
-[![npm](https://img.shields.io/npm/v/@thf85/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@thf85/hive)
+[![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
@@ -22,7 +22,7 @@
 在一个已经在 git 下的项目里：
 
 ```bash
-npx @thf85/hive init
+npx @d86e/hive init
 ```
 
 它会装好提交钩子、协调用的 ref 和角色契约，然后打印它接了什么。给蜂群一件活：
@@ -83,7 +83,7 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | --- | --- | --- |
 | 要跑的进程 | 服务 + 队列 + worker | 没有；你调用的一个 CLI |
 | 状态 | 数据库 | ref 加一个 JSONL 文件 |
-| 安装 | 服务、凭据、端口 | `npx @thf85/hive init` |
+| 安装 | 服务、凭据、端口 | `npx @d86e/hive init` |
 | 故障模式 | 控制面挂了 | git 还好；每个命令都是本地的 |
 | 协调住在哪 | 仓库旁边 | 仓库里面，跟着 `git push` 走 |
 

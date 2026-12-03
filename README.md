@@ -8,7 +8,7 @@ No server. No database. No daemon. No SDK.
 
 3,679 lines of dependency-free JavaScript · 5 tools · 55 tests · 35+ commands · zero runtime dependencies
 
-[![npm](https://img.shields.io/npm/v/@thf85/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@thf85/hive)
+[![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
@@ -22,7 +22,7 @@ No server. No database. No daemon. No SDK.
 In a project you already have under git:
 
 ```bash
-npx @thf85/hive init
+npx @d86e/hive init
 ```
 
 This installs the commit hook, the coordination refs and the role contracts, then prints what it wired. Give the swarm something to do:
@@ -83,7 +83,7 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 | --- | --- | --- |
 | Process to run | server + queue + workers | none; a CLI you invoke |
 | State | database | refs and one JSONL file |
-| Install | service, credentials, ports | `npx @thf85/hive init` |
+| Install | service, credentials, ports | `npx @d86e/hive init` |
 | Failure mode | the control plane is down | git still works; every command is local |
 | Where coordination lives | beside the repo | in the repo, and travels with `git push` |
 
