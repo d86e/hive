@@ -22,6 +22,10 @@
   project, and asserts the packaged `init` wires all three tools from its own
   node_modules with portable hooks and the full .hive scaffold.
 
+### Published
+
+- npm: `@d86e/hive@0.2.3` on 2026-12-04.
+
 ## [0.2.2] - 2026-12-04
 
 ### Added
