@@ -19,19 +19,22 @@ commit, exit. Do not run `claim` or `done` yourself.
 
 ### Rules
 
-1. Touch only the paths in the card scope. `resource:...` entries are leases, not files.
+1. Touch only the paths in the card scope. `resource:...` entries are announcement keys, not files.
 2. Always commit before exiting; an exit without a commit is a failure.
-3. Do not bypass the gate: no `--no-verify`, no direct `update-ref` on `refs/hive/**`.
-4. Read what earlier agents learned: `hive recall <path>`; add one: `hive learn <path> "..."`.
-5. When `refs/hive/v1/mode` is `freeze`, only cards tagged `fix` are claimable.
+3. Commit through the hooks: no `--no-verify`, no direct `update-ref` on `refs/hive/**`.
+4. Read what earlier agents learned: `hive recall <path>`; record yours: `hive learn <path> "..."`.
+   Writing and reading experience are a pair — a lesson nobody reads is wasted.
+5. Several agents may write the same file at once; `hive claim`/`hive guard` always succeed and
+   overlaps are information, not a stop sign. merge-on-commit three-way merges at commit time.
+6. When `refs/hive/v1/mode` is `freeze`, card dispatch pauses: only cards tagged `fix` are claimable.
 
 ### Where the state lives
 
 ```
 refs/hive/v1/tasks    a tree: one blob per card
-refs/hive/v1/lease    who may write this path, until when
+refs/hive/v1/lease    who announced they are writing this path, until when
 refs/hive/v1/board    what each agent is doing right now
-refs/hive/v1/mode     free, or freeze while the pipeline is red
+refs/hive/v1/mode     free, or freeze as an advisory dispatch pause
 .hive/events.jsonl    append-only telemetry
 ```
 
@@ -40,7 +43,7 @@ refs/hive/v1/mode     free, or freeze while the pipeline is red
 | Command | Purpose |
 | --- | --- |
 | `hive tasks ready` / `next` | what is left, best first |
-| `hive tasks claim <id>` | take a card (card CAS + path leases) |
+| `hive tasks claim <id>` | take a card (card CAS + path announcements) |
 | `hive tasks done <id> --verify` | finish, run acceptance, record the commit |
 | `hive tasks fail <id> --reason` | record a failure; attempt stays |
 | `hive board` | who is doing what |
