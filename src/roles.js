@@ -15,7 +15,7 @@ const USAGE = [
   "",
   "USAGE",
   "  hive roles list [--json]",
-  "  hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--force]",
+  "  hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--description TEXT] [--force]",
   "  hive roles rm <name> [--keep-file]",
   "",
   "  add   create or (with --force) update a role and its .hive/roles/<name>.md contract",
@@ -26,6 +26,10 @@ const USAGE = [
   "  adapter  coding host: dsh | claude | codex (default dsh)",
   "  model    model id passed to the adapter (default: the host's choice)",
   "  prompt   contract file, resolved from the repository root",
+  "",
+  "CONTRACT",
+  "  --description TEXT  replaces the placeholder under '## Contract' in the generated",
+  "                      .hive/roles/<name>.md (newlines folded, trimmed, at most 2000 chars)",
   "",
   "ROLES",
   "  names match ^[a-z][a-z0-9-]{1,31}$",
@@ -365,9 +369,22 @@ function validateName(name) {
   }
 }
 
+function normalizeDescription(value) {
+  const text = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join(" ").replace(/ {2,}/g, " ").trim();
+  if (!text) {
+    throw new RolesError("description is empty", 2);
+  }
+  if ([...text].length > 2000) {
+    throw new RolesError("description is too long (" + [...text].length + " characters; the limit is 2000)", 2);
+  }
+  return text;
+}
+
 function usageError(message) {
   return new RolesError(message + "\n\n" + USAGE, 2);
 }
+
+const ADD_FLAGS = new Set(["--force", "--adapter", "--model", "--prompt", "--description", "-h", "--help"]);
 
 function valueOf(argv, index, flag) {
   const value = argv[index + 1];
@@ -435,7 +452,7 @@ function listCommand(cwd, argv) {
 
 function addCommand(cwd, argv) {
   let name = null;
-  const options = { adapter: null, model: null, prompt: null, force: false };
+  const options = { adapter: null, model: null, prompt: null, description: null, force: false };
 
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
@@ -444,6 +461,13 @@ function addCommand(cwd, argv) {
     } else if (arg === "-h" || arg === "--help") {
       stdout(USAGE + "\n");
       return 0;
+    } else if (arg === "--description") {
+      const value = argv[index + 1];
+      if (value === undefined || value === "" || ADD_FLAGS.has(value)) {
+        throw usageError(arg + " needs a value");
+      }
+      options.description = value;
+      index++;
     } else if (arg === "--adapter" || arg === "--model" || arg === "--prompt") {
       options[arg.slice(2)] = valueOf(argv, index, arg);
       index++;
@@ -458,6 +482,7 @@ function addCommand(cwd, argv) {
 
   if (name === null) throw usageError("add needs a role name");
   validateName(name);
+  const description = options.description === null ? null : normalizeDescription(options.description);
 
   const located = locate(cwd);
   const parsed = readRolesFile(located.file);
@@ -484,7 +509,7 @@ function addCommand(cwd, argv) {
 
   fs.mkdirSync(located.rolesDir, { recursive: true });
   const contract = path.join(located.rolesDir, name + ".md");
-  fs.writeFileSync(contract, roleTemplate(name));
+  fs.writeFileSync(contract, roleTemplate(name, description));
 
   stdout((existing ? "updated" : "added") + " role " + name + " in " + relativePath(located.repo, located.file) + "\n");
   stdout("wrote " + relativePath(located.repo, contract) + "\n");
@@ -532,7 +557,7 @@ function removeCommand(cwd, argv) {
 }
 
 /** A generic contract for a newly added role; force-add overwrites it. */
-export function roleTemplate(name) {
+export function roleTemplate(name, description = null) {
   const title = name.split("-").filter(Boolean)
     .map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
   return [
@@ -545,7 +570,7 @@ export function roleTemplate(name) {
     "",
     "## Contract",
     "",
-    "Describe what this role owns, what it must not do, and how it proves its work.",
+    description || "Describe what this role owns, what it must not do, and how it proves its work.",
     "",
   ].join("\n");
 }

@@ -225,10 +225,10 @@ queen:
 | 命令 | 做什么 |
 | --- | --- |
 | `hive roles list [--json]` | 名字、adapter、model，以及契约文件是否存在 |
-| `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--force]` | 新建角色和 `.hive/roles/<name>.md`；`--force` 更新已有角色并重写契约 |
+| `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--description TEXT] [--force]` | 新建角色和 `.hive/roles/<name>.md`；`--force` 更新已有角色并重写契约 |
 | `hive roles rm <name> [--keep-file]` | 从 yaml 删除角色；契约文件保留，`--keep-file` 静默提示 |
 
-`add` 校验名字（`^[a-z][a-z0-9-]{1,31}$`），`--force` 下逐字节幂等。文件由一个面向行的子集解析器读写——没有 YAML 依赖——所以未被改动的行的注释、缩进和引号都会保留。
+`add` 校验名字（`^[a-z][a-z0-9-]{1,31}$`），`--force` 下逐字节幂等。`--description TEXT` 把一行描述写进生成文件的 `## Contract` 小节：换行折叠成空格、去掉首尾空白，超过 2000 字符会被拒绝；`--force` 也会写入新描述。文件由一个面向行的子集解析器读写——没有 YAML 依赖——所以未被改动的行的注释、缩进和引号都会保留。
 
 ## 怎样算生效
 

@@ -227,10 +227,10 @@ queen:
 | Command | What it does |
 | --- | --- |
 | `hive roles list [--json]` | name, adapter, model and whether the contract file exists |
-| `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--force]` | create a role and `.hive/roles/<name>.md`; `--force` updates an existing role and rewrites its contract |
+| `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--description TEXT] [--force]` | create a role and `.hive/roles/<name>.md`; `--force` updates an existing role and rewrites its contract |
 | `hive roles rm <name> [--keep-file]` | drop the role from the yaml; the contract is kept, `--keep-file` silences the hint |
 
-`add` validates names (`^[a-z][a-z0-9-]{1,31}$`) and is byte-idempotent with `--force`. The file is read and written by a line-oriented subset parser — no YAML dependency — so comments, indentation and quoting in lines it does not change are preserved.
+`add` validates names (`^[a-z][a-z0-9-]{1,31}$`) and is byte-idempotent with `--force`. `--description TEXT` replaces the placeholder under `## Contract` in the generated `.hive/roles/<name>.md`: newlines are folded to spaces, the text is trimmed, and more than 2000 characters is rejected; `--force` writes the new description too. The file is read and written by a line-oriented subset parser — no YAML dependency — so comments, indentation and quoting in lines it does not change are preserved.
 
 ## How to know it works
 

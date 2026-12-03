@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.1] - 2026-12-04
+
+### Added
+
+- hive roles add --description TEXT: replace the placeholder under "## Contract" in the
+  generated .hive/roles/<name>.md with a one-line role description. Newlines are folded to
+  spaces, the text is trimmed, and more than 2000 characters is rejected; --force writes
+  the new description too, while list --json keeps its shape.
+- Cross-repo acceptance suite (npm run test:e2e) over real git and the real CLI binaries:
+  exclusive claim, TTL takeover, freeze, board visibility, merge-on-commit hook chaining,
+  stage chains with onFail, reopen and review-of.
+- 3 tests for the role description lifecycle: writing it, the 2000-character limit (2000
+  accepted, 2001 rejected), and --force overwriting the previous description.
+
+### Fixed
+
+- hive init installs merge-on-commit last, so its commit hook chains the consensus hook
+  instead of replacing it.
+- hive commit routes to merge-on-commit's commit subcommand, and a missing binary is
+  reported with exit 127 instead of a raw stack trace.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

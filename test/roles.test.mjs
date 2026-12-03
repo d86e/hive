@@ -196,6 +196,8 @@ test("roles add rejects invalid names and arguments", () => {
   assert.equal(hive(dir, ["roles", "add", "okname", "--wibble"]).status, 2);
   assert.equal(hive(dir, ["roles", "add", "okname", "extra"]).status, 2);
   assert.equal(hive(dir, ["roles", "add", "okname", "--adapter", ""]).status, 2);
+  assert.equal(hive(dir, ["roles", "add", "okname", "--description"]).status, 2);
+  assert.equal(hive(dir, ["roles", "add", "okname", "--description", "--force"]).status, 2);
   assert.ok(!fs.existsSync(path.join(dir, ".hive", "roles.yaml")));
 });
 
@@ -229,6 +231,49 @@ test("roles add quotes values that need it and reads them back", () => {
     { name: "spaced", adapter: "dsh", model: null, prompt: "docs/a b.md", promptExists: false },
     { name: "numeric", adapter: "dsh", model: "123", prompt: ".hive/roles/numeric.md", promptExists: true },
   ]);
+});
+
+test("roles add --description writes it into the contract", () => {
+  const dir = repoFixture();
+  const result = hive(dir, ["roles", "add", "reviewer", "--description", "  Reviews changes\nfor scope.  "]);
+  assert.equal(result.status, 0, result.stderr);
+
+  const contract = fs.readFileSync(roleMd(dir, "reviewer"), "utf8");
+  assert.match(contract, /^## Contract\n\nReviews changes for scope\.\n$/m);
+  assert.doesNotMatch(contract, /Describe what this role owns/);
+
+  const dashed = hive(dir, ["roles", "add", "dashed", "--description", "- keep it small"]);
+  assert.equal(dashed.status, 0, dashed.stderr);
+  assert.match(fs.readFileSync(roleMd(dir, "dashed"), "utf8"), /^- keep it small$/m);
+
+  const rows = JSON.parse(hive(dir, ["roles", "list", "--json"]).stdout);
+  assert.equal(Object.hasOwn(rows[0], "description"), false);
+});
+
+test("roles add rejects a description over 2000 characters", () => {
+  const dir = repoFixture();
+  const tooLong = hive(dir, ["roles", "add", "reviewer", "--description", "x".repeat(2001)]);
+  assert.equal(tooLong.status, 2);
+  assert.match(tooLong.stderr, /description is too long/);
+  assert.match(tooLong.stderr, /2000/);
+  assert.ok(!fs.existsSync(roleMd(dir, "reviewer")));
+  assert.ok(!fs.existsSync(path.join(dir, ".hive", "roles.yaml")));
+
+  const boundary = "-".repeat(2000);
+  const atLimit = hive(dir, ["roles", "add", "reviewer", "--description", boundary]);
+  assert.equal(atLimit.status, 0, atLimit.stderr);
+  assert.ok(fs.readFileSync(roleMd(dir, "reviewer"), "utf8").includes(boundary));
+});
+
+test("roles add --force --description rewrites the contract description", () => {
+  const dir = repoFixture();
+  assert.equal(hive(dir, ["roles", "add", "reviewer", "--description", "old words"]).status, 0);
+
+  const forced = hive(dir, ["roles", "add", "reviewer", "--force", "--description", "new words"]);
+  assert.equal(forced.status, 0, forced.stderr);
+  const contract = fs.readFileSync(roleMd(dir, "reviewer"), "utf8");
+  assert.match(contract, /^new words$/m);
+  assert.doesNotMatch(contract, /old words/);
 });
 
 test("roles rm removes the entry, keeps the contract and hints", () => {
