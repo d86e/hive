@@ -565,18 +565,25 @@ test("scenario 8: a packed install brings its cores and init resolves them from 
     return result;
   };
 
-  // The tarballs stand in for the published versions of all five packages.
-  const dependencies = {};
+  // Pack every local package: the tarballs stand in for the published versions.
+  const tarballs = {};
   for (const source of siblings) {
     const manifest = JSON.parse(fs.readFileSync(path.join(source, "package.json"), "utf8"));
     run("npm", ["pack", "--silent", "--pack-destination", packs], { cwd: source });
     const tarball = path.join(packs, manifest.name.replace(/^@/, "").replace("/", "-") + "-" + manifest.version + ".tgz");
     assert.ok(fs.existsSync(tarball), "npm pack did not produce " + tarball);
-    dependencies[manifest.name] = "file:" + tarball;
+    tarballs[manifest.name] = "file:" + tarball;
   }
+
+  // Only the umbrella is a direct dependency: npm has to install the four cores
+  // because package.json declares them. They are unpublished locally, so the
+  // overrides point those transitive specs at the packed siblings instead of the
+  // registry — the pre-publish simulation of `npx @d86e/hive`.
+  const overrides = {};
+  for (const name of ["hive-consensus", "hive-tasks", "hive-runner", "merge-on-commit"]) overrides[name] = tarballs[name];
   fs.writeFileSync(
     path.join(install, "package.json"),
-    JSON.stringify({ name: "hive-e2e-install", private: true, dependencies }, null, 2) + "\n",
+    JSON.stringify({ name: "hive-e2e-install", private: true, dependencies: { "@d86e/hive": tarballs["@d86e/hive"] }, overrides }, null, 2) + "\n",
   );
   run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: install });
 
