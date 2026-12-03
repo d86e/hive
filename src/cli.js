@@ -13,7 +13,7 @@ const USAGE = [
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
   "  hive run [--once] ...            one round of agent work",
   "  hive plan --goal \"...\" [--apply]  the queen writes plan.json",
-  "  hive board | mode | claim | release | renew | verdict | learn | recall | events",
+  "  hive board | mode | claim | guard | release | renew | verdict | learn | recall | events",
   "  hive commit ...                  merge-on-commit",
   "  hive stats [--since 24h] [--json]",
   "  hive panel [--port 7717]         the read-only board",

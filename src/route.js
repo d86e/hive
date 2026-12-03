@@ -33,7 +33,7 @@ export function route(argv) {
   if (first === "panel") return { core: "panel", args: rest };
   if (first === "stats") return { core: "tasks", args: ["stats", ...rest] };
 
-  const consensus = ["board", "mode", "claim", "release", "renew", "verdict", "learn", "recall", "agents", "events", "status"];
+  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "learn", "recall", "agents", "events", "status"];
   if (consensus.includes(first)) return { core: "board", args: [first, ...rest] };
   return null;
 }
