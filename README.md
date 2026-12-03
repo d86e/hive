@@ -1,101 +1,122 @@
+<div align="center">
+
 # Hive
 
-**English** · [简体中文](README.zh-CN.md)
+**A swarm of AI agents that coordinates itself inside git.**
 
-[![CI](https://github.com/d86e/hive/actions/workflows/ci.yml/badge.svg)](https://github.com/d86e/hive/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+No server. No database. No daemon. No SDK.
 
-## A swarm of AI agents that coordinates itself inside git
+3,679 lines of dependency-free JavaScript · 5 tools · 55 tests · 35+ commands · zero runtime dependencies
 
-**No server. No database. No daemon. No SDK.** Just 3,679 lines of dependency-free JavaScript
-that give you task cards, path leases, merge-safe commits, an agent runner, a planner and a
-board — every piece of state stored as a git ref or a file in the repository you already push.
+[![npm](https://img.shields.io/npm/v/@thf85/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@thf85/hive)
+[![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
+[![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
+
+</div>
+
+---
+
+## Run your first task
+
+In a project you already have under git:
 
 ```bash
 npx @thf85/hive init
-hive tasks add --title "auth takes an object" --role coder --scope src/auth.ts
-hive run --once --agent w1
-hive panel
 ```
 
-## The bet
+This installs the commit hook, the coordination refs and the role contracts, then prints what it wired. Give the swarm something to do:
 
-Agent frameworks usually start with a control plane: a server to schedule, a queue to
-dispatch, a database to remember, and a catalogue of tools to call. The coordination then
-lives beside your repository, and your repository becomes a payload the control plane copies
-around.
+```bash
+hive tasks add --title "auth takes an object" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
+hive run --once --agent w1
+```
 
-Hive takes the opposite bet. **Everything a swarm must agree on already fits in git:**
-who is working on what (a board of refs), what is left (a tree of cards), who may touch a
-path (a lease with an expiry), and whether it worked (a verdict note). Git already gives us
-atomic compare-and-swap, content addressing, history and diffs. We do not need a second
-database; we need to stop treating git as only a place to put the finished diff.
+One round: the runner takes the card, claims the path, starts an agent, renews the claim while it works, runs the acceptance command against a clean snapshot of the commit, and records the result. Then it exits.
 
-That is why the whole thing is small: there is no state to keep in sync, no process to
-supervise, and no protocol version to negotiate. Each tool reads and writes the same refs,
-and any of them can be replaced by anything that speaks the same commands.
+**Check the result.** `hive tasks list` shows the card as done with its result commit; `git log -1` shows what the agent actually committed; `hive panel` opens a read-only board. If the acceptance command failed, the card is `failed` with the command output attached — never silently done.
+
+```bash
+hive panel     # http://127.0.0.1:7717
+```
+
+## One line, five questions
+
+| You ask | Hive answers |
+| --- | --- |
+| What is left? | **hive-tasks** — cards in one git tree, with dependencies, priority and acceptance |
+| Who is doing what? | **hive-consensus** — a board of refs plus expiring path leases |
+| Did anyone lose changes? | **merge-on-commit** — three-way merge at commit time, conflicts committed instead of blocking |
+| Who starts the agents? | **hive-runner** — one round: triage, claim, spawn, heartbeat, verify, record, exit |
+| What is happening now? | **hive-panel** — a read-only board over the same refs |
+
+## Where the state lives
+
+```
+refs/hive/v1/tasks    a tree: one blob per card
+refs/hive/v1/lease    who may write this path, until when
+refs/hive/v1/board    what each agent is doing right now
+refs/hive/v1/mode     free, or freeze while the pipeline is red
+.hive/events.jsonl    what happened, one line per event
+```
+
+That is the entire database. Every mutation is a compare-and-swap on one ref, so two agents racing for the same card produce exactly one winner — and no lock server.
+
+## Why it is small
+
+| Decision | What it removes |
+| --- | --- |
+| State lives in refs and files | no database, no migrations, no backup story, no sync bug |
+| Compare-and-swap instead of locks | no lock service, no deadlock, no leader election |
+| Leases are efficiency, merge is correctness | a missed lease cannot corrupt the repository |
+| Conflicts are committed, not blocked | the queue never waits for a human |
+| The runner exits after one round | no daemon, no supervision tree, no stuck process |
+| Zero runtime dependencies | no supply chain, no install step, no version matrix |
+
+## Why not a control plane
+
+Agent frameworks usually start with a server to schedule, a queue to dispatch and a database to remember. Coordination then lives *beside* your repository, and the repository becomes a payload the control plane copies around.
+
+Hive takes the opposite bet: **everything a swarm must agree on already fits in git.** Git gives atomic compare-and-swap, content addressing, history and diffs. We do not need a second database — we need to stop treating git as only the place the finished diff lands.
+
+| | Control plane | Hive |
+| --- | --- | --- |
+| Process to run | server + queue + workers | none; a CLI you invoke |
+| State | database | refs and one JSONL file |
+| Install | service, credentials, ports | `npx @thf85/hive init` |
+| Failure mode | the control plane is down | git still works; every command is local |
+| Where coordination lives | beside the repo | in the repo, and travels with `git push` |
 
 ## What you get
 
 | Capability | What it means |
 | --- | --- |
-| **Task cards** | Every unit of work is a card in one git tree: goal, scope, dependencies, priority, acceptance command, attempt count, result commit. Ready and next are computed, never stored. |
-| **Path and resource leases** | A claim takes an expiring lease on every path or resource the card names. Exit code 2 means someone else holds it. Expired leases are reclaimable, so a crashed agent does not strand a card. |
-| **Merge-safe commits** | Concurrent commits are merged three ways at commit time. A real conflict is committed with markers and queued as a card, so the queue never stalls on it. |
-| **One round of execution** | Triage conflicts, take ready cards, spawn one agent per card, renew claims at 60% of the TTL, verify on a HEAD snapshot, record done or fail. Then exit — cron, CI or a terminal decides when the next round runs. |
-| **A queen that plans** | A planner role turns one goal into a validated plan.json: every card must carry an acceptance command, at most eight cards by default, dependencies only where they are real. |
-| **Verification, not self-report** | An agent that exits without a commit has failed. Acceptance runs against a clean snapshot of the commit (`git archive`), not the working tree, so a test never sees another agent half-finished edit. |
-| **A board** | Read-only view of agents, task lanes and the event tail, served from the same refs. |
-| **One entry point** | `hive init` wires the tools and writes role contracts; every subcommand routes to the tool that owns it. |
-
-## Why it stays light
-
-| Decision | What it removes |
-| --- | --- |
-| State lives in refs and files | No database, no migrations, no backup story, no sync bug |
-| Compare-and-swap instead of locks | No lock service, no deadlock, no leader |
-| Leases are efficiency, merge is correctness | A missed lease cannot corrupt the repository |
-| Conflicts are committed, not blocked | The queue never waits on a human |
-| The runner exits after one round | No daemon, no supervision tree, no stuck process |
-| Zero runtime dependencies | No supply chain, no install step, no version matrix |
-
-## By the numbers
-
-| | |
-| --- | --- |
-| 5 tools + 1 entry point | merge-on-commit, hive-consensus, hive-tasks, hive-runner, hive-panel, hive |
-| 3,679 lines | all source, including the CLIs; zero runtime dependencies |
-| 55 test scenarios | concurrency races, lease expiry, merge conflicts, crash recovery, acceptance gates |
-| 35+ commands | tasks, leases, board, mode, verdicts, lessons, run, plan, stats, doctor |
-| 4 refs + 1 file | `refs/hive/v1/tasks`, `lease`, `board`, `mode`, and `.hive/events.jsonl` |
-
-## The five tools
-
-| Tool | Question it answers |
-| --- | --- |
-| [merge-on-commit](https://github.com/d86e/merge-on-commit) | did anyone lose their changes? |
-| [hive-consensus](https://github.com/d86e/hive-consensus) | who is doing what, and may I touch this? |
-| [hive-tasks](https://github.com/d86e/hive-tasks) | what is left, in what order, is it done? |
-| [hive-runner](https://github.com/d86e/hive-runner) | who starts the agents? |
-| [hive-panel](https://github.com/d86e/hive-panel) | what is happening right now? |
+| **Task cards** | goal, scope, dependencies, priority, acceptance command, attempt count, result commit. Ready and next are computed, never stored. |
+| **Path and resource leases** | a claim takes an expiring lease on every path — or `resource:...` key — the card names. Exit 2 means it is held. Expired leases are reclaimable, so a crashed agent does not strand a card. |
+| **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and queued as a card. |
+| **One round of execution** | triage, take, spawn, renew at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
+| **A queen that plans** | a planner turns one goal into a validated plan.json: every card carries an acceptance command, at most eight by default, dependencies only where real. |
+| **Verification, not self-report** | an agent that exits without a commit has failed; acceptance runs on a clean snapshot of the commit, not the working tree. |
+| **A board** | agents, task lanes, event tail — read-only. |
+| **One entry point** | `hive init` wires everything; every subcommand routes to the tool that owns it. |
 
 ## Commands
 
 | Command | Goes to |
 | --- | --- |
-| `hive init [--force]` | the three inits + `.hive/roles.yaml` + role contracts |
-| `hive tasks <cmd>` | hive-tasks (add, ready, next, claim, done, fail, retry, block, plan, stats) |
-| `hive run <cmd>` | hive-runner (one round; --concurrency, --budget, --shadow, --timeout) |
-| `hive plan --goal ...` | the queen writes plan.json; `--apply` creates the cards |
-| `hive board / mode / claim / release / renew / verdict / learn / recall / events` | hive-consensus |
+| `hive init [--force]` | the three inits, `.hive/roles.yaml`, role contracts |
+| `hive tasks <cmd>` | add, ready, next, claim, done, fail, retry, block, renew, plan, stats |
+| `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
+| `hive plan --goal ... [--apply]` | the queen writes plan.json; `--apply` creates the cards |
+| `hive board / mode / claim / release / renew / verdict / learn / recall / events` | coordination |
 | `hive commit ...` | merge-on-commit |
 | `hive stats [--since 24h]` | cards and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |
-| `hive doctor` | checks git, HEAD, binaries, the task ref, roles, the hook |
+| `hive doctor` | git, HEAD, binaries, the task ref, roles, the hook |
 
 ## What it refuses to be
 
-- No topology (mesh, ring, hierarchical): leases already express exclusion, and a topology is just accounting.
+- No topology (mesh, ring, hierarchical): leases already express exclusion; a topology is accounting.
 - No consensus protocol: there is no shared state that needs one.
 - No tool catalogue: tools belong to the host, not the coordinator.
 - No embedded model or vector store: lessons are text, scoped to a path; prove the cheap thing is insufficient before buying the expensive one.

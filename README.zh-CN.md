@@ -1,93 +1,118 @@
+<div align="center">
+
 # Hive
 
-[English](README.md) · **简体中文**
+**一个在 git 里自我协调的 AI agent 蜂群。**
 
-[![CI](https://github.com/d86e/hive/actions/workflows/ci.yml/badge.svg)](https://github.com/d86e/hive/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+没有服务端。没有数据库。没有守护进程。没有 SDK。
 
-## 一个在 git 里自我协调的 agent 蜂群
+3,679 行零依赖 JavaScript · 5 个工具 · 55 个测试 · 35+ 个命令 · 零运行时依赖
 
-**没有服务端，没有数据库，没有守护进程，没有 SDK。** 只有 3,679 行零依赖的 JavaScript，
-给你任务卡、路径租约、合并安全的提交、agent 执行器、蜂皇和一块看板——
-所有状态都是你已经会 push 的那个仓库里的一个 ref 或一个文件。
+[![npm](https://img.shields.io/npm/v/@thf85/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@thf85/hive)
+[![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
+[![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
+
+</div>
+
+---
+
+## 跑第一个任务
+
+在一个已经在 git 下的项目里：
 
 ```bash
 npx @thf85/hive init
-hive tasks add --title "auth 改成对象入参" --role coder --scope src/auth.ts
-hive run --once --agent w1
-hive panel
 ```
 
-## 我们的赌注
+它会装好提交钩子、协调用的 ref 和角色契约，然后打印它接了什么。给蜂群一件活：
 
-大多数 agent 框架从控制面开始：一个调度服务、一个队列、一个数据库、一个工具目录。
-协调因此活在仓库旁边，而仓库变成了控制面复制来复制去的载荷。
+```bash
+hive tasks add --title "auth 改成对象入参" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
+hive run --once --agent w1
+```
 
-Hive 押的是反面。**一个蜂群需要达成的共识，本来就装得进 git：**
-谁在做什么（一组 board ref）、还剩什么（一棵卡片树）、谁可以碰这个路径（带过期时间的租约）、
-到底做成了没有（一条判定 note）。git 已经给了我们原子 CAS、内容寻址、历史和 diff。
-我们不需要第二个数据库，只需要不再把 git 当成"放最终 diff 的地方"。
+一轮：runner 领走卡片、租下路径、拉起 agent、在它干活时续约、对提交的干净快照跑验收命令、记账，然后退出。
 
-这就是它小的原因：没有需要同步的状态，没有需要守护的进程，没有需要协商的协议版本。
-每个工具读写同一批 ref，任何一个都可以被"命令对得上"的其它实现替换。
+**检查结果。** `hive tasks list` 显示这张卡是 done 并带结果提交；`git log -1` 显示 agent 真正提交了什么；`hive panel` 打开只读看板。验收命令失败的话，卡片是 `failed` 并附上命令输出——绝不会悄悄 done。
 
-## 你得到什么
+```bash
+hive panel     # http://127.0.0.1:7717
+```
 
-| 能力 | 含义 |
+## 一句话，五个问题
+
+| 你问 | Hive 用谁回答 |
 | --- | --- |
-| **任务卡** | 每个工作单元是一张存在单棵 git 树里的卡：目标、范围、依赖、优先级、验收命令、尝试次数、结果提交。ready 和 next 是算出来的，不存储。 |
-| **路径与资源租约** | 认领时对卡上写明的每个路径或资源拿一份会过期的租约。退出码 2 表示被别人占着。过期租约可被接管，所以崩溃的 agent 不会把卡卡死。 |
-| **合并安全的提交** | 并发提交在提交时做三方合并。真冲突会带着标记提交并排进队列，队列不会因此停摆。 |
-| **一轮执行** | 先解冲突、领就绪卡、每卡起一个 agent、按 TTL 的 60% 续约、在 HEAD 快照上验收、记账 done/fail，然后退出——下一轮什么时候跑由 cron、CI 或终端决定。 |
-| **会规划的蜂皇** | planner 角色把一个目标变成经过校验的 plan.json：每张卡必须有验收命令，默认最多八张，只有真实的依赖才写 after。 |
-| **验收，而不是自报** | 退出时没有提交 = 失败。验收跑在提交的干净快照上（git archive），不是工作区，所以测试永远看不到别人写了一半的代码。 |
-| **看板** | agent、任务泳道和事件尾巴的只读视图，数据来自同一批 ref。 |
-| **一个入口** | `hive init` 接好工具并写好角色契约；每个子命令路由到拥有它的工具。 |
+| 还剩什么？ | **hive-tasks** —— 一棵 git 树里的卡片，带依赖、优先级和验收 |
+| 谁在做什么？ | **hive-consensus** —— 一组 board ref 加上会过期的路径租约 |
+| 有没有人丢掉改动？ | **merge-on-commit** —— 提交时三方合并，冲突带着标记提交而不是阻塞 |
+| 谁来起 agent？ | **hive-runner** —— 一轮：解冲突、领卡、起进程、心跳、验收、记账、退出 |
+| 现在在发生什么？ | **hive-panel** —— 同一批 ref 上的只读看板 |
 
-## 为什么这么轻
+## 状态放在哪
+
+```
+refs/hive/v1/tasks    一棵树：每张卡一个 blob
+refs/hive/v1/lease    谁可以写这个路径，到什么时候
+refs/hive/v1/board    每个 agent 现在在做什么
+refs/hive/v1/mode     free，或者流水线红着时的 freeze
+.hive/events.jsonl    发生了什么，一行一个事件
+```
+
+这就是全部数据库。每次修改都是对同一个 ref 的 CAS，所以两个 agent 抢同一张卡只会产生一个赢家——而且不需要锁服务。
+
+## 为什么这么小
 
 | 决定 | 省掉了什么 |
 | --- | --- |
 | 状态放在 ref 和文件里 | 没有数据库、没有迁移、没有备份方案、没有同步 bug |
-| 用 CAS 而不是锁 | 没有锁服务、没有死锁、没有 leader |
+| 用 CAS 而不是锁 | 没有锁服务、没有死锁、没有选主 |
 | 租约是效率，合并是正确性 | 漏掉一次租约也不会写坏仓库 |
 | 冲突带着标记提交，而不是阻塞 | 队列从不等一个人 |
 | 执行器跑完一轮就退出 | 没有守护进程、没有监督树、没有卡住的进程 |
 | 零运行时依赖 | 没有供应链、没有安装步骤、没有版本矩阵 |
 
-## 数字
+## 为什么不要控制面
 
-| | |
+Agent 框架通常从控制面开始：一个调度服务、一个队列、一个数据库。协调因此活在仓库**旁边**，仓库变成了控制面复制来复制去的载荷。
+
+Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 git。** git 给了原子 CAS、内容寻址、历史和 diff。我们不需要第二个数据库——只需要不再把 git 当成"最终 diff 落地的地方"。
+
+| | 控制面 | Hive |
+| --- | --- | --- |
+| 要跑的进程 | 服务 + 队列 + worker | 没有；你调用的一个 CLI |
+| 状态 | 数据库 | ref 加一个 JSONL 文件 |
+| 安装 | 服务、凭据、端口 | `npx @thf85/hive init` |
+| 故障模式 | 控制面挂了 | git 还好；每个命令都是本地的 |
+| 协调住在哪 | 仓库旁边 | 仓库里面，跟着 `git push` 走 |
+
+## 你得到什么
+
+| 能力 | 含义 |
 | --- | --- |
-| 5 个工具 + 1 个入口 | merge-on-commit、hive-consensus、hive-tasks、hive-runner、hive-panel、hive |
-| 3,679 行 | 全部源码（含 CLI），零运行时依赖 |
-| 55 个测试场景 | 并发抢卡、租约过期、合并冲突、崩溃回收、验收门禁 |
-| 35+ 个命令 | 任务、租约、看板、模式、判定、经验、run、plan、stats、doctor |
-| 4 个 ref + 1 个文件 | `refs/hive/v1/tasks`、`lease`、`board`、`mode`，以及 `.hive/events.jsonl` |
-
-## 五个工具
-
-| 工具 | 回答的问题 |
-| --- | --- |
-| [merge-on-commit](https://github.com/d86e/merge-on-commit) | 有没有人的改动被丢掉？ |
-| [hive-consensus](https://github.com/d86e/hive-consensus) | 谁在干什么，我能不能碰这个？ |
-| [hive-tasks](https://github.com/d86e/hive-tasks) | 还剩什么，什么顺序，做完了没有？ |
-| [hive-runner](https://github.com/d86e/hive-runner) | 谁来把 agent 拉起来？ |
-| [hive-panel](https://github.com/d86e/hive-panel) | 现在正在发生什么？ |
+| **任务卡** | 目标、范围、依赖、优先级、验收命令、尝试次数、结果提交。ready 和 next 是算出来的，不存储。 |
+| **路径与资源租约** | 认领时对卡上写明的每个路径——或 `resource:...` key——拿一份会过期的租约。退出码 2 表示被占。过期的可接管，崩溃的 agent 不会把卡卡死。 |
+| **合并安全的提交** | 并发提交在提交时三方合并。真冲突带着标记提交并排进队列。 |
+| **一轮执行** | 解冲突、领卡、起进程、按 TTL 的 60% 续约、在 HEAD 快照上验收、记账、退出。 |
+| **会规划的蜂皇** | planner 把一个目标变成经过校验的 plan.json：每张卡必须有验收命令，默认最多八张，只有真实的依赖才写 after。 |
+| **验收，而不是自报** | 退出时没有提交 = 失败；验收跑在提交的干净快照上，不是工作区。 |
+| **看板** | agent、任务泳道、事件尾巴——只读。 |
+| **一个入口** | `hive init` 接好一切；每个子命令路由到拥有它的工具。 |
 
 ## 命令
 
 | 命令 | 去向 |
 | --- | --- |
-| `hive init [--force]` | 三个 init + `.hive/roles.yaml` + 角色契约 |
-| `hive tasks <cmd>` | hive-tasks（add、ready、next、claim、done、fail、retry、block、plan、stats） |
-| `hive run <cmd>` | hive-runner（一轮；--concurrency、--budget、--shadow、--timeout） |
-| `hive plan --goal ...` | 蜂皇写 plan.json；`--apply` 才创建卡片 |
-| `hive board / mode / claim / release / renew / verdict / learn / recall / events` | hive-consensus |
+| `hive init [--force]` | 三个 init、`.hive/roles.yaml`、角色契约 |
+| `hive tasks <cmd>` | add、ready、next、claim、done、fail、retry、block、renew、plan、stats |
+| `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
+| `hive plan --goal ... [--apply]` | 蜂皇写 plan.json；`--apply` 才创建卡片 |
+| `hive board / mode / claim / release / renew / verdict / learn / recall / events` | 协调 |
 | `hive commit ...` | merge-on-commit |
 | `hive stats [--since 24h]` | 卡片与执行的聚合 |
 | `hive panel [--port 7717]` | 只读看板 |
-| `hive doctor` | 检查 git、HEAD、二进制、task ref、角色文件、钩子 |
+| `hive doctor` | git、HEAD、二进制、task ref、角色、钩子 |
 
 ## 它拒绝成为什么
 
@@ -100,7 +125,7 @@ Hive 押的是反面。**一个蜂群需要达成的共识，本来就装得进 
 ## 限制
 
 - 单机、单仓库；ref 在你 push 之前都是本地的。
-- 租约是礼貌：闸门是钩子，而钩子可以被绕过（--no-verify）。
+- 租约是礼貌：闸门是钩子，而钩子可以被绕过（`--no-verify`）。
 - 执行器不是调度器：它不决定"什么时候干"，只决定"这一轮怎么干"。
 - 经验只有文本；检索靠路径和子串。
 
