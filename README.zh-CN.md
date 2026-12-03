@@ -2,13 +2,15 @@
 
 # Hive
 
+[English](README.md) · **简体中文**
+
 **一个在 git 里自我协调的 AI agent 蜂群。**
 
 没有服务端。没有数据库。没有守护进程。没有 SDK。
 
 3,679 行零依赖 JavaScript · 5 个工具 · 55 个测试 · 35+ 个命令 · 零运行时依赖
 
-[![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
+[![npm](https://img.shields.io/badge/npm-%40d86e%2Fhive-cb3837?style=for-the-badge&logo=npm)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
