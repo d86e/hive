@@ -37,7 +37,7 @@ hive tasks add --title "auth 改成对象入参" --role coder --scope src/auth.t
 hive run --once --agent w1
 ```
 
-一轮：runner 领走卡片、租下路径、拉起 agent、在它干活时续约、对提交的干净快照跑验收命令、记账，然后退出。
+一轮：runner 领走卡片、公告卡上的路径、拉起 agent、在它干活时续约、对提交的干净快照跑验收命令、记账，然后退出。
 
 **检查结果。** `hive tasks list` 显示这张卡是 done 并带结果提交；`git log -1` 显示 agent 真正提交了什么；`hive panel` 打开只读看板。验收命令失败的话，卡片是 `failed` 并附上命令输出——绝不会悄悄 done。
 
@@ -50,30 +50,32 @@ hive panel     # http://127.0.0.1:7717
 | 你问 | Hive 用谁回答 |
 | --- | --- |
 | 还剩什么？ | **hive-tasks** —— 一棵 git 树里的卡片，带依赖、优先级和验收 |
-| 谁在做什么？ | **hive-consensus** —— 一组 board ref 加上会过期的路径租约 |
+| 谁在做什么？ | **hive-consensus** —— 共享公告板加上集体记忆 |
 | 有没有人丢掉改动？ | **merge-on-commit** —— 提交时三方合并，冲突带着标记提交而不是阻塞 |
 | 谁来起 agent？ | **hive-runner** —— 一轮：解冲突、领卡、起进程、心跳、验收、记账、退出 |
 | 现在在发生什么？ | **hive-panel** —— 同一批 ref 上的只读看板 |
+
+**共识 = 共享状态 + 集体记忆：** 公告板说明谁在写什么，经验、角色与裁决让后来的 agent 直接继承同一批事实。
 
 ## 状态放在哪
 
 ```
 refs/hive/v1/tasks    一棵树：每张卡一个 blob
-refs/hive/v1/lease    谁可以写这个路径，到什么时候
+refs/hive/v1/lease    谁公告了要写这个路径，公告到什么时候
 refs/hive/v1/board    每个 agent 现在在做什么
-refs/hive/v1/mode     free，或者流水线红着时的 freeze
+refs/hive/v1/mode     free，或测试红时暂停派发的 freeze（只是建议）
 .hive/events.jsonl    发生了什么，一行一个事件
 ```
 
-这就是全部数据库。每次修改都是对同一个 ref 的 CAS，所以两个 agent 抢同一张卡只会产生一个赢家——而且不需要锁服务。
+这就是全部数据库。每次修改都是对同一个 ref 的 CAS，所以两个 agent 抢同一张卡只会产生一个赢家——而且不需要协调服务。
 
 ## 为什么这么小
 
 | 决定 | 省掉了什么 |
 | --- | --- |
 | 状态放在 ref 和文件里 | 没有数据库、没有迁移、没有备份方案、没有同步 bug |
-| 用 CAS 而不是锁 | 没有锁服务、没有死锁、没有选主 |
-| 租约是效率，合并是正确性 | 漏掉一次租约也不会写坏仓库 |
+| 用 CAS 而不是协调服务 | 没有服务、没有死锁、没有选主 |
+| 公告是知情，合并是正确性 | 漏掉一次公告也不会写坏仓库 |
 | 冲突带着标记提交，而不是阻塞 | 队列从不等一个人 |
 | 执行器跑完一轮就退出 | 没有守护进程、没有监督树、没有卡住的进程 |
 | 主包只依赖自家 CLI | npx 一次装上五个；没有第三方供应链 |
@@ -104,19 +106,19 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
     ┌──────────┼──────────────┬──────────────────┐
     ▼          ▼              ▼                  ▼
  hive-runner  hive-tasks  hive-consensus   merge-on-commit      hive-panel
- 跑一轮       卡片与 DAG   租约、看板      提交时三方合并       只读看板
+ 跑一轮       卡片与 DAG   公告、记忆      提交时三方合并       只读看板
     │          │              │                  │                  │
     └──────────┴──────┬───────┴──────────────────┴──────────────────┘
                       ▼
         Git 仓库——唯一的数据库
           refs/hive/v1/tasks   一棵卡片树
-          refs/hive/v1/lease   谁可以写这个路径，到什么时候
+          refs/hive/v1/lease   谁公告了要写这个路径，公告到什么时候
           refs/hive/v1/board   agent 的在场与心跳
-          refs/hive/v1/mode    free | freeze（测试红时的熔断）
+          refs/hive/v1/mode    free | freeze（测试红时暂停派发，只是建议）
           .hive/events.jsonl   只追加的遥测
 ```
 
-指向最底层的每一根箭头，都是一次 ref 上的 CAS 或一次日志追加：`claim` 换卡片 blob 并拿租约，
+指向最底层的每一根箭头，都是一次 ref 上的 CAS 或一次日志追加：`claim` 换卡片 blob 并公告卡上的路径，
 提交走钩子和 `merge-tree`，看板与面板只读。除此之外没有共享的东西，也就没有会漂移的东西。
 
 `hive init` 还会维护 `AGENTS.md` 里一个带标记的区块（`<!-- hive:start -->` … `<!-- hive:end -->`），
@@ -127,9 +129,9 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | 能力 | 含义 |
 | --- | --- |
 | **任务卡** | 目标、范围、依赖、优先级、验收命令、尝试次数、结果提交。ready 和 next 是算出来的，不存储。 |
-| **路径与资源租约** | 认领时对卡上写明的每个路径——或 `resource:...` key——拿一份会过期的租约。退出码 2 表示被占。过期的可接管，崩溃的 agent 不会把卡卡死。 |
+| **会过期的路径公告** | 认领时对卡上写明的每个路径——或 `resource:...` key——发一条带过期时间的公告。`hive claim` 和 `hive guard` 永远成功；同一路径上别人的公告以 `overlaps` 返回——是信息，不是红灯。多个 agent 可以同时写同一个文件，提交时由 merge-on-commit 合并。公告过期后就不再被报告。 |
 | **合并安全的提交** | 并发提交在提交时三方合并。真冲突带着标记提交并排进队列。 |
-| **一轮执行** | 解冲突、领卡、起进程、按 TTL 的 60% 续约、在 HEAD 快照上验收、记账、退出。 |
+| **一轮执行** | 解冲突、领卡、起进程、按 TTL 的 60% 续约认领与公告、在 HEAD 快照上验收、记账、退出。 |
 | **会规划的蜂皇** | planner 把一个目标变成经过校验的 plan.json：每张卡必须有验收命令，默认最多八张，只有真实的依赖才写 after。 |
 | **验收，而不是自报** | 退出时没有提交 = 失败；验收跑在提交的干净快照上，不是工作区。 |
 | **看板** | agent、任务泳道、事件尾巴——只读。 |
@@ -139,7 +141,7 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 
 前置：Node ≥ 22.19，DSH 桌面版以服务方式常驻（或使用 CLI 管理的 DSH profile）。
 
-1. **装五个 CLI。** `@d86e/hive` 是入口（`init`、`roles` 和所有子命令），`hive-consensus` 管租约与看板，`hive-tasks` 管任务卡，`hive-runner` 跑一轮，`merge-on-commit` 在提交时做三方合并：
+1. **装五个 CLI。** `@d86e/hive` 是入口（`init`、`roles` 和所有子命令），`hive-consensus` 管公告板、共享经验与裁决，`hive-tasks` 管任务卡，`hive-runner` 跑一轮，`merge-on-commit` 在提交时做三方合并：
 ```bash
 npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 ```
@@ -172,20 +174,20 @@ dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 然后完全退出 DSH 桌面版再启动——刷新页面不够（之后每次改配置也一样）。用源码 checkout 的话，
 第 3 步把 npm 包名换成 `link:/path/to/dsh-hive-panel`。
 
-5. **用起来。** 打开该仓库的会话 → **Hive / 蜂群** 标签 → 自动进入女王模式，或点「让女王接管」 → 在输入框说目标 → 女王拆卡 → 智能体自动接卡 → 面板看进度；每个角色的并发在面板里改（默认 5，0 表示暂停该角色）。仓库跟着会话走，没初始化的仓库可以在标签页里初始化，女王模式按会话算（`/queen off` 退出），面板命令走会话的 sandbox。只有 DSH 进程在跑，蜂群才会继续执行——关掉就停，已认领的卡在租约过期后回到看板。
+5. **用起来。** 打开该仓库的会话 → **Hive / 蜂群** 标签 → 自动进入女王模式，或点「让女王接管」 → 在输入框说目标 → 女王拆卡 → 智能体自动接卡 → 面板看进度；每个角色的并发在面板里改（默认 5，0 表示暂停该角色）。仓库跟着会话走，没初始化的仓库可以在标签页里初始化，女王模式按会话算（`/queen off` 退出），面板命令走会话的 sandbox。只有 DSH 进程在跑，蜂群才会继续执行——关掉就停，已认领的卡在认领过期后回到看板。
 
 **最小 5 分钟清单：** 装 CLI → `hive init` → 退出桌面版后 `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` → 配 `repos`（可选 `bins`）→ 重启 DSH → 打开 Hive 标签说一个目标。
 
 ## 模式 B —— 和 Claude Code 配合：让它当执行者
 
-`hive init` 还给 Claude Code 装了两道闸。
+`hive init` 还会把 Claude Code 接进公告板。
 
-1. **`.claude/settings.json` 里的 PreToolUse 钩子。** 每次 `Write`/`Edit`/`MultiEdit` 之前，Claude Code 都会跑 `hive guard`；路径被别的 agent 持有时 hive 以 exit 2 退出，工具调用被阻止，模型能看到原因。这是防并发覆盖的第一道闸。
-2. **pre-commit 钩子，由 merge-on-commit 接管。** 提交时把基于旧版本的改动三方合并进本次提交，而不是静默覆盖别人的修改——第二道闸，hive 自己的租约检查链在它前面。**不要用 `--no-verify` 绕过**：那会跳过提交时的两道检查。
+1. **`.claude/settings.json` 里的 PreToolUse 钩子。** 每次 `Write`/`Edit`/`MultiEdit` 之前，Claude Code 都会跑 `hive guard`；它公告这次要碰的路径，永远不阻塞工具调用。路径也被别人公告时，钩子打印一条 overlap 提示，模型照常干活——是信息，不是闸。
+2. **pre-commit 钩子只做公告，链在 merge-on-commit 前面。** hive 把 staged 路径公告到看板（一行输出，永远 exit 0），然后 merge-on-commit 把基于旧版本的改动三方合并进本次提交，而不是静默覆盖别人的修改。**不要用 `--no-verify` 绕过**：那会把两个钩子都跳掉。
 
 两种用法：
 
-- **（a）你自己在 Claude Code 里干活。** 钩子会在你碰每个路径时替你拿租约，别人持有时把你挡下来。先给闸门一个稳定身份：`export HIVE_AGENT=you`。
+- **（a）你自己在 Claude Code 里干活。** 钩子会在你碰每个路径时替你公告；别人也在写时，你只看到一条 overlap 提示，继续干活。先给钩子一个稳定身份：`export HIVE_AGENT=you`。
 - **（b）让 Claude Code 当执行器。** 把卡片排进队列，用一轮执行驱动：
 ```bash
 hive tasks add --title "add token refresh" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
@@ -235,15 +237,15 @@ queen:
 
 ## 怎样算生效
 
-`npm run test:e2e` 是验收闸门：七个场景，真实 git + 真实 CLI 二进制，在一次性临时仓库里跑（不 mock），
+`npm run test:e2e` 是验收闸门：八个场景，真实 git + 真实 CLI 二进制，在一次性临时仓库里跑（不 mock），
 一个场景一个临时目录。八条全过才算 Hive 可用：
 
-1. **互斥认领** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径和 `hive guard` 都退出 2
-   并指出 A；A 自己跑 `hive guard` 退出 0（自持放行）。
-2. **TTL 接管** —— `--ttl 1s` 的租约在有效期内挡住别人，过期后（`sleep 1.4s`）B 的
-   `hive claim` 退出 0 接管。
-3. **freeze** —— `hive mode freeze` 下普通卡 claim 退出 2；带 `fix` 标签的卡仍可 claim；
-   `hive mode free` 后普通卡成功。
+1. **重叠公告** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径和 `hive guard` 也退出 0，
+   并把 A 报成 overlap；没有任何一方被拒绝。
+2. **TTL 到期** —— `--ttl 1s` 的公告在有效期内会被报告为 overlap，过期后（`sleep 1.4s`）
+   就不再被报告；B 的 `hive claim` 照样退出 0。
+3. **建议性 freeze** —— `hive mode freeze` 暂停派发：普通卡 claim 被拒绝并说明原因；
+   带 `fix` 标签的卡仍可 claim；`hive mode free` 后恢复。公告和写文件永远不受影响。
 4. **board 可见性** —— claim 之后 `hive board --json`（以及 `refs/hive/v1/board/<agent>`）
    里有 agent、task 和 files。
 5. **merge-on-commit** —— 两个写入者改同一文件不同行并先后提交，后一次提交同时包含
@@ -274,8 +276,8 @@ npm run test:e2e
 
 ## 它拒绝成为什么
 
-- 不做拓扑（mesh、ring、层级）：租约已经表达互斥，拓扑只是记账。
-- 不做共识协议：没有需要它的共享状态。
+- 不做拓扑（mesh、ring、层级）：公告板已经说明谁在做什么，拓扑只是记账。
+- 不做共识协议：共享状态就是 git refs，写入的原子性由 git 保证。
 - 不做工具目录：工具属于宿主，不属于协调层。
 - 不内置模型或向量库：经验是文本、按路径限定；先证明便宜的不够，再买贵的。
 - 看板不做写操作：看得见就是功能。
@@ -283,7 +285,7 @@ npm run test:e2e
 ## 限制
 
 - 单机、单仓库；ref 在你 push 之前都是本地的。
-- 租约是礼貌：闸门是钩子，而钩子可以被绕过（`--no-verify`）。
+- 公告只是提示：hive-consensus 不装任何闸门，只装一个只做公告的 pre-commit 钩子，而钩子可以被绕过（`--no-verify`）。
 - 执行器不是调度器：它不决定"什么时候干"，只决定"这一轮怎么干"。
 - 经验只有文本；检索靠路径和子串。
 

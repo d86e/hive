@@ -38,7 +38,7 @@ hive tasks add --title "auth takes an object" --role coder --scope src/auth.ts -
 hive run --once --agent w1
 ```
 
-One round: the runner takes the card, claims the path, starts an agent, renews the claim while it works, runs the acceptance command against a clean snapshot of the commit, and records the result. Then it exits.
+One round: the runner takes the card, announces the card's paths, starts an agent, renews the claim and announcements while it works, runs the acceptance command against a clean snapshot of the commit, and records the result. Then it exits.
 
 **Check the result.** `hive tasks list` shows the card as done with its result commit; `git log -1` shows what the agent actually committed; `hive panel` opens a read-only board. If the acceptance command failed, the card is `failed` with the command output attached — never silently done.
 
@@ -51,30 +51,32 @@ hive panel     # http://127.0.0.1:7717
 | You ask | Hive answers |
 | --- | --- |
 | What is left? | **hive-tasks** — cards in one git tree, with dependencies, priority and acceptance |
-| Who is doing what? | **hive-consensus** — a board of refs plus expiring path leases |
+| Who is doing what? | **hive-consensus** — a shared announcement board plus collective memory |
 | Did anyone lose changes? | **merge-on-commit** — three-way merge at commit time, conflicts committed instead of blocking |
 | Who starts the agents? | **hive-runner** — one round: triage, claim, spawn, heartbeat, verify, record, exit |
 | What is happening now? | **hive-panel** — a read-only board over the same refs |
+
+**Consensus is shared state plus collective memory:** the announcement board says who is writing what, and the lessons, roles and verdicts let later agents inherit the same facts.
 
 ## Where the state lives
 
 ```
 refs/hive/v1/tasks    a tree: one blob per card
-refs/hive/v1/lease    who may write this path, until when
+refs/hive/v1/lease    who announced they are writing this path, until when
 refs/hive/v1/board    what each agent is doing right now
-refs/hive/v1/mode     free, or freeze while the pipeline is red
+refs/hive/v1/mode     free, or freeze as an advisory dispatch pause while tests are red
 .hive/events.jsonl    what happened, one line per event
 ```
 
-That is the entire database. Every mutation is a compare-and-swap on one ref, so two agents racing for the same card produce exactly one winner — and no lock server.
+That is the entire database. Every mutation is a compare-and-swap on one ref, so two agents racing for the same card produce exactly one winner — and no coordination server.
 
 ## Why it is small
 
 | Decision | What it removes |
 | --- | --- |
 | State lives in refs and files | no database, no migrations, no backup story, no sync bug |
-| Compare-and-swap instead of locks | no lock service, no deadlock, no leader election |
-| Leases are efficiency, merge is correctness | a missed lease cannot corrupt the repository |
+| Compare-and-swap instead of a coordination service | no service, no deadlock, no leader election |
+| Announcements are awareness, merge is correctness | a missed announcement cannot corrupt the repository |
 | Conflicts are committed, not blocked | the queue never waits for a human |
 | The runner exits after one round | no daemon, no supervision tree, no stuck process |
 | The umbrella depends only on its own CLIs | npx installs all five together; no third-party supply chain |
@@ -105,20 +107,20 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
     ┌──────────┼──────────────┬──────────────────┐
     ▼          ▼              ▼                  ▼
  hive-runner  hive-tasks  hive-consensus   merge-on-commit      hive-panel
- one round    cards, DAG  leases, board    commit-time merge    read-only board
+ one round    cards, DAG  board, memory    commit-time merge    read-only board
     │          │              │                  │                  │
     └──────────┴──────┬───────┴──────────────────┴──────────────────┘
                       ▼
         Git repository — the only database
           refs/hive/v1/tasks   tree of cards
-          refs/hive/v1/lease   who may write this path, until when
+          refs/hive/v1/lease   who announced they are writing this path, until when
           refs/hive/v1/board   agent presence and heartbeat
-          refs/hive/v1/mode    free | freeze (circuit breaker while tests are red)
+          refs/hive/v1/mode    free | freeze (advisory dispatch pause while tests are red)
           .hive/events.jsonl   append-only telemetry
 ```
 
 Every arrow into that bottom block is a compare-and-swap on a ref or an append to the log:
-`claim` swaps the card blob and takes leases, a commit goes through the hook and `merge-tree`,
+`claim` swaps the card blob and announces the card's paths, a commit goes through the hook and `merge-tree`,
 the board and the panel only read. Nothing else is shared, so nothing else can drift.
 
 `hive init` also keeps one marked block in `AGENTS.md` (`<!-- hive:start -->` … `<!-- hive:end -->`)
@@ -130,9 +132,9 @@ content outside the markers is never touched; the block is replaced in place.
 | Capability | What it means |
 | --- | --- |
 | **Task cards** | goal, scope, dependencies, priority, acceptance command, attempt count, result commit. Ready and next are computed, never stored. |
-| **Path and resource leases** | a claim takes an expiring lease on every path — or `resource:...` key — the card names. Exit 2 means it is held. Expired leases are reclaimable, so a crashed agent does not strand a card. |
+| **Expiring path announcements** | a claim announces every path — or `resource:...` key — the card names, with an expiry. `hive claim` and `hive guard` always succeed; another agent's announcement on the same path comes back as `overlaps` — information, not a stop sign. Several agents may write one file at once; merge-on-commit reconciles at commit time. An expired announcement simply stops being reported. |
 | **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and queued as a card. |
-| **One round of execution** | triage, take, spawn, renew at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
+| **One round of execution** | triage, take, spawn, renew the claim and announcements at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
 | **A queen that plans** | a planner turns one goal into a validated plan.json: every card carries an acceptance command, at most eight by default, dependencies only where real. |
 | **Verification, not self-report** | an agent that exits without a commit has failed; acceptance runs on a clean snapshot of the commit, not the working tree. |
 | **A board** | agents, task lanes, event tail — read-only. |
@@ -142,7 +144,7 @@ content outside the markers is never touched; the block is replaced in place.
 
 Node ≥ 22.19 and DSH Desktop running as a service (or a CLI-managed DSH profile).
 
-1. **Install the five CLIs.** `@d86e/hive` is the entry point (`init`, `roles`, every subcommand), `hive-consensus` owns leases and the board, `hive-tasks` owns cards, `hive-runner` runs one round, `merge-on-commit` merges at commit time:
+1. **Install the five CLIs.** `@d86e/hive` is the entry point (`init`, `roles`, every subcommand), `hive-consensus` owns the announcement board, shared lessons and verdicts, `hive-tasks` owns cards, `hive-runner` runs one round, `merge-on-commit` merges at commit time:
 ```bash
 npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 ```
@@ -181,20 +183,20 @@ Then quit DSH Desktop completely and start it again — a page refresh is not en
 checkouts, use `dsh plugin --profile desktop add link:/path/to/dsh-hive-panel` instead of
 the npm name.
 
-5. **Work the board.** Open a Session in the repository → **Hive** tab (蜂群) → queen mode is automatic, or click **Let the Queen take over** → type the goal in the input box → the queen writes cards → workers claim them → watch the board; per-role concurrency is set in the panel (default 5, 0 pauses a role). The repository follows the Session, an uninitialised repository can be initialised from the tab, queen mode is per Session (`/queen off` exits), and panel commands run under the Session's sandbox. Only the running DSH process advances the swarm: quit it and work stops, and claimed cards return to the board when their lease expires.
+5. **Work the board.** Open a Session in the repository → **Hive** tab (蜂群) → queen mode is automatic, or click **Let the Queen take over** → type the goal in the input box → the queen writes cards → workers claim them → watch the board; per-role concurrency is set in the panel (default 5, 0 pauses a role). The repository follows the Session, an uninitialised repository can be initialised from the tab, queen mode is per Session (`/queen off` exits), and panel commands run under the Session's sandbox. Only the running DSH process advances the swarm: quit it and work stops, and claimed cards return to the board once their claim expires.
 
 **Five-minute checklist:** install the CLIs → `hive init` → `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` (Desktop quit) → add `repos` and optional `bins` → restart DSH → open the Hive tab and state one goal.
 
 ## Mode B — Claude Code as the executor
 
-`hive init` also teaches Claude Code two gates.
+`hive init` also wires Claude Code into the board.
 
-1. **A PreToolUse hook in `.claude/settings.json`.** Before every `Write`/`Edit`/`MultiEdit`, Claude Code runs `hive guard`; when another agent holds a lease on that path hive exits 2, the tool call is blocked and the model sees why. This is the first gate against concurrent overwrites.
-2. **The pre-commit hook, handled by merge-on-commit.** At commit time a stale edit is three-way merged into the commit instead of silently overwriting someone else's change — the second gate, with hive's own lease check chained in front of it. Never use `--no-verify`: it skips both commit-time checks.
+1. **A PreToolUse hook in `.claude/settings.json`.** Before every `Write`/`Edit`/`MultiEdit`, Claude Code runs `hive guard`; it announces the paths and never blocks the tool call. When someone else has announced one of them, the hook prints an overlap hint and the model keeps working — information, not a gate.
+2. **The pre-commit hook is announce-only and chained in front of merge-on-commit.** hive announces the staged paths on the board (one line, always exit 0), then merge-on-commit three-way merges a stale edit into the commit instead of silently overwriting someone else's change. Never use `--no-verify`: it skips both hooks.
 
 Two ways to work:
 
-- **(a) You work inside Claude Code.** The hook claims paths as you touch them and makes you wait when someone else holds one. Give the gate a stable identity first: `export HIVE_AGENT=you`.
+- **(a) You work inside Claude Code.** The hook announces paths as you touch them; when someone else is writing one, you see an overlap hint and keep going. Give the hook a stable identity first: `export HIVE_AGENT=you`.
 - **(b) Claude Code is the executor.** Queue cards and let one round drive them:
 ```bash
 hive tasks add --title "add token refresh" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
@@ -248,12 +250,12 @@ queen:
 binaries in throwaway repositories (no mocks), one temporary repository per
 scenario. Hive counts as working only when all eight pass:
 
-1. **Mutual exclusion** — `hive claim src/a.ts` exits 0 for A; the same claim and `hive guard` from B
-   exit 2 and name A; A's own `hive guard` exits 0, so the holder is never blocked.
-2. **TTL takeover** — a lease taken with `--ttl 1s` is refused to other agents while live
-   and taken over after it expires (`sleep 1.4s`; B's claim exits 0).
-3. **Freeze** — `hive mode freeze` makes a normal card claim exit 2; a `fix`-tagged card still
-   claims; `hive mode free` lets the normal card through.
+1. **Overlapping announcements** — `hive claim src/a.ts` exits 0 for A; the same claim and `hive guard`
+   from B also exit 0 and report A as an overlap; nothing is refused.
+2. **TTL expiry** — an announcement taken with `--ttl 1s` is reported as an overlap while live
+   and simply stops being reported after it expires (`sleep 1.4s`; B's claim still exits 0, now with no overlap).
+3. **Advisory freeze** — `hive mode freeze` pauses dispatch: a normal card claim is refused with the reason,
+   a `fix`-tagged card still claims, and `hive mode free` resumes. Announcements and writes are never blocked.
 4. **Board visibility** — after a claim, `hive board --json` (and `refs/hive/v1/board/<agent>`)
    shows the agent, its task and its files.
 5. **Merge on commit** — two writers edit different lines of the same file and
@@ -288,8 +290,8 @@ standalone checkout.
 
 ## What it refuses to be
 
-- No topology (mesh, ring, hierarchical): leases already express exclusion; a topology is accounting.
-- No consensus protocol: there is no shared state that needs one.
+- No topology (mesh, ring, hierarchical): the board already shows who is doing what; a topology is accounting.
+- No consensus protocol: the shared state is git refs; git already makes every write atomic.
 - No tool catalogue: tools belong to the host, not the coordinator.
 - No embedded model or vector store: lessons are text, scoped to a path; prove the cheap thing is insufficient before buying the expensive one.
 - No write actions in the panel: seeing is the feature.
@@ -297,7 +299,7 @@ standalone checkout.
 ## Limits
 
 - Single machine, single repository; refs are local until you push them.
-- Leases are advisory: the gate is a hook, and hooks can be bypassed (`--no-verify`).
+- Announcements are advisory: hive-consensus installs no gate at all — only an announce-only pre-commit hook — and hooks can be bypassed (`--no-verify`).
 - The runner is not a scheduler: it never decides *when* to work, only *how* one round proceeds.
 - Text lessons only; retrieval is by path and substring.
 
