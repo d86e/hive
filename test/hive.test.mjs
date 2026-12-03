@@ -85,7 +85,7 @@ test("subcommands route to the right core binary", () => {
   assert.equal(calls[0], "hive-tasks add --title x");
   assert.equal(calls[1], "hive-core board");
   assert.equal(calls[2], "hive-run plan --goal g");
-  assert.equal(calls[3], "moc -m m");
+  assert.equal(calls[3], "moc commit -m m");
   assert.equal(calls[4], "hive-tasks stats --json");
 });
 
