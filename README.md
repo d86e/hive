@@ -8,10 +8,11 @@
 
 No server. No database. No daemon. No SDK.
 
-5 first-party CLIs · 35+ commands · zero third-party dependencies
+5 CLIs · 1 standalone board · 2 DSH plugins · 35+ commands
 
 [![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
+[![hive-panel CI](https://img.shields.io/github/actions/workflow/status/d86e/hive-panel/ci.yml?style=for-the-badge&logo=github&label=hive-panel)](https://github.com/d86e/hive-panel/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
 
@@ -42,10 +43,11 @@ hive run --once --agent w1
 
 One round: the runner triages conflicts, takes the task, announces the task's paths, starts an agent, renews the claim and the announcements while it works, runs the acceptance command against a clean snapshot of the commit, and records the result. Then it exits.
 
-**Check the result.** `hive tasks list` shows the task as done; `hive tasks show <id> --json` carries its result commit; `git log -1` shows what the agent actually committed; `hive panel` opens a read-only board. If the acceptance command failed, the task is `failed` with the command output attached — never silently done.
+**Check the result.** `hive tasks list` shows the task as done; `hive tasks show <id> --json` carries its result commit; `git log -1` shows what the agent actually committed; the standalone board shows the same task as done. If the acceptance command failed, the task is `failed` with the command output attached — never silently done.
 
 ```bash
-hive panel     # http://127.0.0.1:7717 — needs the separate hive-panel CLI (`npm i -g @d86e/hive-panel`, or set HIVE_PANEL_BIN)
+npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 — the loop closes here: the task is done
+# `hive panel` works too once the hive-panel CLI is installed (`npm i -g @d86e/hive-panel`)
 ```
 
 ## Why Hive
@@ -130,6 +132,8 @@ That is the entire database. Every mutation is a compare-and-swap on one ref, so
 
 ## Why not a control plane
 
+**No orchestrator, no queue server — one git repository every agent can read and write.**
+
 Agent frameworks usually start with a server to schedule, a queue to dispatch and a database to remember. Coordination then lives *beside* your repository, and the repository becomes a payload the control plane copies around.
 
 Hive takes the opposite bet: **everything a swarm must agree on already fits in git.** Git gives atomic compare-and-swap, content addressing, history and diffs. We do not need a second database — we need to stop treating git as only the place the finished diff lands.
@@ -178,8 +182,7 @@ her operational checklist and command examples on demand.
 
 ## Ecosystem and repository responsibilities
 
-Hive is eight repositories around one shared state: the git repository you run it in.
-Everything either writes to, or reads from, the same refs and files.
+Five standalone CLIs, a standalone board, and two DSH plugins — eight repositories around one shared state: the git repository you run it in. Everything either writes to, or reads from, the same refs and files.
 
 ```
                         ┌─────────────────────────────┐

@@ -56,6 +56,11 @@ All notable changes to this project are documented here. The format follows
   AGENTS.md template and the README command table use `hive lesson add --scope ...`
   instead of calling `hive-consensus` directly; the SPEC routing table lists `lesson`
   and only rejects names that are not routed.
+- README polish (en + zh): the header stats now explain the shape of the project
+  (5 CLIs, 1 standalone board, 2 DSH plugins), the badge row links the hive-panel CI,
+  the quick start closes the loop with `npx @d86e/hive-panel --repo .`, and
+  "Why not a control plane" opens with one line: no orchestrator, no queue server —
+  one git repository every agent can read and write.
 
 ### Published
 

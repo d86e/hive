@@ -8,10 +8,11 @@
 
 没有服务端。没有数据库。没有守护进程。没有 SDK。
 
-5 个自家 CLI · 35+ 个命令 · 零第三方依赖
+5 个 CLI · 1 个独立看板 · 2 个 DSH 插件 · 35+ 个命令
 
 [![npm](https://img.shields.io/npm/v/@d86e/hive?style=for-the-badge&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://img.shields.io/github/actions/workflow/status/d86e/hive/ci.yml?style=for-the-badge&logo=github)](https://github.com/d86e/hive/actions)
+[![hive-panel CI](https://img.shields.io/github/actions/workflow/status/d86e/hive-panel/ci.yml?style=for-the-badge&logo=github&label=hive-panel)](https://github.com/d86e/hive-panel/actions)
 [![License](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen?style=for-the-badge&logo=node.js)](https://nodejs.org)
 
@@ -36,10 +37,11 @@ hive run --once --agent w1
 
 一轮：runner 先解冲突，再领走任务、公告任务的路径、拉起智能体、在它干活时续约认领与公告、对提交的干净快照跑验收命令、记账，然后退出。
 
-**检查结果。** `hive tasks list` 显示任务是 done；结果提交在 `hive tasks show <id> --json` 里；`git log -1` 显示智能体真正提交了什么；`hive panel` 打开只读看板。验收命令失败的话，任务是 `failed` 并附上命令输出——绝不会悄悄 done。
+**检查结果。** `hive tasks list` 显示任务是 done；结果提交在 `hive tasks show <id> --json` 里；`git log -1` 显示智能体真正提交了什么；独立看板里同一个任务显示为 done。验收命令失败的话，任务是 `failed` 并附上命令输出——绝不会悄悄 done。
 
 ```bash
-hive panel     # http://127.0.0.1:7717 —— 看板在单独的 hive-panel CLI 里（npm i -g @d86e/hive-panel，或设置 HIVE_PANEL_BIN）
+npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 —— 闭环在这里：任务已 done
+# 装了 hive-panel CLI 后 `hive panel` 同样可用（npm i -g @d86e/hive-panel）
 ```
 
 ## 为什么是 Hive
@@ -121,6 +123,8 @@ refs/hive/v1/mode     free，或测试红时暂停派发的 freeze（只是建�
 
 ## 为什么不要控制面
 
+**没有编排器，也没有队列服务——只有一个所有智能体都能读写的 git 仓库。**
+
 Agent 框架通常从控制面开始：一个调度服务、一个队列、一个数据库。协调因此活在仓库**旁边**，仓库变成了控制面复制来复制去的载荷。
 
 Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 git。** git 给了原子 CAS、内容寻址、历史和 diff。我们不需要第二个数据库——只需要不再把 git 当成"最终 diff 落地的地方"。
@@ -166,7 +170,7 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 
 ## 生态与各仓库职责
 
-Hive 是围绕同一份共享状态的八个仓库：共享状态就是你在里面运行它的那个 git 仓库。所有组件要么写、要么读同一批 ref 和文件。
+5 个独立 CLI、1 个独立看板与 2 个 DSH 插件——围绕同一份共享状态的 8 个仓库：共享状态就是你在里面运行它的那个 git 仓库。所有组件要么写、要么读同一批 ref 和文件。
 
 ```
                         ┌─────────────────────────────┐
