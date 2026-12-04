@@ -27,6 +27,10 @@ All notable changes to this project are documented here. The format follows
 - Upgrading from 0.4.x needs no repository migration: `hive init` is idempotent and
   rewrites the generated block in place.
 
+### Published
+
+- npm: `@d86e/hive@1.0.0` on 2026-12-04.
+
 ## [0.4.9] - 2026-12-04
 
 ### Documentation
