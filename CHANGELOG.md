@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
   instead of calling `hive-consensus` directly; the SPEC routing table lists `lesson`
   and only rejects names that are not routed.
 
+### Published
+
+- npm: `@d86e/hive@0.3.1` on 2026-12-04.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
