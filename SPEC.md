@@ -66,16 +66,15 @@ interventions/escalation) lives in `dsh-hive-runner` 0.7+.
 | --- | --- |
 | tasks | hive-tasks |
 | run, plan | hive-runner |
-| board, mode, claim, guard, release, renew, verdict, recall | hive-consensus |
+| board, mode, claim, guard, release, renew, verdict, lesson, recall | hive-consensus |
 | hook | hive-consensus (internal: invoked by the installed git hook) |
 | commit | merge-on-commit |
 | stats | hive-tasks stats |
 | panel | hive-panel |
 
-Arguments and the exit code are passed through unchanged. hive-consensus 1.5.0 implements no
-`learn`, `events`, `status` or `agents` command: those words are forwarded to it and exit
-2, so they are not part of this contract. Lessons are recorded directly with
-`hive-consensus lesson add --scope <glob> <text>` and read back with `hive recall`.
+Arguments and the exit code are passed through unchanged. Only the names listed above are
+routed; anything else is rejected with `hive: unknown command` (exit 2). Lessons are
+recorded with `hive lesson add --scope <glob> <text>` and read back with `hive recall`.
 
 ## 5. Binary resolution
 

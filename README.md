@@ -48,6 +48,49 @@ One round: the runner triages conflicts, takes the task, announces the task's pa
 hive panel     # http://127.0.0.1:7717 — needs the separate hive-panel CLI (`npm i -g @d86e/hive-panel`, or set HIVE_PANEL_BIN)
 ```
 
+## Why Hive
+
+### Optimistic concurrency instead of mutual exclusion
+
+Before a write, `hive guard` announces the paths it is about to touch — `hive init` installs
+it as a Claude Code `PreToolUse` hook in `.claude/settings.json` — and the tool call is never
+blocked. When two writers commit, `merge-on-commit` three-way merges at commit time; a real
+conflict is committed with markers and a `Merge-Conflict` id for a follow-up commit. No agent
+waits for another, nothing is silently lost, and no tokens or parallelism are spent waiting for a turn.
+
+> Check it: `hive init` writes the `hive guard --from-stdin` PreToolUse hook to `.claude/settings.json`.
+
+### Two modes, one repository
+
+- **Resident in DSH (mode A):** `dsh-hive-runner` keeps a supervisor ticking (5-minute patrol,
+  gate order, per-role concurrency), and `dsh-hive-panel` puts the same board in the DSH Hive
+  tab, where a task opens down to its worker conversation.
+- **Claude Code, no daemon (mode B):** `npx @d86e/hive init` writes the `.claude/settings.json`
+  guard hook, the `AGENTS.md` block and the role contracts; `hive tasks` and `hive run` drive
+  the work, and nothing runs while you are not running a command.
+
+> Check it: `npx @d86e/hive init`, then look at `.claude/settings.json`, `AGENTS.md` and `.hive/roles/`.
+
+### A pipeline, not a task list
+
+Stage chains move one task through code → test on `done`, and an `onFail` stage rewinds the
+chain instead of failing the task. In the resident mode the supervisor patrols every 5 minutes
+and hands anomalies to the queen session, whose decisions are recorded as `queen_intervention`
+/ `arch_review` events. Tagged `gate:group` / `gate:overall`, tasks are dispatched as base
+work → group tests → overall tests, with `releaseReady` only when every gate is green.
+
+> Check it: `test/e2e.test.mjs` scenario 6 drives a `code` → `test` chain and an `onFail` rewind with the real CLI binaries.
+
+### Real git, zero mocks
+
+`npm run test:e2e` runs eight scenarios in throwaway repositories with real git, real CLI
+binaries and npm-packed tarballs: overlapping announcements, TTL expiry, advisory freeze,
+board visibility, three-way merge at commit time, stage chains with `onFail` rewind,
+reopen/review-of, and a packed install that resolves its own `node_modules` (no global
+install). Nothing is stubbed.
+
+> Check it: `npm run test:e2e` (needs the sibling checkouts or `HIVE_E2E_*` binary paths).
+
 ## One line, five questions
 
 | You ask | Hive answers |
@@ -308,7 +351,7 @@ hive run --once --agent w1 --adapter claude
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | coordination |
-| `hive-consensus lesson add --scope ...` | record a lesson (the umbrella has no lesson route yet); read it back with `hive recall` |
+| `hive lesson add --scope ...` | record a lesson; read it back with `hive recall` |
 | `hive commit ...` | merge-on-commit |
 | `hive stats [--since 24h]` | tasks and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |

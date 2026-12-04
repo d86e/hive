@@ -23,7 +23,7 @@ commit, exit. Do not run `claim` or `done` yourself.
 2. Always commit before exiting; an exit without a commit is a failure.
 3. Commit through the hooks: no `--no-verify`, no direct `update-ref` on `refs/hive/**`.
 4. Read what earlier agents learned: `hive recall <path>`; record yours:
-   `hive-consensus lesson add --scope <glob> "<what you learned>"`.
+   `hive lesson add --scope <glob> "<what you learned>"`.
    Writing and reading experience are a pair — a lesson nobody reads is wasted.
 5. Several agents may write the same file at once; `hive claim`/`hive guard` always succeed and
    overlaps are information, not a stop sign. merge-on-commit three-way merges at commit time.

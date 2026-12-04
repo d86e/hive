@@ -42,6 +42,46 @@ hive run --once --agent w1
 hive panel     # http://127.0.0.1:7717 —— 看板在单独的 hive-panel CLI 里（npm i -g @d86e/hive-panel，或设置 HIVE_PANEL_BIN）
 ```
 
+## 为什么是 Hive
+
+### 乐观并发，而不是互斥等待
+
+写文件之前，`hive guard` 先把要碰的路径公告出去——`hive init` 把它装成
+`.claude/settings.json` 里的 Claude Code `PreToolUse` 钩子，工具调用永远不会被拦。两人各自
+提交时，`merge-on-commit` 在提交时做三方合并；真冲突带着标记和 `Merge-Conflict` id 一起
+提交，由后续提交解决。没有谁等谁，不会悄悄丢改动，并发不会因为排队下降，token 也不会花在
+等别人收工上。
+
+> 验证：`hive init` 会把 `hive guard --from-stdin` 的 PreToolUse 钩子写进 `.claude/settings.json`。
+
+### 两种模式，同一仓库
+
+- **DSH 里常驻（模式 A）：** `dsh-hive-runner` 常驻 supervisor 每 5 分钟巡检、按门禁顺序派发、
+  按角色控制并发；`dsh-hive-panel` 把同一块看板放进 DSH 的 Hive 标签页，任务能下钻到对应
+  智能体的会话。
+- **Claude Code 里零守护进程（模式 B）：** `npx @d86e/hive init` 写好 `.claude/settings.json`
+  的 guard 钩子、`AGENTS.md` 区块和角色契约，用 `hive tasks` / `hive run` 自己驱动；不敲命令
+  时没有任何东西在跑。
+
+> 验证：`npx @d86e/hive init`，然后看 `.claude/settings.json`、`AGENTS.md`、`.hive/roles/`。
+
+### 流水线，而不是任务清单
+
+阶段链让一个任务在 `done` 时从 code 推进到 test，`onFail` 阶段失败时回退链条而不是判死任务。
+常驻模式下 supervisor 每 5 分钟巡检，把异常摘要交给女王会话；女王的处置与复审落成
+`queen_intervention` / `arch_review` 事件。任务打上 `gate:group` / `gate:overall` 标签后，
+supervisor 按 基础工作 → 组测试 → 总体测试 派发，全部全绿才 `releaseReady`。
+
+> 验证：`test/e2e.test.mjs` 的 scenario 6 用真实 CLI 跑通 code → test 阶段链与 onFail 回退。
+
+### 真 git、零 mock
+
+`npm run test:e2e` 在一次性临时仓库里跑八个场景，用真实 git、真实 CLI 二进制和 npm pack 出来
+的 tarball：重叠公告、TTL 到期、建议性冻结、看板可见性、提交时三方合并、阶段链回退、
+reopen/review-of，以及只用自带 `node_modules` 的打包安装（不依赖全局安装）。全程没有 mock。
+
+> 验证：`npm run test:e2e`（需要同级 checkout 或 `HIVE_E2E_*` 二进制路径）。
+
 ## 一句话，五个问题
 
 | 你问 | Hive 用谁回答 |
@@ -289,7 +329,7 @@ hive run --once --agent w1 --adapter claude
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | 女王写细粒度 plan.json（默认 50 个任务，`0` = 不限）；`--apply` 才创建任务 |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | 协调 |
-| `hive-consensus lesson add --scope ...` | 记录经验（umbrella 暂无 lesson 路由）；用 `hive recall` 读回 |
+| `hive lesson add --scope ...` | 记录经验；用 `hive recall` 读回 |
 | `hive commit ...` | merge-on-commit |
 | `hive stats [--since 24h]` | 任务与执行的聚合 |
 | `hive panel [--port 7717]` | 只读看板 |

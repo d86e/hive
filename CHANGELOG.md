@@ -13,6 +13,15 @@ All notable changes to this project are documented here. The format follows
   execution → commit merge → acceptance → review → group tests → overall tests →
   release pipeline. The umbrella and the tool docs now say "task", not "card", and the
   command tables list the routes that actually work.
+- README (en + zh) gains a "Why Hive" section with four short, verifiable subsections:
+  optimistic concurrency (guard announces, merge-on-commit reconciles), the two modes
+  (resident in DSH vs. Claude Code without a daemon), the engineering pipeline (stage
+  chains, queen patrol/interventions, `gate:group` → `gate:overall` → `releaseReady`),
+  and the real-git zero-mock e2e suite.
+- `lesson` is routed to hive-consensus again (the router fix dropped it), so the
+  AGENTS.md template and the README command table use `hive lesson add --scope ...`
+  instead of calling `hive-consensus` directly; the SPEC routing table lists `lesson`
+  and only rejects names that are not routed.
 
 ## [0.3.0] - 2026-12-04
 
