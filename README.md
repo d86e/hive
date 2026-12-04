@@ -125,7 +125,9 @@ the board and the panel only read. Nothing else is shared, so nothing else can d
 
 `hive init` also keeps one marked block in `AGENTS.md` (`<!-- hive:start -->` … `<!-- hive:end -->`)
 in sync, so any agent that opens this repository learns the protocol without being told. Existing
-content outside the markers is never touched; the block is replaced in place.
+content outside the markers is never touched; the block is replaced in place. A project DSH skill
+(`.dsh/skills/hive-queen/SKILL.md`) is written next to the role contracts so the queen can load
+her operational checklist and command examples on demand.
 
 ## What you get
 
@@ -135,10 +137,36 @@ content outside the markers is never touched; the block is replaced in place.
 | **Expiring path announcements** | a claim announces every path — or `resource:...` key — the card names, with an expiry. `hive claim` and `hive guard` always succeed; another agent's announcement on the same path comes back as `overlaps` — information, not a stop sign. Several agents may write one file at once; merge-on-commit reconciles at commit time. An expired announcement simply stops being reported. |
 | **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and queued as a card. |
 | **One round of execution** | triage, take, spawn, renew the claim and announcements at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
-| **A queen that plans** | a planner turns one goal into a validated plan.json: every card carries an acceptance command, at most eight by default, dependencies only where real. |
+| **A queen that coordinates** | plans fine-grained cards (one independently verifiable operation each, acceptance mandatory, 50 by default, 0 = unlimited), orders and throttles the swarm, patrols every 5 minutes, triages stuck cards, reviews architecture, orchestrates group/overall test gates and reports. She never writes code or commits. |
+| **A release pipeline, not a pile of cards** | `gate:group` and `gate:overall` test cards are dispatched in order: base work → module integration → overall tests (smoke, e2e, regression, performance, compatibility, security, docs) → release only when every gate is green. |
 | **Verification, not self-report** | an agent that exits without a commit has failed; acceptance runs on a clean snapshot of the commit, not the working tree. |
 | **A board** | agents, task lanes, event tail — read-only. |
 | **One entry point** | `hive init` wires everything; every subcommand routes to the tool that owns it. |
+
+## What the queen does
+
+The queen is the coordinator of the swarm: she plans, orders, supervises, reviews, governs
+and reports — everything except writing code.
+
+| Duty | What it looks like |
+| --- | --- |
+| Plan | read the repository, the cards and the lessons; split the goal into fine-grained cards — one independently verifiable operation each (a single function, endpoint, page element, migration or test file), every card with an executable acceptance command; about 15 minutes of work per card, real dependencies in `after`; 60 small cards beat 6 big ones, but never split one operation into meaningless micro-steps |
+| Order | priority, real `after` links, gate tags; throttle with supervisor pause/resume and per-role worker limits |
+| Supervise | every patrol (5 minutes by default) reads the board, the supervisor status, the last-run records and the event tail; stalled heartbeat, timeout, repeated failures, long-lived overlaps, missing reviews and gate drift are acted on, not just reported |
+| Triage | read `.hive/runs/<id>.json` and the events, then intervene in order: reopen with guidance in the reason (the next worker prompt opens with it) → split → reassign/rebuild → pause (environment) → remove → escalate; every action records a `queen_intervention { card, action, reason }` event, deletions carry the removed card's summary, and more than three interventions on one card raises a human-decision red flag |
+| Review | after acceptance, review the change against module boundaries, dependency direction, naming, duplication, error handling, docs/ADR and test coverage; record `arch_review { card, verdict, findings }`; a reject reopens the card plus fine-grained fix cards |
+| Govern | decide architecture in ADRs (`docs/adr/NNNN-title.md`), write naming/commit/acceptance/test/review/retry conventions into repository files (`AGENTS.md`, `CONTRIBUTING.md`, `docs/CONVENTIONS.md`, `.hive/roles/*.md`), trace every convention change, and promote a third occurrence of one problem into a rule |
+| Report | short status (done / running / blocked), the decision needed and options with a recommendation; product decisions stay with the human |
+
+The full matrix, gate definitions and the recommended skeletons for `docs/CONVENTIONS.md`
+and `docs/adr/README.md` live in [docs/QUEEN.md](docs/QUEEN.md). `hive init` writes the
+active contract to `.hive/roles/queen.md` (Chinese reference:
+`.hive/roles/queen.zh-CN.md`) and the operational checklist to
+`.dsh/skills/hive-queen/SKILL.md`, so the queen session can load it on demand.
+
+The trigger path is mechanical: the DSH Hive runner merges supervision events into one
+digest and injects it into the queen conversation; when no queen session is live the digest
+stays in a pending list. A healthy swarm delivers nothing.
 
 ## Mode A — the resident swarm inside DSH
 
@@ -216,7 +244,7 @@ hive run --once --agent w1 --adapter claude
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive tasks <cmd>` | add, ready, next, claim, done, fail, retry, block, renew, plan, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
-| `hive plan --goal ... [--apply]` | the queen writes plan.json; `--apply` creates the cards |
+| `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 cards, `0` = unlimited); `--apply` creates the cards |
 | `hive board / mode / claim / release / renew / verdict / learn / recall / events` | coordination |
 | `hive commit ...` | merge-on-commit |
 | `hive stats [--since 24h]` | cards and runs, aggregated |
@@ -235,6 +263,13 @@ queen:
 ```
 
 `adapter` is the coding host (`dsh`, `claude`, `codex`; the runner defaults to `dsh`), `model` is passed to the adapter, and `prompt` is the contract file, resolved from the repository root and injected at the top of the card prompt. Inline maps (`queen: { model: deepseek-pro }`) are accepted too.
+
+The queen contract is not a stub: `hive init` writes `.hive/roles/queen.md` (English) and
+`.hive/roles/queen.zh-CN.md` (Chinese reference) from
+`templates/roles/queen.md` / `templates/roles/queen.zh-CN.md`, covering the full
+responsibility matrix — planning, ordering, supervision, failure triage, conflict handling,
+quality gates, architecture review, test orchestration, conventions, knowledge management
+and reporting — plus the hard boundaries (no code, no commit, no claim).
 
 | Command | What it does |
 | --- | --- |

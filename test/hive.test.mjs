@@ -63,17 +63,31 @@ test("init chains the three tools and writes role files", () => {
   for (const role of ["queen", "coder", "tester"]) {
     assert.ok(fs.existsSync(path.join(dir, ".hive", "roles", role + ".md")), role);
   }
+  // The coordinator contract is actually written, with the Chinese reference
+  // translation and the DSH skill beside it.
+  const queen = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.md"), "utf8");
+  assert.match(queen, /Responsibility matrix/);
+  assert.match(queen, /gate:group/);
+  assert.match(queen, /hive_intervene/);
+  assert.ok(fs.existsSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md")));
+  const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
+  assert.match(skill, /^---\nname: hive-queen\ndescription: /);
+  assert.match(skill, /docs\/adr\/README\.md/);
 });
 
 test("init keeps existing role files unless --force", () => {
   const { dir, env } = fixture();
   hive(dir, env, ["init"]);
   const roles = path.join(dir, ".hive", "roles.yaml");
+  const skill = path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md");
   fs.writeFileSync(roles, "# mine\n");
+  fs.writeFileSync(skill, "# my skill\n");
   hive(dir, env, ["init"]);
   assert.equal(fs.readFileSync(roles, "utf8"), "# mine\n");
+  assert.equal(fs.readFileSync(skill, "utf8"), "# my skill\n", "the skill is kept unless --force");
   hive(dir, env, ["init", "--force"]);
   assert.match(fs.readFileSync(roles, "utf8"), /Hive roles/);
+  assert.match(fs.readFileSync(skill, "utf8"), /^---\nname: hive-queen/);
 });
 
 test("subcommands route to the right core binary", () => {

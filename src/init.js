@@ -40,6 +40,18 @@ export function init(repo, { force = false, quiet = false } = {}) {
     steps.push({ label: ".hive/roles/" + role + ".md", code: 0, note: wrote ? "created" : "kept" });
   }
 
+  // The Chinese queen contract ships as a reference translation next to the
+  // active English one (the queen injects .hive/roles/queen.md).
+  const queenZh = path.join(stateDir, "roles", "queen.zh-CN.md");
+  const wroteZh = writeIfMissing(queenZh, fs.readFileSync(template(path.join("roles", "queen.zh-CN.md")), "utf8"), force);
+  steps.push({ label: ".hive/roles/queen.zh-CN.md", code: 0, note: wroteZh ? "created" : "kept" });
+
+  // DSH project skill: discovered from <repo>/.dsh/skills/<name>/SKILL.md, so the
+  // queen can load the responsibility checklist and command examples on demand.
+  const skillTarget = path.join(repo, ".dsh", "skills", "hive-queen", "SKILL.md");
+  const wroteSkill = writeIfMissing(skillTarget, fs.readFileSync(template(path.join("skills", "hive-queen", "SKILL.md")), "utf8"), force);
+  steps.push({ label: ".dsh/skills/hive-queen/SKILL.md", code: 0, note: wroteSkill ? "created" : "kept" });
+
   const claude = installClaudeHook(repo);
   steps.push({ label: ".claude/settings.json (hive guard)", code: 0, note: claude.note });
 

@@ -123,6 +123,7 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 
 `hive init` 还会维护 `AGENTS.md` 里一个带标记的区块（`<!-- hive:start -->` … `<!-- hive:end -->`），
 任何 agent 打开仓库就能读到协议，不需要口头交代。标记之外的内容永远不动，区块原地替换。
+`hive init` 还会在角色契约旁写出项目 DSH skill（`.dsh/skills/hive-queen/SKILL.md`），女王会话可按需加载操作清单与命令示例。
 
 ## 你得到什么
 
@@ -132,10 +133,33 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | **会过期的路径公告** | 认领时对卡上写明的每个路径——或 `resource:...` key——发一条带过期时间的公告。`hive claim` 和 `hive guard` 永远成功；同一路径上别人的公告以 `overlaps` 返回——是信息，不是红灯。多个 agent 可以同时写同一个文件，提交时由 merge-on-commit 合并。公告过期后就不再被报告。 |
 | **合并安全的提交** | 并发提交在提交时三方合并。真冲突带着标记提交并排进队列。 |
 | **一轮执行** | 解冲突、领卡、起进程、按 TTL 的 60% 续约认领与公告、在 HEAD 快照上验收、记账、退出。 |
-| **会规划的蜂皇** | planner 把一个目标变成经过校验的 plan.json：每张卡必须有验收命令，默认最多八张，只有真实的依赖才写 after。 |
+| **会协调的蜂皇** | 把目标拆成细粒度卡片（一张卡 = 一个可独立验收的操作，验收命令必填，默认最多 50 张、0 = 不限），并负责排序节流、每 5 分钟巡检、卡住处置、架构复审、按门禁编排测试与汇报。她不写代码、不 commit。 |
+| **发版流水线，而不是一堆卡** | `gate:group` 与 `gate:overall` 测试卡按顺序派发：普通工作 → 模块集成测试 → 总体测试（冒烟、端到端、回归、性能、兼容、安全、文档）→ 全部全绿才允许发版。 |
 | **验收，而不是自报** | 退出时没有提交 = 失败；验收跑在提交的干净快照上，不是工作区。 |
 | **看板** | agent、任务泳道、事件尾巴——只读。 |
 | **一个入口** | `hive init` 接好一切；每个子命令路由到拥有它的工具。 |
+
+## 女王做什么
+
+女王是蜂群的协调者：规划、排序、监督、复审、治理与汇报——除了写代码，其余协调工作都由她承担。
+
+| 职责 | 具体做什么 |
+| --- | --- |
+| 规划 | 读仓库、现有卡与经验；把目标拆成细粒度卡片——一张卡 = 一个可独立验收的操作（单个函数、接口、页面元素、迁移或测试文件），每张都必须带可执行验收命令；约 15 分钟一张，真实依赖写进 `after`；宁可 60 张小卡也不要 6 张大卡，但不拆无意义的碎步 |
+| 排序 | 优先级、真实的 `after`、门禁标签；用 supervisor 的 pause/resume 与每角色并发上限节流 |
+| 监督 | 默认每 5 分钟巡检：读看板、supervisor 状态、最近 run 记录与事件尾部；心跳 warn、超时、反复失败、长期不消的 overlap、缺失复审、门禁错位都要动手处理，而不是只报告 |
+| 处置 | 读 `.hive/runs/<id>.json` 与事件后按序处置：reopen 并把指导写进 reason（下一次 worker prompt 顶部会带上）→ 拆分 → 改角色/重建 → pause（环境）→ 删除 → 升级；每个动作落 `queen_intervention { card, action, reason }` 事件，删除事件带被删卡摘要，同一张卡处置超过 3 次升级为需要人类决策的红旗 |
+| 复审 | 验收后按模块边界、依赖方向、命名、重复实现、错误处理、文档/ADR、测试覆盖复审，落 `arch_review { card, verdict, findings }`；reject 则 reopen 原卡并补细粒度修复卡 |
+| 治理 | 用 ADR（`docs/adr/NNNN-title.md`）定架构；把命名、提交格式、验收模板、测试、评审合并、失败重试规范写进仓库文件（`AGENTS.md`、`CONTRIBUTING.md`、`docs/CONVENTIONS.md`、`.hive/roles/*.md`）；规范变更留痕；同一类问题第 3 次升级为规则 |
+| 汇报 | 简短状态（已完成 / 运行中 / 阻塞）、需要的决策与带推荐的选项；产品决策留给人类 |
+
+完整职责矩阵、门禁定义，以及 `docs/CONVENTIONS.md`、`docs/adr/README.md` 的推荐骨架见
+[docs/QUEEN.md](docs/QUEEN.md)。`hive init` 会把生效契约写到 `.hive/roles/queen.md`（中文参考
+`.hive/roles/queen.zh-CN.md`），把操作清单写到 `.dsh/skills/hive-queen/SKILL.md`，女王会话
+可按需加载。
+
+触发是机械的：DSH 的 Hive runner 把监督事件合并成一条摘要注入女王会话；没有活着的女王会话时
+摘要留在待处理列表。健康蜂群不会收到任何消息。
 
 ## 模式 A —— 装进 DSH：常驻蜂群 + 面板
 
@@ -207,7 +231,7 @@ hive run --once --agent w1 --adapter claude
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive tasks <cmd>` | add、ready、next、claim、done、fail、retry、block、renew、plan、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
-| `hive plan --goal ... [--apply]` | 蜂皇写 plan.json；`--apply` 才创建卡片 |
+| `hive plan --goal ... [--max-cards 50] [--apply]` | 蜂皇写细粒度 plan.json（默认 50 张，`0` = 不限）；`--apply` 才创建卡片 |
 | `hive board / mode / claim / release / renew / verdict / learn / recall / events` | 协调 |
 | `hive commit ...` | merge-on-commit |
 | `hive stats [--since 24h]` | 卡片与执行的聚合 |
@@ -226,6 +250,8 @@ queen:
 ```
 
 `adapter` 是编码宿主（`dsh`、`claude`、`codex`；runner 默认 `dsh`），`model` 传给适配器，`prompt` 是契约文件，从仓库根解析，注入到卡片提示的开头。也接受行内映射（`queen: { model: deepseek-pro }`）。
+
+女王契约不是占位符：`hive init` 会从 `templates/roles/queen.md` / `templates/roles/queen.zh-CN.md` 写出 `.hive/roles/queen.md`（英文）与 `.hive/roles/queen.zh-CN.md`（中文参考），覆盖完整职责矩阵——规划、排序、监督、失败处置、冲突处理、质量门、架构复审、测试门禁编排、规范治理、知识管理与汇报——以及硬边界（不写代码、不 commit、不领卡）。
 
 | 命令 | 做什么 |
 | --- | --- |

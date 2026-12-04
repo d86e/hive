@@ -232,7 +232,10 @@ function makeRepo(t, label) {
 }
 
 function addCard(dir, args, env = {}) {
-  const result = hive(dir, ["tasks", "add", ...args, "--json"], { env });
+  // hive-tasks 1.8 requires an acceptance command unless the card is a draft;
+  // the happy-path fixtures use a trivially true command.
+  const acceptance = args.includes("--acceptance") || args.includes("--draft") ? [] : ["--acceptance", "true"];
+  const result = hive(dir, ["tasks", "add", ...args, ...acceptance, "--json"], { env });
   expectExit(result, 0, "tasks add " + args.join(" "), dir);
   return parseJson(result, "tasks add", dir);
 }
@@ -520,6 +523,15 @@ scenario("scenario 6: a code/test chain advances stage by stage and onFail rewin
 scenario("scenario 7: reopen restores a card, and a failed review reopens its upstream", (t) => {
   const dir = makeRepo(t, "reopen");
 
+  // The mechanical acceptance gate: no acceptance and no draft => no card.
+  const noAcceptance = hive(dir, ["tasks", "add", "--title", "no acceptance", "--role", "coder", "--json"], { env: { HIVE_AGENT: "agent-A" } });
+  expectExit(noAcceptance, 2, "add without acceptance is refused", dir);
+  const draft = addCard(dir, ["--title", "draft idea", "--draft", "--scope", "src/draft.ts"]);
+  assert.equal(draft.draft, true, "draft flag is stored");
+  const readyAfterDraft = hive(dir, ["tasks", "ready", "--json"], { env: { HIVE_AGENT: "agent-A" } });
+  expectExit(readyAfterDraft, 0, "ready after draft", dir);
+  assert.equal(parseJson(readyAfterDraft, "ready after draft", dir).some((entry) => entry.id === draft.id), false, "a draft is not ready");
+
   const card = addCard(dir, ["--title", "reopen me", "--role", "coder"]);
   claimCard(dir, card.id, "agent-A");
   doneCard(dir, card.id, "agent-A");
@@ -680,6 +692,10 @@ scenario("scenario 8: a packed install brings its cores and init resolves them f
   for (const role of ["queen", "coder", "tester"]) {
     assert.ok(fs.existsSync(path.join(repo, ".hive", "roles", role + ".md")), role + " role file missing");
   }
+  assert.ok(fs.existsSync(path.join(repo, ".hive", "roles", "queen.zh-CN.md")), "Chinese queen reference missing");
+  const skillFile = path.join(repo, ".dsh", "skills", "hive-queen", "SKILL.md");
+  assert.ok(fs.existsSync(skillFile), "hive-queen skill missing");
+  assert.match(fs.readFileSync(skillFile, "utf8"), /^---\nname: hive-queen\ndescription: /);
   const record = JSON.parse(fs.readFileSync(path.join(repo, ".hive", "config.json"), "utf8"));
   assert.equal(record.hive, "hive-consensus");
   assert.doesNotMatch(JSON.stringify(record), /\/Users\//);

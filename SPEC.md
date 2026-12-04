@@ -1,10 +1,10 @@
 # Hive umbrella contract
 
-Status: 0.2.3.
+Status: 0.3.0.
 
 ## 1. Scope
 
-The umbrella owns no state beyond the role configuration it scaffolds. It writes `.hive/roles.yaml`, scaffolds the role contracts and routes subcommands.
+The umbrella owns no state beyond the role configuration it scaffolds. It writes `.hive/roles.yaml`, scaffolds the role contracts and the project DSH skill, and routes subcommands. The coordinator role contract and its governance model (responsibility matrix, gate pipeline, ADR/conventions skeletons) are documented in [docs/QUEEN.md](docs/QUEEN.md).
 
 ## 2. init
 
@@ -16,8 +16,11 @@ hive init [--force]
 2. hive init (hive-consensus)
 3. hive-tasks init
 4. write .hive/roles.yaml and .hive/roles/{queen,coder,tester}.md when missing
+5. write .hive/roles/queen.zh-CN.md (reference translation of the queen contract)
+6. write .dsh/skills/hive-queen/SKILL.md (project skill discovered by DSH from
+   <repo>/.dsh/skills/<name>/SKILL.md; frontmatter requires name + description)
 
-Existing role files are kept; --force rewrites them. Exit 1 if any init step fails.
+Existing files are kept; --force rewrites them. Exit 1 if any init step fails.
 
 ## 3. roles
 
@@ -39,6 +42,20 @@ zero-dependency,
 line-oriented subset of YAML; unchanged lines keep their comments, indentation and quotes.
 Exit 2 for argument errors (bad name, duplicate, unknown option), exit 1 outside git or
 without `.hive` (run `hive init` first).
+
+### Queen coordination contract
+
+The scaffolded queen contract (`templates/roles/queen.md`) is the coordinator role, not
+just a planner: fine-grained planning (one independently verifiable operation per card,
+mandatory acceptance, 50 cards by default with `0` = unlimited), ordering and throttling,
+a patrol loop, failure triage with recorded interventions, conflict handling, quality and
+architecture review, gate orchestration (`gate:group` -> `gate:overall` -> release), and
+architecture/convention governance. The Chinese reference is
+`templates/roles/queen.zh-CN.md`. The operational checklist with command examples and the
+ADR/CONVENTIONS/AGENTS skeletons is the `hive-queen` skill
+(`templates/skills/hive-queen/SKILL.md`), written to `.dsh/skills/hive-queen/SKILL.md`.
+The host behaviour (anomaly digest injection, patrol, gate filtering, arch-review audit,
+interventions/escalation) lives in `dsh-hive-runner` 0.7+.
 
 ## 4. Routing
 

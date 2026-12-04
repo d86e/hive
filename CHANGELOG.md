@@ -1,3 +1,38 @@
+## [0.3.0] - 2026-12-04
+
+### Added
+
+- **The queen is a coordinator, not only a planner.** `templates/roles/queen.md` is now
+  the full coordinator contract with a duty/trigger/action matrix: fine-grained planning
+  (one independently verifiable operation per card, mandatory acceptance, 50 cards by
+  default with `0` = unlimited), ordering and throttling, a patrol loop, failure triage
+  with recorded interventions, conflict handling, quality and architecture review, gate
+  test orchestration, architecture/convention governance, knowledge management and
+  reporting — plus the hard boundaries (no code, no commit, no claim). The Chinese
+  reference is `templates/roles/queen.zh-CN.md`.
+- **`hive-queen` DSH skill.** `templates/skills/hive-queen/SKILL.md` (frontmatter name +
+  description) is written by `hive init` to `.dsh/skills/hive-queen/SKILL.md`, where DSH
+  discovers project skills. It carries the operational checklist, command examples, the
+  gate order, intervention/escalation rules and copy-paste skeletons for
+  `docs/CONVENTIONS.md`, `docs/adr/README.md` and an `AGENTS.md` queen-decisions block.
+- **`docs/QUEEN.md`** documents the responsibility matrix, the trigger mechanism (anomaly
+  digest injection + 5-minute patrol + pending-list fallback), the gate/test orchestration,
+  "what counts as a functional group", the required overall-test list and the recommended
+  convention/ADR/AGENTS skeletons.
+- `hive init` also writes `.hive/roles/queen.zh-CN.md` and the skill (kept unless
+  `--force`, like the other scaffolds).
+
+### Changed
+
+- README (en + zh) gains a "What the queen does" section and describes the release
+  pipeline and fine-grained planning default.
+
+### Tests
+
+- `hive init` tests assert the coordinator contract, the Chinese reference and the
+  project skill are written, kept and rewritten with `--force`; the e2e packaging
+  scenario checks the same after a packed install.
+
 ## [0.2.4] - 2026-12-04
 
 ### Changed
