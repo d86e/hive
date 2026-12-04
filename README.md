@@ -35,6 +35,17 @@ None of these exist, yet the coordination still does — from one git repository
 rules. The trade-off is honest: it is not built for millisecond realtime or massive concurrency —
 see [Limits](#limits).
 
+### What you get
+
+- **Very light** — the whole system is git + Node; there is no resident middleware to install, upgrade or monitor.
+- **A very short chain** — when something looks wrong you cross one layer: `git for-each-ref` / `git cat-file` / `.hive/events.jsonl`; no service → database → queue hunt.
+- **No operations** — no database migrations, no backup jobs; a clone (with one refspec for the refs) restores the state, and a new machine or CI needs no rebuild.
+- **Auditable, reversible state** — the refs are the state; one command shows it, and a bad write rolls back with one more.
+- **Five commands to start** — `init` / `tasks add` / `run` / `board` / `panel`; agents and humans use the same interface.
+- **A simple failure mode** — a failed write leaves the old ref untouched; there is no half-written state.
+
+Light here does not mean fewer features; it means a whole layer of things that break during operations is gone.
+
 ## Run your first task
 
 In a project you already have under git:

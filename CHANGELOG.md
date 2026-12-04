@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.1] - 2026-12-04
+## [0.4.2] - 2026-12-04
 
 ### Documentation
 
@@ -12,6 +12,14 @@ All notable changes to this project are documented here. The format follows
   line: no vector database, queue, workflow engine, migration/backup ops or second identity
   system; zero third-party runtime dependencies; one `npx` command — with the honest trade-off
   (no millisecond realtime or massive concurrency) pointing at Limits.
+- README (en + zh): the top "what is missing" block now states the absences as facts
+  (no database, queue, daemon, SDK) instead of framing them as omissions, and the
+  "Why git refs" middleware line is factual too.
+
+## [0.4.1] - 2026-12-04
+
+### Documentation
+
 - README (en + zh) gains a "Why git refs" section between the control-plane critique and
   the architecture: a ref is a name for one object, `git update-ref` is a lockfile CAS, and
   Hive keeps `refs/hive/v1/tasks` as one tree plus `board/**`, `lease/**` and `mode` as
