@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - README (en + zh): the hero's four absences are one sentence ("No server, no database, no daemon, no SDK."), and the footprint intro restates them instead of pointing back to "the four 'no's at the top".
 
+### Published
+
+- npm: `@d86e/hive@0.4.6` on 2026-12-04.
+
 ## [0.4.5] - 2026-12-04
 
 ### Documentation
