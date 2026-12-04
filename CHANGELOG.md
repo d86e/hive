@@ -18,6 +18,10 @@
 
 # Changelog
 
+### Published
+
+- npm: `@d86e/hive@0.2.4` on 2026-12-04.
+
 ## [0.2.3] - 2026-12-04
 
 ### Added
