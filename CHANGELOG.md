@@ -4,11 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.4.3] - 2026-12-04
 
 ### Documentation
 
-- README (en + zh): the "What you get" / "结果" subsection opens with one line — light, simple, a very short chain, no operations burden, no black box, transparent, reliable, visible and predictable — and explains that "no black box" means every layer lives in the same git repository and any state is one command away; the six items and the closing line are unchanged.
+- README (en + zh): the "What you get" / "结果" subsection opens with one line — small, simple, short-chained, zero-ops, no black box, transparent, predictable — and explains that "no black box" means every layer lives in the same git repository and any state is one command away; the six items are now named after those words and the closing line is unchanged.
 
 ## [0.4.2] - 2026-12-04
 
