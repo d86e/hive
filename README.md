@@ -68,7 +68,10 @@ What stays is the whole coordination machinery:
 - **Dispatch and governance** — per-role concurrency slots, gates, a watchdog, the queen's decisions and reviews
 - **Observe and carry** — the event audit trail, the panel's visualization, syncing with the repository
 
-What is gone is servers, queues, databases and the background daemon itself.
+What is gone is servers, queues, databases, and a daemon you would have to operate separately — the resident
+work is not missing, it runs inside the DSH host service and is alive whenever the host is; state does not
+depend on a process either, it lives in git refs, so a restart or a crash just re-reads it and the watchdog
+re-dispatches in-flight tasks. There is no daemon to babysit because there is no separate process that can go offline.
 
 ## Run your first task
 
