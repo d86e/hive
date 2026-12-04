@@ -4,11 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.4.9] - 2026-12-04
 
 ### Documentation
 
-- README (en + zh): the "What you get" / "结果" closing is a structured list of what stays — write and merge, shared state, tasks, dispatch and governance, observe and carry — followed by the one-line "what is gone": servers, queues, databases and the background daemon itself.
+- README (en + zh): the "What you get" / "结果" closing is expanded to two sentences: the whole coordination machinery stays (overlap hints, three-way merge, announcement board and collective memory, task DAG and stage chains, acceptance and review-of, dispatch and gates, per-role concurrency, lessons, queen, event trail, panel, repository sync) while what is gone is servers, queues, databases and the background daemon itself.
 
 ## [0.4.8] - 2026-12-04
 
