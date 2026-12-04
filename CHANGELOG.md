@@ -4,12 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.4] - 2026-12-04
+## [0.4.5] - 2026-12-04
 
 ### Documentation
 
 - README (en + zh): the hero introduces git refs in plain language (the state never appears in the working tree or `git log`, and `git add .` cannot pick it up), and the "State lives in git refs" section opens with a short "why this is better" paragraph: a clean commit history, no interference between state and code, no accidental commits or merges, and the state still travels with the repository.
 - README (en + zh): the rhetorical headings became statements: "State lives in git refs", "No control plane: agents coordinate through the repository", "What Hive gives you", "A small footprint", "What keeps it small" and "Deliberately not built"; zh mirrors them one to one.
+
+## [0.4.4] - 2026-12-04
+
+### Documentation
+
+- README (en + zh): the hero now introduces git refs ("state lives in git refs, not in your working tree"), and the rhetorical headings became statements: "State lives in git refs", "No control plane: agents coordinate through the repository", "What Hive gives you", "A small footprint", "What keeps it small" and "Deliberately not built"; zh mirrors them one to one.
 
 ### Published
 
