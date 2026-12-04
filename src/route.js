@@ -67,7 +67,7 @@ export function route(argv) {
   // at a `hive` on PATH, which can be this router, so it must reach hive-consensus.
   // Only commands hive-consensus actually implements. "learn" used to be
   // advertised here but the tool has always spelled it `lesson add`.
-  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "recall", "hook"];
+  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "lesson", "recall", "hook"];
   if (consensus.includes(first)) return { core: "board", args: [first, ...rest] };
   return null;
 }
