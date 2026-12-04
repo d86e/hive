@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
-- README (en + zh): the "What you get" / "结果" closing now names the coordination machinery that stays — pre-write overlap hints, three-way merge at commit time, the announcement board and collective memory, task dependencies and cross-role stage chains, unlimited roles and arbitrarily long stage chains (each stage bound to a role), role contracts with per-role dispatch, acceptance and the review feedback loop (review-of), dispatch and gates, per-role concurrency slots and a watchdog, lesson read/write, the queen's decisions and reviews, the event audit trail, the panel's visualization, and syncing with the repository — while what is gone is servers, queues, databases and the background daemon itself.
+- README (en + zh): the "What you get" / "结果" closing is a structured list of what stays — write and merge, shared state, tasks, dispatch and governance, observe and carry — followed by the one-line "what is gone": servers, queues, databases and the background daemon itself.
 
 ## [0.4.8] - 2026-12-04
 

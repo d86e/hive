@@ -61,11 +61,14 @@ see [Limits](#limits).
 - **Transparent state** — the refs are the state; one command shows it, and a bad write rolls back with one more.
 - **Predictable behavior** — a failed write leaves the old ref untouched; there is no half-written state.
 
-What stays is the whole coordination machinery: pre-write overlap hints, three-way merge at commit time, the announcement board and
-collective memory, task dependencies and cross-role stage chains, unlimited roles and arbitrarily long stage chains (each stage
-bound to a role), role contracts with per-role dispatch, acceptance and the review feedback loop (review-of), dispatch and gates,
-per-role concurrency slots and a watchdog, lesson read/write, the queen's decisions and reviews, the event audit trail, the panel's
-visualization, and the ability to sync with the repository. What is gone is servers, queues, databases and the background daemon itself.
+What stays is the whole coordination machinery:
+- **Write and merge** — pre-write overlap hints, three-way merge at commit time
+- **Shared state** — the announcement board, collective memory, lesson read/write
+- **Tasks** — the DAG, dependencies, arbitrarily long stage chains with roles, acceptance, review feedback
+- **Dispatch and governance** — per-role concurrency slots, gates, a watchdog, the queen's decisions and reviews
+- **Observe and carry** — the event audit trail, the panel's visualization, syncing with the repository
+
+What is gone is servers, queues, databases and the background daemon itself.
 
 ## Run your first task
 
