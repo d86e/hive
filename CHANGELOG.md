@@ -46,6 +46,10 @@ All notable changes to this project are documented here. The format follows
   "Why not a control plane" opens with one line: no orchestrator, no queue server —
   one git repository every agent can read and write.
 
+### Published
+
+- npm: `@d86e/hive@0.4.0` on 2026-12-04.
+
 ## [0.3.1] - 2026-12-04
 
 ### Documentation
