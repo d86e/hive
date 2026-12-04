@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Documentation
+
+- README (en + zh): the hero's four absences are one sentence ("No server, no database, no daemon, no SDK."), and the footprint intro restates them instead of pointing back to "the four 'no's at the top".
+
 ## [0.4.5] - 2026-12-04
 
 ### Documentation

@@ -8,7 +8,7 @@
 
 Hive keeps its state in git refs: it never appears in your working tree, never shows up in `git log`, and `git add .` cannot pick it up.
 
-No server. No database. No daemon. No SDK.
+No server, no database, no daemon, no SDK.
 
 5 CLIs · 1 standalone board · 2 DSH plugins · 35+ commands
 
@@ -24,7 +24,8 @@ No server. No database. No daemon. No SDK.
 
 ## A small footprint
 
-The four "no"s at the top are not slogans — they remove whole categories of infrastructure:
+No server, no database, no daemon, no SDK — these are not slogans; they remove whole categories of
+infrastructure:
 
 - **No vector database, no memory service** — lessons are markdown files under `.hive/`; there is no index to serve.
 - **No message queue, no scheduler** — tasks, announcements and presence are refs; the resident supervisor runs inside the host.
