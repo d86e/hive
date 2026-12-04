@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Documentation
+
+- README (en + zh): the "What you get" / "结果" closing now names the coordination machinery that stays — pre-write overlap hints, three-way merge at commit time, the announcement board and collective memory, the task DAG and stage chains, acceptance and the review feedback loop, dispatch and gates, per-role concurrency slots and a watchdog, lesson read/write, the queen's decisions and reviews, the event audit trail, the panel's visualization, and syncing with the repository — while what is gone is servers, queues, databases and the background daemon itself.
+
 ## [0.4.8] - 2026-12-04
 
 ### Documentation
