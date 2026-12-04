@@ -45,7 +45,7 @@ One round: the runner triages conflicts, takes the task, announces the task's pa
 **Check the result.** `hive tasks list` shows the task as done; `hive tasks show <id> --json` carries its result commit; `git log -1` shows what the agent actually committed; `hive panel` opens a read-only board. If the acceptance command failed, the task is `failed` with the command output attached — never silently done.
 
 ```bash
-hive panel     # http://127.0.0.1:7717 — needs the separate hive-panel CLI (`npm i -g hive-panel`, or set HIVE_PANEL_BIN)
+hive panel     # http://127.0.0.1:7717 — needs the separate hive-panel CLI (`npm i -g @d86e/hive-panel`, or set HIVE_PANEL_BIN)
 ```
 
 ## One line, five questions

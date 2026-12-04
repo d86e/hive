@@ -39,7 +39,7 @@ hive run --once --agent w1
 **检查结果。** `hive tasks list` 显示任务是 done；结果提交在 `hive tasks show <id> --json` 里；`git log -1` 显示智能体真正提交了什么；`hive panel` 打开只读看板。验收命令失败的话，任务是 `failed` 并附上命令输出——绝不会悄悄 done。
 
 ```bash
-hive panel     # http://127.0.0.1:7717 —— 看板在单独的 hive-panel CLI 里（npm i -g hive-panel，或设置 HIVE_PANEL_BIN）
+hive panel     # http://127.0.0.1:7717 —— 看板在单独的 hive-panel CLI 里（npm i -g @d86e/hive-panel，或设置 HIVE_PANEL_BIN）
 ```
 
 ## 一句话，五个问题
