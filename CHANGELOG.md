@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
   Hive keeps `refs/hive/v1/tasks` as one tree plus `board/**`, `lease/**` and `mode` as
   individual refs — with two copy-paste commands to inspect them.
 
+### Published
+
+- npm: `@d86e/hive@0.4.1` on 2026-12-04.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
