@@ -65,7 +65,9 @@ export function route(argv) {
 
   // `hook` is the entry point git calls: the installed pre-commit hook may point
   // at a `hive` on PATH, which can be this router, so it must reach hive-consensus.
-  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "learn", "recall", "agents", "events", "status", "hook"];
+  // Only commands hive-consensus actually implements. "learn" used to be
+  // advertised here but the tool has always spelled it `lesson add`.
+  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "recall", "hook"];
   if (consensus.includes(first)) return { core: "board", args: [first, ...rest] };
   return null;
 }
