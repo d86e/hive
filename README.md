@@ -6,6 +6,8 @@
 
 **A swarm of AI agents that coordinates itself inside git.**
 
+State lives in git refs, not in your working tree.
+
 No server. No database. No daemon. No SDK.
 
 5 CLIs · 1 standalone board · 2 DSH plugins · 35+ commands
@@ -20,7 +22,7 @@ No server. No database. No daemon. No SDK.
 
 ---
 
-## What that buys you
+## A small footprint
 
 The four "no"s at the top are not slogans — they remove whole categories of infrastructure:
 
@@ -78,7 +80,7 @@ npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 — the loop closes here
 # `hive panel` works too once the hive-panel CLI is installed (`npm i -g @d86e/hive-panel`)
 ```
 
-## Why Hive
+## What Hive gives you
 
 ### Optimistic concurrency instead of mutual exclusion
 
@@ -147,7 +149,7 @@ The `lease` ref name is historical: it holds the announcement, not an exclusive 
 
 That is the entire database. Every mutation is a compare-and-swap on one ref, so two agents racing for the same task produce exactly one winner — and no coordination server.
 
-## Why it is small
+## What keeps it small
 
 | Decision | What it removes |
 | --- | --- |
@@ -158,7 +160,7 @@ That is the entire database. Every mutation is a compare-and-swap on one ref, so
 | The runner exits after one round | no daemon, no supervision tree, no stuck process |
 | The umbrella depends only on its own CLIs | npx installs the umbrella and its four core CLIs together; no third-party supply chain |
 
-## Why not a control plane
+## No control plane: agents coordinate through the repository
 
 **No orchestrator, no queue server — one git repository every agent can read and write.**
 
@@ -174,7 +176,7 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 | Failure mode | the control plane is down | git still works; every command is local |
 | Where coordination lives | beside the repo | in the repo, and travels with `git push` |
 
-## Why git refs
+## State lives in git refs
 
 Hive says it coordinates inside git — that only means something once you know what a ref is.
 
@@ -197,7 +199,7 @@ by its id), while `board/**`, `lease/**` and `mode` are individual refs holding 
 keeps this state out of your files: refs live in git's own store, so the working tree stays
 untouched and `git log` carries none of it.
 
-### Why this is good
+### Benefits
 
 - **No write conflicts**: every change is a CAS; the loser retries.
 - **No middleware**: no SQLite, no Redis, no service to run — git is the store.
@@ -506,7 +508,7 @@ without the sibling checkouts and without the CLIs on PATH, the suite skips with
 of missing binaries instead of failing — `npm test` (the unit suite) is enough for a
 standalone checkout.
 
-## What it refuses to be
+## Deliberately not built
 
 - No topology (mesh, ring, hierarchical): the board already shows who is doing what; a topology is accounting.
 - No consensus protocol: the shared state is git refs; git already makes every write atomic.
