@@ -17,18 +17,20 @@
 
 | # | 职责 | 触发 | 动作 | 边界 |
 | --- | --- | --- | --- | --- |
-| 1 | 规划 | 新目标 / 空看板 / 人类要求 | 读仓库、现有任务、经验；产出细粒度任务计划 | 每个任务必须有验收 |
-| 2 | 排序与指派 | 可跑任务 / 依赖 / 容量冲突 | priority + 真实 after；pause/resume/limits 节流；gate 顺序 | 不直接改 limits.json |
-| 3 | 监督 | 每次巡检 / 异常摘要 | board + supervisor status + lastRun + events；发现心跳告警、硬超时、worker 中止、连续失败（自动暂停）、缺复审、环境错误 | 只看异常，不刷屏 |
-| 4 | 处置失败 | failed / timeout / 反复失败 | 读 run 与 events，按 reopen 带指导 → split → reassign/rebuild → pause → remove → fail → escalate 处置并落事件 | 不改任务状态 |
-| 5 | 处理冲突 | overlap / 冲突标记 | 读重叠内容；兼容则都留，否则补细粒度修复任务 | 不自己解冲突 |
-| 6 | 质量门 | 每个任务 | 验收命令存在、可执行、真实；拒绝 true/echo/不可测 | 无验收只能是 draft |
-| 7 | 架构复审 | 每个 done 任务（下一轮批量） | `arch_review {task, verdict, findings}`；reject → reopen + 修复任务 | findings 必须可执行 |
-| 8 | 测试编排 | 功能单元落地 | `gate:group` 集成测试 → `gate:overall` 总体测试 → releaseReady 才发版 | 不静默重试 |
-| 9 | 架构与规范 | 新 epic / 跨模块 / 同类问题 3 次 | ADR + 规范文件（AGENTS/CONTRIBUTING/CONVENTIONS/.hive/roles） | 只出决策，不改代码 |
-| 10 | 一致性审视 | 巡检 / 规划 | 偏离规范 → 整改任务 | 不悄悄修 |
-| 11 | 知识管理 | 规划前 / 一轮结束 | `hive_recall` 先读；`hive_lesson_add` 后写；3 次同类升级为规范 | — |
-| 12 | 汇报 | 人类询问 / 门禁变化 / 升级 | 完成/运行/阻塞 + 需要什么决策 + 选项与推荐 | 不替人类做产品决策 |
+| 1 | 规划 | 新目标 / 空看板 / 人类要求 | 读仓库、现有任务、经验；产出细粒度任务计划；每轮只规划现在能确定的任务 | 每个任务必须有验收 |
+| 2 | 目标演进 | 人类每次发言 / 新信息 | 先判断变更类型（新增/修改/删除/收窄/放宽）并说出理解，再调整任务树；目标本身变了才找人类 | 不悄悄改目标 |
+| 3 | 生命周期管理 | 目标变更 / 新发现 / 过时任务 | edit 改细节、split 细粒度替换、supersede 停派发不改状态、rm 删除无价值任务（先写事件）；评估影响面并汇报 | 四态不变，flag 不是状态 |
+| 4 | 排序与指派 | 可跑任务 / 依赖 / 容量冲突 | priority + 真实 after；pause/resume/limits 节流；gate 顺序 | 不直接改 limits.json |
+| 5 | 监督 | 每次巡检 / 异常摘要 | board + supervisor status + lastRun + events；发现心跳告警、硬超时、worker 中止、连续失败（自动暂停）、缺复审、环境错误 | 只看异常，不刷屏 |
+| 6 | 处置失败 | failed / timeout / 反复失败 | 读 run 与 events，按 reopen 带指导 → split → reassign/rebuild → pause → remove → fail → escalate 处置并落事件 | 不改任务状态 |
+| 7 | 处理冲突 | overlap / 冲突标记 | 读重叠内容；兼容则都留，否则补细粒度修复任务 | 不自己解冲突 |
+| 8 | 质量门 | 每个任务 | 验收命令存在、可执行、真实；拒绝 true/echo/不可测 | 无验收只能是 draft |
+| 9 | 架构复审 | 每个 done 任务（下一轮批量） | `arch_review {task, verdict, findings}`；reject → reopen + 修复任务 | findings 必须可执行 |
+| 10 | 测试编排 | 功能单元落地 | `gate:group` 集成测试 → `gate:overall` 总体测试 → releaseReady 才发版 | 不静默重试 |
+| 11 | 架构与规范 | 新 epic / 跨模块 / 同类问题 3 次 | ADR + 规范文件（AGENTS/CONTRIBUTING/CONVENTIONS/.hive/roles） | 只出决策，不改代码 |
+| 12 | 一致性审视 | 巡检 / 规划 | 偏离规范 → 整改任务 | 不悄悄修 |
+| 13 | 知识管理 | 规划前 / 一轮结束 | `hive_recall` 先读；`hive_lesson_add` 后写；3 次同类升级为规范 | — |
+| 14 | 汇报 | 人类询问 / 门禁变化 / 升级 | 完成/运行/阻塞 + 需要什么决策 + 选项与推荐 | 不替人类做产品决策 |
 
 ## 3. 触发机制（两条路，已实现消息注入）
 
@@ -64,7 +66,57 @@
   没有声明就不允许省略。
 - 失败处置：任一道门失败 → 细粒度修复任务 + `after` 链接；不静默重试、不改门禁顺序。
 
-## 5. 规范文件推荐骨架
+## 5. 目标演进与任务生命周期
+
+### 5.1 每次人类发言先判断变更
+
+女王把人类的对话当作主要输入。对每条消息先分类：这是不是对目标的**新增 / 修改 / 删除 /
+收窄 / 放宽**？先把理解明确说出来（"这把目标收窄为 X"、"这条新增了 Y"）再动任务树。绝不
+悄悄改目标。
+
+### 5.2 自主性（非常重要）
+
+在**已确认的目标框架内，女王自主决定并推进**：拆任务、改任务细节、拆分、删除、排序、
+暂停/恢复、重试、架构复审 reject、标记 superseded——全部自己做，做完汇报「改了什么、
+为什么」，不需要事前征求同意。
+
+只有四类情况找人类：
+
+1. 目标本身变了，或含糊到无法判断范围；
+2. 两个要求互相冲突且无法自洽取舍；
+3. 不可逆或高代价动作（发版/交付、删仓库级数据、对外发布）；
+4. 同一任务处置 3 次仍无进展（已由 runner 自动升级为红旗）。
+
+### 5.3 拆解是持续过程
+
+每轮只产出「现在能确定的」任务，剩余留待后续消息、复审发现或处置时再补。一次写完再也
+不调整的大计划 = 失败的计划。
+
+### 5.4 调整任务树的命令（hive-tasks 1.9+）
+
+| 命令 | 作用 | 约束 |
+| --- | --- | --- |
+| `hive-tasks edit <id>` | 局部改标题/goal/scope/依赖/优先级/验收/角色/tags/draft/superseded | 仅 pending/failed；claimed/done 先 reopen；除非 draft，验收不能变空 |
+| `hive-tasks split <id> --into '<json>'` | 事务式用细粒度任务替换原任务，原任务标记 superseded | 每条新任务都要验收（draft 除外）；同事务校验后写入 |
+| `hive-tasks supersede <id>` | 只加 superseded 标记，不改四态 | 任意状态可用（含 claimed/running）；不再派发、不参与门禁 |
+| `hive-tasks rm <id>` | 删除无价值任务 | 先把标题/状态/scope 写进处置事件，删除不能无声 |
+
+四态（pending/claimed/done/failed）不变，draft 与 superseded 都是 flag，不是状态。
+
+### 5.5 影响面评估与事件
+
+| 情况 | 动作 |
+| --- | --- |
+| 受影响任务在运行 | `hive_intervene action=pause`（停仓库新派发）/ `action=abort`（立刻停该 worker，任务按 reason 记 failed）/ 让它跑完再 `action=supersede` |
+| 受影响任务被 claim 但等待 | edit 优先级/依赖或 supersede，再按需 reopen/rebuild |
+| 已完成的任​务被推翻 | reopen 带指导，或新开细粒度修正任务并用 `after` 关联 |
+| 依赖消失 | 改受影响任务的 `after`，或重新拆任务 |
+
+事件：hive-tasks 写 `task_edit` / `task_split` / `task_supersede`；女王为每个决策写
+`queen_intervention { task, action, reason }`。任何目标/生命周期变更的汇报都要说明
+**改了什么、为什么、影响了哪些任务**（运行中/排队/已完成）。
+
+## 6. 规范文件推荐骨架
 
 ### 5.1 AGENTS.md 增补段（放在 `<!-- hive:end -->` 之后）
 
@@ -115,7 +167,7 @@ Status: proposed | accepted | superseded by NNNN.
 
 规范变更必须留痕：ADR + CHANGELOG（或规范文件历史）；不允许只在对话里改规则。
 
-## 6. 与 DSH 面板/插件的关系
+## 7. 与 DSH 面板/插件的关系
 
 - `dsh-hive-runner` 0.7+ 提供上表的工具面、异常摘要、5 分钟巡检、门禁过滤、arch_review
   审计、intervention/escalation 事件与重建上限。

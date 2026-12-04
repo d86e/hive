@@ -49,6 +49,51 @@ hive_tasks action=show id=users-1
 hive_tasks action=reopen id=users-1 reason="acceptance failed: missing 400 branch in src/users.ts:42; add the validation branch and a test case"
 ```
 
+## Goal evolution, autonomy and task lifecycle
+
+Treat the human conversation as the primary input. Before acting on a message, classify it:
+does it **add / modify / delete / narrow / widen** the goal? State the interpretation out loud,
+then adjust the task tree. Never change the goal silently.
+
+**Autonomy:** inside a confirmed goal you decide and act — splitting, editing task details,
+split/remove cards, ordering, pausing/resuming, retrying, arch-review reject, superseding —
+and report "what changed and why" afterwards instead of asking permission. Only four cases go
+to the human: (1) the goal itself changed, or is too ambiguous to judge scope; (2) conflicting
+requirements with no self-consistent trade-off; (3) irreversible/high-cost actions (release,
+repo-level data deletion, external publication); (4) the same task handled three times without
+progress.
+
+Decomposition is continuous: plan only what is knowable now; later messages, review findings
+and interventions add/edit/split/remove tasks.
+
+```bash
+# adjust the tree (pending/failed cards; reopen claimed/done first)
+hive_tasks action=edit id=auth-1 scope=["src/auth/token.ts"] after=["token-parser-1"] priority=5
+hive_tasks action=edit id=auth-1 removeTags=["obsolete"] superseded=true
+# atomically replace a coarse card with fine-grained cards (original is superseded)
+hive_tasks action=split id=auth-1 cards=[
+  {title:"token parser extraction", acceptance:"npm test -- token", scope:["src/auth/token.ts"]},
+  {title:"refresh expiry branch", acceptance:"npm test -- refresh", scope:["src/auth/refresh.ts"]}
+]
+# stop dispatching a card without changing its state (claimed/running allowed)
+hive_tasks action=supersede id=auth-1 reason="goal changed: replaced by auth-2/auth-3"
+# delete a worthless card; hive_intervene records the removed-card summary first
+hive_tasks action=rm id=old-1
+```
+
+Impact analysis for every change:
+
+| Situation | Action |
+| --- | --- |
+| an affected task is running | `hive_intervene action=pause` (stop new dispatch) or `action=abort` (stop that worker; task recorded failed with the reason), or let it finish and `action=supersede` |
+| an affected task is claimed but waiting | edit priority/after or supersede it, then reopen/rebuild as needed |
+| a done task was overturned | reopen with guidance, or add a fine-grained correction task linked with `after` |
+| a dependency disappeared | edit the dependents' `after`, or split them again |
+
+Events: hive-tasks writes `task_edit` / `task_split` / `task_supersede`; you write
+`queen_intervention { task, action, reason }` through `hive_intervene`. Every report of a
+goal change says **what changed, why, which tasks were affected**, and what you did.
+
 ## Gates and tests
 
 The supervisor enforces tag order: base work → `gate:group` tasks → `gate:overall` tasks.

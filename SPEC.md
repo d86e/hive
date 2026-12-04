@@ -52,13 +52,20 @@ The scaffolded queen contract (`templates/roles/queen.md`) is the coordinator ro
 just a planner: fine-grained planning (one independently verifiable operation per task,
 mandatory acceptance, 50 tasks by default with `0` = unlimited), ordering and throttling,
 a patrol loop, failure triage with recorded interventions, conflict handling, quality and
-architecture review, gate orchestration (`gate:group` -> `gate:overall` -> release), and
-architecture/convention governance. The Chinese reference is
+architecture review, gate orchestration (`gate:group` -> `gate:overall` -> release),
+architecture/convention governance, and **goal evolution + task lifecycle**: classify every
+human message as a goal change (add/modify/delete/narrow/widen), state it, adjust the tree with
+`edit`/`split`/`supersede`/`rm` (hive-tasks 1.9+), evaluate the impact on running/claimed/
+done tasks, write `task_edit`/`task_split`/`task_supersede` and `queen_intervention` events
+and report what changed, why and which tasks were affected. Autonomy: inside a confirmed goal
+the queen decides and acts on her own; only a changed/too-ambiguous goal, conflicting
+requirements, irreversible/high-cost actions, or a third failed intervention on one task go to
+the human. The Chinese reference is
 `templates/roles/queen.zh-CN.md`. The operational checklist with command examples and the
 ADR/CONVENTIONS/AGENTS skeletons is the `hive-queen` skill
 (`templates/skills/hive-queen/SKILL.md`), written to `.dsh/skills/hive-queen/SKILL.md`.
 The host behaviour (anomaly digest injection, patrol, gate filtering, arch-review audit,
-interventions/escalation) lives in `dsh-hive-runner` 0.7+.
+interventions/escalation/abort/supersede, lifecycle tools) lives in `dsh-hive-runner` 0.8+.
 
 ## 4. Routing
 

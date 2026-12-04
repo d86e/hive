@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-04
+
+### Added
+
+- **Goal evolution and task lifecycle in the queen contract.** `templates/roles/queen.md` /
+  `queen.zh-CN.md` gain the new duties (and a full section): classify every human message as
+  a goal change — add / modify / delete / narrow / widen — state the interpretation before
+  acting, then adjust the task tree with `edit`/`split`/`supersede`/`rm`; plan only what
+  is knowable now and keep decomposing later; evaluate the impact on running/claimed/done
+  tasks (pause/abort/supersede, reopen or correction tasks); write `task_edit` /
+  `task_split` / `task_supersede` and `queen_intervention` events; report what changed,
+  why and which tasks were affected.
+- **Autonomy rule.** Inside a confirmed goal the queen decides and acts on her own
+  (splitting, editing, ordering, pausing/resuming, retrying, arch-review reject,
+  superseding) and reports afterwards. Only four cases go to the human: the goal itself
+  changed or is too ambiguous to judge scope; conflicting requirements with no
+  self-consistent trade-off; irreversible/high-cost actions (release, repo-level data
+  deletion, external publication); the same task handled three times without progress.
+- `docs/QUEEN.md` gains the responsibility rows and section 5 (goal evolution, autonomy,
+  tree commands, impact matrix, events); the `hive-queen` skill gains the operational
+  section with concrete `hive_tasks action=edit/split/supersede` examples.
+- README (en + zh): the queen table gains "Evolve the goal" and "Lifecycle" rows, documents
+  the autonomy rule and the new `hive tasks` verbs.
+
+### Changed
+
+- Dependency floor: hive-tasks ^1.9.0 (mechanical `edit`/`split`/`supersede` and the
+  superseded flag); the host-side tools live in dsh-hive-runner 0.8+.
+
+### Tests
+
+- `hive init` assertions cover the new contract sections in the generated English/Chinese
+  contracts and the `hive-queen` skill.
+
 ## [0.3.1] - 2026-12-04
 
 ### Documentation

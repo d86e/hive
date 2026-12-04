@@ -69,10 +69,18 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /Responsibility matrix/);
   assert.match(queen, /gate:group/);
   assert.match(queen, /hive_intervene/);
-  assert.ok(fs.existsSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md")));
+  assert.match(queen, /Goal evolution and task lifecycle/);
+  assert.match(queen, /decide autonomously/);
+  assert.match(queen, /task_edit/);
+  assert.match(queen, /supersede/);
+  const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
+  assert.match(queenZh, /目标演进与任务生命周期/);
+  assert.match(queenZh, /自主决定/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
+  assert.match(skill, /Goal evolution, autonomy and task lifecycle/);
+  assert.match(skill, /hive_tasks action=split/);
 });
 
 test("init keeps existing role files unless --force", () => {

@@ -242,7 +242,7 @@ task → dispatch → announcement → execution → commit merge → acceptance
 | **Expiring path announcements** | a claim announces every path — or `resource:...` key — the task names, with an expiry. `hive claim` and `hive guard` always succeed; another agent's announcement on the same path comes back as `overlaps` — information, not a stop sign. Several agents may write one file at once; merge-on-commit reconciles at commit time. An expired announcement simply stops being reported. |
 | **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and a conflict id, then picked up as a triage item (`conflict/<id>`) for an agent to resolve. |
 | **One round of execution** | triage, take, spawn, renew the claim and announcements at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
-| **A queen that coordinates** | plans fine-grained tasks (one independently verifiable operation each, acceptance mandatory, 50 by default, 0 = unlimited), orders and throttles the swarm, patrols every 5 minutes, triages stuck tasks, reviews architecture, orchestrates group/overall test gates and reports. She never writes code or commits. |
+| **A queen that coordinates** | plans fine-grained tasks (one independently verifiable operation each, acceptance mandatory, 50 by default, 0 = unlimited), **evolves the task tree as the goal changes (edit/split/supersede/rm, autonomously inside the confirmed goal)**, orders and throttles the swarm, patrols every 5 minutes, triages stuck tasks, reviews architecture, orchestrates group/overall test gates and reports. She never writes code or commits. |
 | **A release pipeline, not a pile of tasks** | `gate:group` and `gate:overall` test tasks are dispatched in order: base work → module integration → overall tests (smoke, e2e, regression, performance, compatibility, security, docs) → release only when every gate is green. |
 | **Verification, not self-report** | an agent that exits without a commit has failed; acceptance runs on a clean snapshot of the commit, not the working tree. |
 | **A board** | agents, task lanes, event tail — read-only. |
@@ -250,18 +250,23 @@ task → dispatch → announcement → execution → commit merge → acceptance
 
 ## What the queen does
 
-The queen is the coordinator of the swarm: she plans, orders, supervises, reviews, governs
-and reports — everything except writing code.
+The queen is the coordinator of the swarm: she plans, evolves the task tree as the goal
+changes, orders, supervises, reviews, governs and reports — everything except writing code.
+Inside a confirmed goal she decides autonomously and reports afterwards; only a changed or
+too-ambiguous goal, conflicting requirements, irreversible/high-cost actions and a third
+failed intervention on one task go to the human.
 
 | Duty | What it looks like |
 | --- | --- |
 | Plan | read the repository, the existing tasks and the lessons; split the goal into fine-grained tasks — one independently verifiable operation each (a single function, endpoint, page element, migration or test file), every task with an executable acceptance command; about 15 minutes of work per task, real dependencies in `after`; 60 small tasks beat 6 big ones, but never split one operation into meaningless micro-steps |
+| Evolve the goal | on every human message, first classify it as a goal change — add / modify / delete / narrow / widen — state the interpretation, then adjust the tree; the goal itself is never changed silently |
+| Lifecycle | keep the task tree alive with `edit` (title/scope/acceptance/dependencies/priority), `split` (atomic fine-grained replacement), `supersede` (stop dispatching without changing the four-state state) and `rm` (delete a worthless task, event first); evaluate the impact on running/claimed/done tasks; plan only what is knowable now and keep decomposing later |
 | Order | priority, real `after` links, gate tags; throttle with supervisor pause/resume and per-role worker limits |
 | Supervise | every patrol (5 minutes by default) reads the board, the supervisor status, the last-run records and the event tail; a stalled heartbeat, a hard timeout, an aborted worker, repeated round failures (which auto-pause the repository), a missing architecture review and an environment error are acted on, not just reported |
 | Triage | read `.hive/runs/<id>.json` and the events, then intervene in order: reopen with guidance in the reason (the next worker prompt opens with it) → split → reassign/rebuild → pause (environment) → remove → escalate; every action records a `queen_intervention { task, action, reason }` event, deletions carry the removed task's summary, and more than three interventions on one task raises a human-decision red flag |
 | Review | after acceptance, review the change against module boundaries, dependency direction, naming, duplication, error handling, docs/ADR and test coverage; record `arch_review { task, verdict, findings }`; a reject reopens the task plus fine-grained fix tasks |
 | Govern | decide architecture in ADRs (`docs/adr/NNNN-title.md`), write naming/commit/acceptance/test/review/retry conventions into repository files (`AGENTS.md`, `CONTRIBUTING.md`, `docs/CONVENTIONS.md`, `.hive/roles/*.md`), trace every convention change, and promote a third occurrence of one problem into a rule |
-| Report | short status (done / running / blocked), the decision needed and options with a recommendation; product decisions stay with the human |
+| Report | short status (done / running / blocked); for a goal/lifecycle change **what changed, why, which tasks were affected**; the decision needed (only the four human cases) with a recommendation |
 
 The full matrix, gate definitions and the recommended skeletons for `docs/CONVENTIONS.md`
 and `docs/adr/README.md` live in [docs/QUEEN.md](docs/QUEEN.md). `hive init` writes the
@@ -347,7 +352,7 @@ hive run --once --agent w1 --adapter claude
 | --- | --- |
 | `hive init [--force]` | the three inits, `.hive/roles.yaml`, role contracts |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
-| `hive tasks <cmd>` | add, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
+| `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | coordination |
