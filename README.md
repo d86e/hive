@@ -22,16 +22,16 @@ No server. No database. No daemon. No SDK.
 
 ## What that buys you
 
-The four "no"s above remove whole categories of infrastructure, not just a few components:
+The four "no"s at the top are not slogans — they remove whole categories of infrastructure:
 
-- **No vector database or memory service** — lessons are markdown files under `.hive/`; there is no index to serve.
-- **No message queue or scheduler** — tasks, announcements and presence are refs; the resident supervisor runs inside the host.
+- **No vector database, no memory service** — lessons are markdown files under `.hive/`; there is no index to serve.
+- **No message queue, no scheduler** — tasks, announcements and presence are refs; the resident supervisor runs inside the host.
 - **No workflow engine** — the task DAG is the data: dependencies, stages and gates are task fields evaluated when work is dispatched.
-- **No migrations or backup operations** — refs travel with git; a clone/fetch with one refspec brings the whole state back.
-- **No second identity system** — repository permissions are the permissions; whoever can push can take part.
-- **No third-party runtime dependencies** — Node built-ins only — and `npx` is enough to start.
+- **No migrations or backup operations** — refs travel with git; a clone/fetch with one refspec brings the state back.
+- **No extra account system** — repository permissions are the permissions; whoever can push can take part.
+- **No third-party runtime dependencies** — Node built-ins only, and `npx` is enough to start.
 
-What other stacks assemble from infrastructure, Hive gets from one git repository and a handful of
+None of these exist, yet the coordination still does — from one git repository and a handful of
 rules. The trade-off is honest: it is not built for millisecond realtime or massive concurrency —
 see [Limits](#limits).
 
