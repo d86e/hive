@@ -11,10 +11,16 @@ All notable changes to this project are documented here. The format follows
 - README (en + zh) gains a "What that buys you" / "所以它有多轻" section under the hero
   line: no vector database, queue, workflow engine, migration/backup ops or second identity
   system; zero third-party runtime dependencies; one `npx` command — with the honest trade-off
-  (no millisecond realtime or massive concurrency) pointing at Limits.
+  (no millisecond realtime or massive concurrency) pointing at Limits. A `What you get` /
+  `结果` subsection spells out the result: git+Node only, one-layer debugging, no operations
+  work, auditable/rollbackable refs, five commands to start, and a simple failure mode.
 - README (en + zh): the top "what is missing" block now states the absences as facts
   (no database, queue, daemon, SDK) instead of framing them as omissions, and the
   "Why git refs" middleware line is factual too.
+
+### Published
+
+- npm: `@d86e/hive@0.4.2` on 2026-12-04.
 
 ## [0.4.1] - 2026-12-04
 
