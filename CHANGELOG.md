@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - README (en + zh): "A small footprint" / "小到可以忽略的足迹" now also covers runtime and usage lightness — one working directory for many agents (no per-agent checkout or worktree), light storage (small objects in refs, no per-agent snapshots or caches), a light environment (one checkout plus git for dev, tests and CI) and a light entry (five commands, one DSH tab, roughly ten minutes for someone who knows git) — followed by the same honest trade-off pointing at Limits.
 
+### Published
+
+- npm: `@d86e/hive@0.4.7` on 2026-12-04.
+
 ## [0.4.6] - 2026-12-04
 
 ### Documentation
