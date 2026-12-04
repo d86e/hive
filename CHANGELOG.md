@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - README (en + zh): the hero now introduces git refs ("state lives in git refs, not in your working tree"), and the rhetorical headings became statements: "State lives in git refs", "No control plane: agents coordinate through the repository", "What Hive gives you", "A small footprint", "What keeps it small" and "Deliberately not built"; zh mirrors them one to one.
 
+### Published
+
+- npm: `@d86e/hive@0.4.4` on 2026-12-04.
+
 ## [0.4.3] - 2026-12-04
 
 ### Documentation
