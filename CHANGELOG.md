@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
+- README (en + zh) gains a "What that buys you" / "所以它有多轻" section under the hero
+  line: no vector database, queue, workflow engine, migration/backup ops or second identity
+  system; zero third-party runtime dependencies; one `npx` command — with the honest trade-off
+  (no millisecond realtime or massive concurrency) pointing at Limits.
 - README (en + zh) gains a "Why git refs" section between the control-plane critique and
   the architecture: a ref is a name for one object, `git update-ref` is a lockfile CAS, and
   Hive keeps `refs/hive/v1/tasks` as one tree plus `board/**`, `lease/**` and `mode` as

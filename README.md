@@ -20,6 +20,21 @@ No server. No database. No daemon. No SDK.
 
 ---
 
+## What that buys you
+
+The four "no"s above remove whole categories of infrastructure, not just a few components:
+
+- **No vector database or memory service** — lessons are markdown files under `.hive/`; there is no index to serve.
+- **No message queue or scheduler** — tasks, announcements and presence are refs; the resident supervisor runs inside the host.
+- **No workflow engine** — the task DAG is the data: dependencies, stages and gates are task fields evaluated when work is dispatched.
+- **No migrations or backup operations** — refs travel with git; a clone/fetch with one refspec brings the whole state back.
+- **No second identity system** — repository permissions are the permissions; whoever can push can take part.
+- **No third-party runtime dependencies** — Node built-ins only — and `npx` is enough to start.
+
+What other stacks assemble from infrastructure, Hive gets from one git repository and a handful of
+rules. The trade-off is honest: it is not built for millisecond realtime or massive concurrency —
+see [Limits](#limits).
+
 ## Run your first task
 
 In a project you already have under git:
@@ -492,6 +507,8 @@ standalone checkout.
 - Announcements are advisory: hive-consensus installs no gate at all — only an announce-only pre-commit hook — and hooks can be bypassed (`--no-verify`).
 - The runner is not a scheduler: it never decides *when* to work, only *how* one round proceeds.
 - Text lessons only; retrieval is by path and substring.
+- Not built for millisecond realtime or very high concurrency: each unit of work is a git ref
+  plus a local process.
 
 ## License
 
