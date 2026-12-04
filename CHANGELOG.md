@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - README (en + zh): the closing sentence now explains why "no daemon" does not mean "not resident" — the resident work runs inside the DSH host service, state lives in git refs and survives a restart or a crash, and in-flight tasks are reclaimed through the claim TTL and re-dispatched by the watchdog.
 
+### Published
+
+- npm: `@d86e/hive@1.0.1` on 2026-12-04.
+
 ## [1.0.0] - 2026-12-04
 
 ### Stable
