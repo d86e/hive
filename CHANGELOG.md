@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-04
+
+### Stable
+
+- The CLI is frozen for the 1.x line. The command names, arguments and exit codes of
+  `init`, `roles list|add|rm`, `tasks add|list|show|edit|split|supersede|claim|done|fail|retry|rm`,
+  `run`, `plan`, `board`, `mode`, `claim`, `guard`, `lesson`, `recall`, `verdict`,
+  `commit`, `doctor`, `stats`, `panel`, `events` and the routed consensus/runner/moc
+  commands no longer change; new flags may be added in a minor, a breaking change requires
+  a future major. The router keeps rejecting names that are not implemented.
+- Documentation is complete for the 1.x line: README (en + zh) cover both modes, the
+  ecosystem map, why git refs, the control-plane comparison, the pipeline, limits and the
+  role contracts; SPEC.md is the protocol reference; the CHANGELOG keeps the 0.1-0.4
+  history. The generated AGENTS.md block and `templates/roles/*` remain the public
+  extension point.
+
+### Compatibility
+
+- Node >=22.19 and hive-consensus ^1.5.0, hive-tasks ^1.9.0, hive-runner ^1.5.0,
+  merge-on-commit ^1.0.28 (the umbrella installs all four).
+- Upgrading from 0.4.x needs no repository migration: `hive init` is idempotent and
+  rewrites the generated block in place.
+
 ## [0.4.9] - 2026-12-04
 
 ### Documentation
