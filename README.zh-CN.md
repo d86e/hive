@@ -175,7 +175,7 @@ Hive 用自己的命名空间 `refs/hive/v1/*`：`tasks` 是一棵 **tree**（�
 ### 为什么这样好
 
 - **写入无冲突**：每次修改都是 CAS，输的一方重试即可。
-- **不需要中间件**：没有 SQLite、没有 Redis、没有要起的服务——git 就是存储。
+- **没有中间件**：没有 SQLite、没有 Redis、也没有要起的服务——git 就是存储。
 - **不污染工作区**：文件和索引永远不会被动到。
 - **原生跨机传输**：ref 和分支一样走 push/fetch——一条 refspec（例如
   `git push origin 'refs/hive/*:refs/hive/*'`）就能同步，不用自建通道。
