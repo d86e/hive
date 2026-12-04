@@ -49,6 +49,10 @@ All notable changes to this project are documented here. The format follows
   project skill are written, kept and rewritten with `--force`; the e2e packaging
   scenario checks the same after a packed install.
 
+### Published
+
+- npm: `@d86e/hive@0.3.0` on 2026-12-04.
+
 ## [0.2.4] - 2026-12-04
 
 ### Changed
