@@ -61,9 +61,7 @@ see [Limits](#limits).
 - **Transparent state** — the refs are the state; one command shows it, and a bad write rolls back with one more.
 - **Predictable behavior** — a failed write leaves the old ref untouched; there is no half-written state.
 
-Light does not mean fewer features; it means a whole layer of things that break during operations is gone, while every layer that
-matters is still here — three-way merge for concurrent writes, an announcement board and collective memory for consensus, a task
-DAG for dispatch, a queen for decisions and review. What is missing is servers, queues and databases, not these.
+What stays is the whole coordination machinery: pre-write overlap hints, three-way merge at commit time, the announcement board and collective memory, the task DAG and stage chains, acceptance and the review feedback loop, dispatch and gates, per-role concurrency slots and a watchdog, lesson read/write, the queen's decisions and reviews, the event audit trail, the panel's visualization, and the ability to sync with the repository. What is gone is servers, queues, databases and the background daemon itself.
 
 ## Run your first task
 
