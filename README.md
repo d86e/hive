@@ -37,12 +37,14 @@ see [Limits](#limits).
 
 ### What you get
 
+**In one line: light, simple, a very short chain, no operations burden, no black box, transparent, reliable, visible and predictable.** There is no black box because every layer lives in the same git repository: any piece of state is one command away, and no invisible middle layer changes things behind your back.
+
 - **Very light** — the whole system is git + Node; there is no resident middleware to install, upgrade or monitor.
 - **A very short chain** — when something looks wrong you cross one layer: `git for-each-ref` / `git cat-file` / `.hive/events.jsonl`; no service → database → queue hunt.
 - **No operations** — no database migrations, no backup jobs; a clone (with one refspec for the refs) restores the state, and a new machine or CI needs no rebuild.
-- **Auditable, reversible state** — the refs are the state; one command shows it, and a bad write rolls back with one more.
+- **Visible, auditable, reversible state** — the refs are the state; one command shows it, and a bad write rolls back with one more.
 - **Five commands to start** — `init` / `tasks add` / `run` / `board` / `panel`; agents and humans use the same interface.
-- **A simple failure mode** — a failed write leaves the old ref untouched; there is no half-written state.
+- **A predictable failure mode** — a failed write leaves the old ref untouched; there is no half-written state.
 
 Light here does not mean fewer features; it means a whole layer of things that break during operations is gone.
 
