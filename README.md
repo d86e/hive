@@ -61,7 +61,9 @@ see [Limits](#limits).
 - **Transparent state** — the refs are the state; one command shows it, and a bad write rolls back with one more.
 - **Predictable behavior** — a failed write leaves the old ref untouched; there is no half-written state.
 
-Light here does not mean fewer features; it means a whole layer of things that break during operations is gone.
+Light does not mean fewer features; it means a whole layer of things that break during operations is gone, while every layer that
+matters is still here — three-way merge for concurrent writes, an announcement board and collective memory for consensus, a task
+DAG for dispatch, a queen for decisions and review. What is missing is servers, queues and databases, not these.
 
 ## Run your first task
 
