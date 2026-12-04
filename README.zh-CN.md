@@ -137,6 +137,44 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 | 故障模式 | 控制面挂了 | git 还好；每个命令都是本地的 |
 | 协调住在哪 | 仓库旁边 | 仓库里面，跟着 `git push` 走 |
 
+## 为什么是 git refs
+
+README 标题说「在 git 里自我协调」——先弄明白 ref 是什么，这句话才有意义。
+
+### 三层结构
+
+**ref（引用）** 是一个对象的别名：`.git/refs/` 下的一个小文件（或 `.git/packed-refs` 里的一行），
+内容就是一个对象哈希。分支和标签都是 ref，而且 ref 可以直接指向 blob 或 tree，不必是 commit——
+Hive 正是这么用的。
+
+1. **对象** —— blob、tree、commit；内容寻址、不可变，哈希永远对应同一份字节。
+2. **ref** —— 名字 → 哈希，名字可以移动，对象不动。
+3. **`git update-ref`** —— 先拿锁文件，核对旧值，再把新值改名就位；这就是 Hive 每次写入依赖的
+   比较并交换（CAS）。
+
+### Hive 存了什么
+
+Hive 用自己的命名空间 `refs/hive/v1/*`：`tasks` 是一棵 **tree**（每个任务一个 blob，文件名就是
+任务 id），`board/**`、`lease/**` 与 `mode` 则是各自独立的 ref，存 JSON blob。这些状态放在 git
+自己的存储里：工作区不写文件，`git log` 也不带它的提交。
+
+### 为什么这样好
+
+- **写入无冲突**：每次修改都是 CAS，输的一方重试即可。
+- **不需要中间件**：没有 SQLite、没有 Redis、没有要起的服务——git 就是存储。
+- **不污染工作区**：文件和索引永远不会被动到。
+- **原生跨机传输**：ref 和分支一样走 push/fetch——一条 refspec（例如
+  `git push origin 'refs/hive/*:refs/hive/*'`）就能同步，不用自建通道。
+- **离线可用、可直接审计**：`for-each-ref`、`cat-file`、`bundle` 都能用。
+- **失败不丢状态**：更新失败时旧 ref 原样保留，不会留下半截写入。
+
+在一个领过任务、改过 mode 的仓库里自己看：
+
+```bash
+git for-each-ref refs/hive/v1 --format='%(refname)'
+git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode free` 之后
+```
+
 ## 架构
 
 ```

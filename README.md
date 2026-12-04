@@ -146,6 +146,46 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 | Failure mode | the control plane is down | git still works; every command is local |
 | Where coordination lives | beside the repo | in the repo, and travels with `git push` |
 
+## Why git refs
+
+Hive says it coordinates inside git — that only means something once you know what a ref is.
+
+### Three layers
+
+A **ref** is a name for one object: a small file under `.git/refs/` (or a line in
+`.git/packed-refs`) holding one object hash. Branches and tags are refs, and a ref may point at a
+blob or a tree, not only at a commit — Hive relies on that.
+
+1. **objects** — blobs, trees and commits; content-addressed and immutable, so a hash always
+   means the same bytes.
+2. **refs** — name → hash, so the name can move while the object stays put.
+3. **`git update-ref`** — takes a lockfile, checks the old hash and renames the new value in:
+   the compare-and-swap behind every Hive write.
+
+### What Hive stores
+
+Hive uses its own namespace, `refs/hive/v1/*`: `tasks` is one **tree** (each task is a blob named
+by its id), while `board/**`, `lease/**` and `mode` are individual refs holding JSON blobs. Hive
+keeps this state out of your files: refs live in git's own store, so the working tree stays
+untouched and `git log` carries none of it.
+
+### Why this is good
+
+- **No write conflicts**: every change is a CAS; the loser retries.
+- **No middleware**: no SQLite, no Redis, no service to run — git is the store.
+- **No workspace pollution**: your files and index are never touched.
+- **Native transport**: refs move through push/fetch like branches — one refspec, e.g.
+  `git push origin 'refs/hive/*:refs/hive/*'`, and machines sync without a custom channel.
+- **Offline and auditable**: `for-each-ref`, `cat-file` and `bundle` all work on it.
+- **Failure-safe**: a failed update leaves the old ref untouched; nothing lands half-written.
+
+See it in a repository that has taken a task and changed the mode:
+
+```bash
+git for-each-ref refs/hive/v1 --format='%(refname)'
+git cat-file -p refs/hive/v1/mode   # after `hive mode freeze` / `hive mode free`
+```
+
 ## Architecture
 
 ```

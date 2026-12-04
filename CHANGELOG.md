@@ -40,6 +40,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
+- README (en + zh) gains a "Why git refs" section between the control-plane critique and
+  the architecture: a ref is a name for one object, `git update-ref` is a lockfile CAS, and
+  Hive keeps `refs/hive/v1/tasks` as one tree plus `board/**`, `lease/**` and `mode` as
+  individual refs — with two copy-paste commands to inspect them.
 - README polish (en + zh): the header stats now explain the shape of the project
   (5 CLIs, 1 standalone board, 2 DSH plugins), the badge row links the hive-panel CI,
   the quick start closes the loop with `npx @d86e/hive-panel --repo .`, and
