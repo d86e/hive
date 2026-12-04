@@ -34,6 +34,18 @@ infrastructure:
 - **No extra account system** — repository permissions are the permissions; whoever can push can take part.
 - **No third-party runtime dependencies** — Node built-ins only, and `npx` is enough to start.
 
+Lightness is not only about what is absent — it also shows up in how the swarm runs and how you
+use it:
+
+- **One working directory for many agents** — every agent works in the same checkout; there is no
+  per-agent copy of the code and no worktree to create or clean up.
+- **Light storage** — state is a handful of small objects in refs, not a snapshot per agent, and
+  there is no cache or database file to groom.
+- **Light environment** — development, tests and CI are one checkout plus git; no container,
+  service or queue per agent.
+- **Light entry** — five commands (`init` / `tasks add` / `run` / `board` / `panel`) and one tab in
+  DSH; someone who knows git is productive in about ten minutes.
+
 None of these exist, yet the coordination still does — from one git repository and a handful of
 rules. The trade-off is honest: it is not built for millisecond realtime or massive concurrency —
 see [Limits](#limits).
