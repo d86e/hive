@@ -12,13 +12,16 @@ The umbrella owns no state beyond the role configuration it scaffolds. It writes
 hive init [--force]
 ```
 
-1. moc init
-2. hive init (hive-consensus)
-3. hive-tasks init
+1. hive-consensus init
+2. hive-tasks init
+3. merge-on-commit init — last, so its commit hook chains the consensus hook
 4. write .hive/roles.yaml and .hive/roles/{queen,coder,tester}.md when missing
 5. write .hive/roles/queen.zh-CN.md (reference translation of the queen contract)
 6. write .dsh/skills/hive-queen/SKILL.md (project skill discovered by DSH from
    <repo>/.dsh/skills/<name>/SKILL.md; frontmatter requires name + description)
+7. install the `hive guard` PreToolUse hook in .claude/settings.json (write tools
+   Write/Edit/MultiEdit; unreadable JSON is left alone and reported)
+8. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`)
 
 Existing files are kept; --force rewrites them. Exit 1 if any init step fails.
 
@@ -46,8 +49,8 @@ without `.hive` (run `hive init` first).
 ### Queen coordination contract
 
 The scaffolded queen contract (`templates/roles/queen.md`) is the coordinator role, not
-just a planner: fine-grained planning (one independently verifiable operation per card,
-mandatory acceptance, 50 cards by default with `0` = unlimited), ordering and throttling,
+just a planner: fine-grained planning (one independently verifiable operation per task,
+mandatory acceptance, 50 tasks by default with `0` = unlimited), ordering and throttling,
 a patrol loop, failure triage with recorded interventions, conflict handling, quality and
 architecture review, gate orchestration (`gate:group` -> `gate:overall` -> release), and
 architecture/convention governance. The Chinese reference is
@@ -63,13 +66,16 @@ interventions/escalation) lives in `dsh-hive-runner` 0.7+.
 | --- | --- |
 | tasks | hive-tasks |
 | run, plan | hive-runner |
-| board, mode, claim, release, renew, verdict, learn, recall, events, status | hive-consensus |
+| board, mode, claim, guard, release, renew, verdict, recall | hive-consensus |
 | hook | hive-consensus (internal: invoked by the installed git hook) |
 | commit | merge-on-commit |
 | stats | hive-tasks stats |
 | panel | hive-panel |
 
-Arguments and the exit code are passed through unchanged.
+Arguments and the exit code are passed through unchanged. hive-consensus 1.5.0 implements no
+`learn`, `events`, `status` or `agents` command: those words are forwarded to it and exit
+2, so they are not part of this contract. Lessons are recorded directly with
+`hive-consensus lesson add --scope <glob> <text>` and read back with `hive recall`.
 
 ## 5. Binary resolution
 
@@ -86,7 +92,7 @@ are tried before PATH so a stale global command cannot shadow the versions npx i
 ## 6. doctor
 
 Checks: git repository, HEAD, the four binaries, the task ref, roles.yaml, the pre-commit
-hook. Exit 1 when any check warns.
+hook and the `hive guard` PreToolUse hook. Exit 1 when any check warns.
 
 ## 7. Non-goals
 

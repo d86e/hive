@@ -9,29 +9,30 @@ This project coordinates agent work through git refs. There is no server and no 
 ```bash
 hive tasks ready --json            # or: hive tasks next --json
 hive tasks claim <id> --agent $HIVE_AGENT
-# edit only the card scope, then:
+# edit only the task scope, then:
 git add -A && git commit -m "task <id>: <what changed>"
-hive tasks done <id> --verify      # runs the card acceptance command
+hive tasks done <id> --verify      # runs the task acceptance command
 ```
 
-If a runner started you, it already claimed the card and will record the result: edit,
+If a runner started you, it already claimed the task and will record the result: edit,
 commit, exit. Do not run `claim` or `done` yourself.
 
 ### Rules
 
-1. Touch only the paths in the card scope. `resource:...` entries are announcement keys, not files.
+1. Touch only the paths in the task scope. `resource:...` entries are announcement keys, not files.
 2. Always commit before exiting; an exit without a commit is a failure.
 3. Commit through the hooks: no `--no-verify`, no direct `update-ref` on `refs/hive/**`.
-4. Read what earlier agents learned: `hive recall <path>`; record yours: `hive learn <path> "..."`.
+4. Read what earlier agents learned: `hive recall <path>`; record yours:
+   `hive-consensus lesson add --scope <glob> "<what you learned>"`.
    Writing and reading experience are a pair — a lesson nobody reads is wasted.
 5. Several agents may write the same file at once; `hive claim`/`hive guard` always succeed and
    overlaps are information, not a stop sign. merge-on-commit three-way merges at commit time.
-6. When `refs/hive/v1/mode` is `freeze`, card dispatch pauses: only cards tagged `fix` are claimable.
+6. When `refs/hive/v1/mode` is `freeze`, task dispatch pauses: only tasks tagged `fix` are claimable.
 
 ### Where the state lives
 
 ```
-refs/hive/v1/tasks    a tree: one blob per card
+refs/hive/v1/tasks    a tree: one blob per task
 refs/hive/v1/lease    who announced they are writing this path, until when
 refs/hive/v1/board    what each agent is doing right now
 refs/hive/v1/mode     free, or freeze as an advisory dispatch pause
@@ -43,7 +44,7 @@ refs/hive/v1/mode     free, or freeze as an advisory dispatch pause
 | Command | Purpose |
 | --- | --- |
 | `hive tasks ready` / `next` | what is left, best first |
-| `hive tasks claim <id>` | take a card (card CAS + path announcements) |
+| `hive tasks claim <id>` | take a task (task CAS + path announcements) |
 | `hive tasks done <id> --verify` | finish, run acceptance, record the commit |
 | `hive tasks fail <id> --reason` | record a failure; attempt stays |
 | `hive board` | who is doing what |

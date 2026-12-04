@@ -4,7 +4,7 @@
 
 [English](README.md) · **简体中文**
 
-**一个在 git 里自我协调的 AI agent 蜂群。**
+**一个在 git 里自我协调的 AI 智能体蜂群。**
 
 没有服务端。没有数据库。没有守护进程。没有 SDK。
 
@@ -27,47 +27,46 @@
 npx @d86e/hive init
 ```
 
-它会装好提交钩子、协调用的 ref 和角色契约，然后打印它接了什么。四个核心 CLI 是
-`@d86e/hive` 的 dependencies，npx 会把它们和主包一起装好；`init` 解析每个核心时先看
-主包自带的 `node_modules`、再看 `PATH`，所以旧版本的全局命令抢不走 npx 装下的版本。
-全程不需要全局安装。给蜂群一件活：
+它会装好钩子、协调状态和角色契约，写入 `AGENTS.md` 区块和 Claude Code 的 guard 钩子，然后打印它接了什么。四个核心 CLI 是 `@d86e/hive` 的 dependencies，npx 会把它们和主包一起装好；`init` 解析每个核心时先看主包自带的 `node_modules`、再看 `PATH`，所以旧版本的全局命令抢不走 npx 装下的版本。全程不需要全局安装——下面的命令假设 `hive` 在 `PATH` 上：要么写成 `npx @d86e/hive <command>`，要么为模式 A 的常驻用法全局安装主包。给蜂群一件活：
 
 ```bash
 hive tasks add --title "auth 改成对象入参" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
 hive run --once --agent w1
 ```
 
-一轮：runner 领走卡片、公告卡上的路径、拉起 agent、在它干活时续约、对提交的干净快照跑验收命令、记账，然后退出。
+一轮：runner 先解冲突，再领走任务、公告任务的路径、拉起智能体、在它干活时续约认领与公告、对提交的干净快照跑验收命令、记账，然后退出。
 
-**检查结果。** `hive tasks list` 显示这张卡是 done 并带结果提交；`git log -1` 显示 agent 真正提交了什么；`hive panel` 打开只读看板。验收命令失败的话，卡片是 `failed` 并附上命令输出——绝不会悄悄 done。
+**检查结果。** `hive tasks list` 显示任务是 done；结果提交在 `hive tasks show <id> --json` 里；`git log -1` 显示智能体真正提交了什么；`hive panel` 打开只读看板。验收命令失败的话，任务是 `failed` 并附上命令输出——绝不会悄悄 done。
 
 ```bash
-hive panel     # http://127.0.0.1:7717
+hive panel     # http://127.0.0.1:7717 —— 看板在单独的 hive-panel CLI 里（npm i -g hive-panel，或设置 HIVE_PANEL_BIN）
 ```
 
 ## 一句话，五个问题
 
 | 你问 | Hive 用谁回答 |
 | --- | --- |
-| 还剩什么？ | **hive-tasks** —— 一棵 git 树里的卡片，带依赖、优先级和验收 |
+| 还剩什么？ | **hive-tasks** —— 一棵 git 树里的任务，带依赖、优先级和验收 |
 | 谁在做什么？ | **hive-consensus** —— 共享公告板加上集体记忆 |
 | 有没有人丢掉改动？ | **merge-on-commit** —— 提交时三方合并，冲突带着标记提交而不是阻塞 |
-| 谁来起 agent？ | **hive-runner** —— 一轮：解冲突、领卡、起进程、心跳、验收、记账、退出 |
+| 谁来起智能体？ | **hive-runner** —— 一轮：解冲突、领任务、起进程、心跳、验收、记账、退出 |
 | 现在在发生什么？ | **hive-panel** —— 同一批 ref 上的只读看板 |
 
-**共识 = 共享状态 + 集体记忆：** 公告板说明谁在写什么，经验、角色与裁决让后来的 agent 直接继承同一批事实。
+**共识 = 共享状态 + 集体记忆：** 公告板说明谁在写什么，经验、角色与裁决让后来的智能体直接继承同一批事实。
 
 ## 状态放在哪
 
 ```
-refs/hive/v1/tasks    一棵树：每张卡一个 blob
+refs/hive/v1/tasks    一棵树：每个任务一个 blob
 refs/hive/v1/lease    谁公告了要写这个路径，公告到什么时候
-refs/hive/v1/board    每个 agent 现在在做什么
+refs/hive/v1/board    每个智能体现在在做什么
 refs/hive/v1/mode     free，或测试红时暂停派发的 freeze（只是建议）
 .hive/events.jsonl    发生了什么，一行一个事件
 ```
 
-这就是全部数据库。每次修改都是对同一个 ref 的 CAS，所以两个 agent 抢同一张卡只会产生一个赢家——而且不需要协调服务。
+`lease` 是历史遗留的 ref 名：里面存的是公告，不是排他声明。
+
+这就是全部数据库。每次修改都是对同一个 ref 的 CAS，所以两个智能体抢同一个任务只会产生一个赢家——而且不需要协调服务。
 
 ## 为什么这么小
 
@@ -78,7 +77,7 @@ refs/hive/v1/mode     free，或测试红时暂停派发的 freeze（只是建�
 | 公告是知情，合并是正确性 | 漏掉一次公告也不会写坏仓库 |
 | 冲突带着标记提交，而不是阻塞 | 队列从不等一个人 |
 | 执行器跑完一轮就退出 | 没有守护进程、没有监督树、没有卡住的进程 |
-| 主包只依赖自家 CLI | npx 一次装上五个；没有第三方供应链 |
+| 主包只依赖自家 CLI | npx 一次装上主包和四个核心 CLI；没有第三方供应链 |
 
 ## 为什么不要控制面
 
@@ -106,37 +105,94 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
     ┌──────────┼──────────────┬──────────────────┐
     ▼          ▼              ▼                  ▼
  hive-runner  hive-tasks  hive-consensus   merge-on-commit      hive-panel
- 跑一轮       卡片与 DAG   公告、记忆      提交时三方合并       只读看板
+ 跑一轮       任务与 DAG   公告、记忆      提交时三方合并       只读看板
     │          │              │                  │                  │
     └──────────┴──────┬───────┴──────────────────┴──────────────────┘
                       ▼
         Git 仓库——唯一的数据库
-          refs/hive/v1/tasks   一棵卡片树
+          refs/hive/v1/tasks   一棵任务树
           refs/hive/v1/lease   谁公告了要写这个路径，公告到什么时候
-          refs/hive/v1/board   agent 的在场与心跳
+          refs/hive/v1/board   智能体的在场与心跳
           refs/hive/v1/mode    free | freeze（测试红时暂停派发，只是建议）
           .hive/events.jsonl   只追加的遥测
 ```
 
-指向最底层的每一根箭头，都是一次 ref 上的 CAS 或一次日志追加：`claim` 换卡片 blob 并公告卡上的路径，
+指向最底层的每一根箭头，都是一次 ref 上的 CAS 或一次日志追加：`claim` 换任务 blob 并公告任务的路径，
 提交走钩子和 `merge-tree`，看板与面板只读。除此之外没有共享的东西，也就没有会漂移的东西。
 
 `hive init` 还会维护 `AGENTS.md` 里一个带标记的区块（`<!-- hive:start -->` … `<!-- hive:end -->`），
-任何 agent 打开仓库就能读到协议，不需要口头交代。标记之外的内容永远不动，区块原地替换。
+任何智能体打开仓库就能读到协议，不需要口头交代。标记之外的内容永远不动，区块原地替换。
 `hive init` 还会在角色契约旁写出项目 DSH skill（`.dsh/skills/hive-queen/SKILL.md`），女王会话可按需加载操作清单与命令示例。
+
+## 生态与各仓库职责
+
+Hive 是围绕同一份共享状态的八个仓库：共享状态就是你在里面运行它的那个 git 仓库。所有组件要么写、要么读同一批 ref 和文件。
+
+```
+                        ┌─────────────────────────────┐
+                        │        @d86e/hive           │
+                        │  入口与路由                  │
+                        │  init · tasks · run · plan  │
+                        └──────────────┬──────────────┘
+                每条命令都路由到拥有它的仓库
+      ┌──────────────┬──────────────┬──────────────┬──────────────┐
+      ▼              ▼              ▼              ▼              ▼
+  hive-tasks   hive-consensus   hive-runner  merge-on-commit  hive-panel
+  任务 DAG      共享状态         执行一轮      提交时合并        浏览器看板
+      │              │              │              │              │
+      └──────────────┴──────┬───────┴──────────────┴──────────────┘
+                            ▼
+                    git 仓库（refs/hive/v1/**、.hive/**）
+                            ▲
+                            │ 同一批 ref、同一批文件
+          ┌─────────────────┴─────────────────┐
+          ▼                                   ▼
+   dsh-hive-runner                       dsh-hive-panel
+   常驻 supervisor（DSH 内）              DSH GUI 里的 Hive 标签页
+```
+
+| 仓库 | 负责 |
+| --- | --- |
+| `@d86e/hive` | 入口与路由：`init`、`roles`，以及所有子命令——`tasks`、`run`、`plan`、`board`、`claim`、`commit`、`stats`、`panel`、`doctor`——都转发给拥有它的仓库。 |
+| `hive-consensus` | 共享状态：谁在写什么的公告板、在场、建议性 mode、经验与裁决，全部在 git refs 里。 |
+| `hive-tasks` | 任务 DAG：一棵 git 树里的任务，带依赖、优先级、角色、阶段链与验收命令；四个状态 pending / claimed / done / failed。 |
+| `hive-runner` | 执行一轮：解冲突、认领、拉起智能体、执行期间续约认领与公告、对提交快照验收、记账、退出。 |
+| `merge-on-commit` | 提交时合并：pre-commit 钩子对并发改动做三方合并；真冲突带着标记和 `Merge-Conflict` id 提交。 |
+| `hive-panel` | 同一批 ref 上的独立浏览器看板：四泳道按进入状态时间排序、虚拟滚动、任务详情里是最近一次执行——只读、只在本机。 |
+| `dsh-hive-runner` | DSH 里的常驻 supervisor：按仓库跑轮次、门禁顺序、按角色并发，把异常摘要投递给女王会话（没有活着的女王时进待处理列表）。 |
+| `dsh-hive-panel` | DSH GUI 里的 Hive 标签页：同一块看板、女王状态、按角色并发设置、跳到智能体会话——开启可写时可操作。 |
+
+### 流水线
+
+一个任务穿过整个生态，每一步只有一个负责人：
+
+```
+任务 → 派发 → 公告 → 执行 → 提交合并 → 验收 → 复审 → 组测试 → 总体测试 → 发版
+```
+
+- **任务** —— `hive-tasks` 把它写进任务树（`hive tasks add`，或 `hive plan --apply`）；`add` 必须带验收命令，除非是 `--draft`，而草稿永远不会被派发。
+- **派发** —— `dsh-hive-runner`（常驻）或 `hive run --once`（手动）在有角色空位时取下一个 ready 任务；门禁阶段决定此刻能不能跑基础工作、`gate:group` 或 `gate:overall`。
+- **公告** —— 认领时把任务的 scope 路径与 `resource:` key 公告到 `hive-consensus` 公告板。公告永不阻塞：重叠只是信息。
+- **执行** —— `hive-runner` 拉起该角色的智能体，并按 TTL 的 60% 续约认领与公告；智能体照常提交。
+- **提交合并** —— `merge-on-commit` 钩子把基于旧版本的提交做三方合并；真冲突带着标记和冲突 id 一起提交。
+- **验收** —— 验收命令跑在提交的干净快照上；失败则任务记为 `failed`，附上命令输出。
+- **复审** —— 女王对每个已验收任务做架构与规范复审（`arch_review`）；reject 会 reopen 并补细粒度修复任务。
+- **组测试** —— 基础工作完成后跑 `gate:group` 集成测试任务。
+- **总体测试** —— 每个组门禁之后跑 `gate:overall` 任务（冒烟、端到端、回归、性能、兼容、安全、文档）。
+- **发版** —— 只有所有门禁全绿（`releaseReady`）才发版；女王汇报，人来发。
 
 ## 你得到什么
 
 | 能力 | 含义 |
 | --- | --- |
-| **任务卡** | 目标、范围、依赖、优先级、验收命令、尝试次数、结果提交。ready 和 next 是算出来的，不存储。 |
-| **会过期的路径公告** | 认领时对卡上写明的每个路径——或 `resource:...` key——发一条带过期时间的公告。`hive claim` 和 `hive guard` 永远成功；同一路径上别人的公告以 `overlaps` 返回——是信息，不是红灯。多个 agent 可以同时写同一个文件，提交时由 merge-on-commit 合并。公告过期后就不再被报告。 |
-| **合并安全的提交** | 并发提交在提交时三方合并。真冲突带着标记提交并排进队列。 |
-| **一轮执行** | 解冲突、领卡、起进程、按 TTL 的 60% 续约认领与公告、在 HEAD 快照上验收、记账、退出。 |
-| **会协调的蜂皇** | 把目标拆成细粒度卡片（一张卡 = 一个可独立验收的操作，验收命令必填，默认最多 50 张、0 = 不限），并负责排序节流、每 5 分钟巡检、卡住处置、架构复审、按门禁编排测试与汇报。她不写代码、不 commit。 |
-| **发版流水线，而不是一堆卡** | `gate:group` 与 `gate:overall` 测试卡按顺序派发：普通工作 → 模块集成测试 → 总体测试（冒烟、端到端、回归、性能、兼容、安全、文档）→ 全部全绿才允许发版。 |
+| **任务** | 标题、角色、目标、范围、依赖、优先级、阶段链、验收命令、尝试次数与结果提交；`add` 必须带验收命令，除非是 `--draft`，而草稿永远不会被派发。ready 和 next 是算出来的，不存储。 |
+| **会过期的路径公告** | 认领时对任务上写明的每个路径——或 `resource:...` key——发一条带过期时间的公告。`hive claim` 和 `hive guard` 永远成功；同一路径上别人的公告以 `overlaps` 返回——是信息，不是红灯。多个智能体可以同时写同一个文件，提交时由 merge-on-commit 合并。公告过期后就不再被报告。 |
+| **合并安全的提交** | 并发提交在提交时三方合并。真冲突带着标记和冲突 id 提交，随后作为 `conflict/<id>` 处置项交给智能体解决。 |
+| **一轮执行** | 解冲突、领任务、起进程、按 TTL 的 60% 续约认领与公告、在 HEAD 快照上验收、记账、退出。 |
+| **会协调的女王** | 把目标拆成细粒度任务（一个任务 = 一个可独立验收的操作，验收命令必填，默认最多 50 个、0 = 不限），并负责排序节流、每 5 分钟巡检、卡住处置、架构复审、按门禁编排测试与汇报。她不写代码、不 commit。 |
+| **发版流水线，而不是一堆任务** | `gate:group` 与 `gate:overall` 测试任务按顺序派发：基础工作 → 模块集成测试 → 总体测试（冒烟、端到端、回归、性能、兼容、安全、文档）→ 全部全绿才允许发版。 |
 | **验收，而不是自报** | 退出时没有提交 = 失败；验收跑在提交的干净快照上，不是工作区。 |
-| **看板** | agent、任务泳道、事件尾巴——只读。 |
+| **看板** | 智能体、任务泳道、事件尾巴——只读。 |
 | **一个入口** | `hive init` 接好一切；每个子命令路由到拥有它的工具。 |
 
 ## 女王做什么
@@ -145,11 +201,11 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 
 | 职责 | 具体做什么 |
 | --- | --- |
-| 规划 | 读仓库、现有卡与经验；把目标拆成细粒度卡片——一张卡 = 一个可独立验收的操作（单个函数、接口、页面元素、迁移或测试文件），每张都必须带可执行验收命令；约 15 分钟一张，真实依赖写进 `after`；宁可 60 张小卡也不要 6 张大卡，但不拆无意义的碎步 |
+| 规划 | 读仓库、现有任务与经验；把目标拆成细粒度任务——一个任务 = 一个可独立验收的操作（单个函数、接口、页面元素、迁移或测试文件），每个都必须带可执行验收命令；约 15 分钟一个，真实依赖写进 `after`；宁可 60 个小任务也不要 6 个大任务，但不拆无意义的碎步 |
 | 排序 | 优先级、真实的 `after`、门禁标签；用 supervisor 的 pause/resume 与每角色并发上限节流 |
-| 监督 | 默认每 5 分钟巡检：读看板、supervisor 状态、最近 run 记录与事件尾部；心跳 warn、超时、反复失败、长期不消的 overlap、缺失复审、门禁错位都要动手处理，而不是只报告 |
-| 处置 | 读 `.hive/runs/<id>.json` 与事件后按序处置：reopen 并把指导写进 reason（下一次 worker prompt 顶部会带上）→ 拆分 → 改角色/重建 → pause（环境）→ 删除 → 升级；每个动作落 `queen_intervention { card, action, reason }` 事件，删除事件带被删卡摘要，同一张卡处置超过 3 次升级为需要人类决策的红旗 |
-| 复审 | 验收后按模块边界、依赖方向、命名、重复实现、错误处理、文档/ADR、测试覆盖复审，落 `arch_review { card, verdict, findings }`；reject 则 reopen 原卡并补细粒度修复卡 |
+| 监督 | 默认每 5 分钟巡检：读看板、supervisor 状态、最近 run 记录与事件尾部；心跳告警、硬超时、被中止的 worker、反复的轮次失败（会自动暂停仓库）、缺失的架构复审和环境错误都要动手处理，而不是只报告 |
+| 处置 | 读 `.hive/runs/<id>.json` 与事件后按序处置：reopen 并把指导写进 reason（下一次智能体提示词顶部会带上）→ 拆分 → 改角色/重建 → pause（环境）→ 删除 → 升级；每个动作落 `queen_intervention { task, action, reason }` 事件，删除事件带被删任务摘要，同一个任务处置超过 3 次升级为需要人类决策的红旗 |
+| 复审 | 验收后按模块边界、依赖方向、命名、重复实现、错误处理、文档/ADR、测试覆盖复审，落 `arch_review { task, verdict, findings }`；reject 则 reopen 原任务并补细粒度修复任务 |
 | 治理 | 用 ADR（`docs/adr/NNNN-title.md`）定架构；把命名、提交格式、验收模板、测试、评审合并、失败重试规范写进仓库文件（`AGENTS.md`、`CONTRIBUTING.md`、`docs/CONVENTIONS.md`、`.hive/roles/*.md`）；规范变更留痕；同一类问题第 3 次升级为规则 |
 | 汇报 | 简短状态（已完成 / 运行中 / 阻塞）、需要的决策与带推荐的选项；产品决策留给人类 |
 
@@ -165,12 +221,12 @@ Hive 押的是反面：**一个蜂群需要达成的共识，本来就装得进 
 
 前置：Node ≥ 22.19，DSH 桌面版以服务方式常驻（或使用 CLI 管理的 DSH profile）。
 
-1. **装五个 CLI。** `@d86e/hive` 是入口（`init`、`roles` 和所有子命令），`hive-consensus` 管公告板、共享经验与裁决，`hive-tasks` 管任务卡，`hive-runner` 跑一轮，`merge-on-commit` 在提交时做三方合并：
+1. **装五个 CLI。** `@d86e/hive` 是入口（`init`、`roles` 和所有子命令），`hive-consensus` 管公告板、共享经验与裁决，`hive-tasks` 管任务，`hive-runner` 跑一轮，`merge-on-commit` 在提交时做三方合并：
 ```bash
 npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 ```
 
-2. **初始化仓库。** 依次执行 moc、consensus、tasks 的初始化，然后写入 `.hive/roles.yaml`、角色契约、钩子和 `AGENTS.md` 区块：
+2. **初始化仓库。** 依次执行 consensus、tasks、moc 的初始化，然后写入 `.hive/roles.yaml`、角色契约、钩子和 `AGENTS.md` 区块：
 ```bash
 hive init
 ```
@@ -198,7 +254,7 @@ dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 然后完全退出 DSH 桌面版再启动——刷新页面不够（之后每次改配置也一样）。用源码 checkout 的话，
 第 3 步把 npm 包名换成 `link:/path/to/dsh-hive-panel`。
 
-5. **用起来。** 打开该仓库的会话 → **Hive / 蜂群** 标签 → 自动进入女王模式，或点「让女王接管」 → 在输入框说目标 → 女王拆卡 → 智能体自动接卡 → 面板看进度；每个角色的并发在面板里改（默认 5，0 表示暂停该角色）。仓库跟着会话走，没初始化的仓库可以在标签页里初始化，女王模式按会话算（`/queen off` 退出），面板命令走会话的 sandbox。只有 DSH 进程在跑，蜂群才会继续执行——关掉就停，已认领的卡在认领过期后回到看板。
+5. **用起来。** 打开该仓库的会话 → **Hive / 蜂群** 标签 → 自动进入女王模式，或点「让女王接管」 → 在输入框说目标 → 女王拆任务 → 智能体自动接任务 → 面板看进度；每个角色的并发在面板里改（默认 5，0 表示暂停该角色）。仓库跟着会话走，没初始化的仓库可以在标签页里初始化，女王模式按会话算（`/queen off` 退出），面板命令走会话的 sandbox。只有 DSH 进程在跑，蜂群才会继续执行——关掉就停，已认领的任务在认领过期后回到看板。
 
 **最小 5 分钟清单：** 装 CLI → `hive init` → 退出桌面版后 `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` → 配 `repos`（可选 `bins`）→ 重启 DSH → 打开 Hive 标签说一个目标。
 
@@ -212,7 +268,7 @@ dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 两种用法：
 
 - **（a）你自己在 Claude Code 里干活。** 钩子会在你碰每个路径时替你公告；别人也在写时，你只看到一条 overlap 提示，继续干活。先给钩子一个稳定身份：`export HIVE_AGENT=you`。
-- **（b）让 Claude Code 当执行器。** 把卡片排进队列，用一轮执行驱动：
+- **（b）让 Claude Code 当执行器。** 把任务排进队列，用一轮执行驱动：
 ```bash
 hive tasks add --title "add token refresh" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
 hive run --once --agent w1 --adapter claude
@@ -221,7 +277,7 @@ hive run --once --agent w1 --adapter claude
 
 **和模式 A 的差别：** 没有常驻 supervisor，也没有面板；靠 `hive tasks ready/claim/done` 和 `hive run` 推进，你不敲命令时不会有东西自己动。
 
-**最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一张卡 → `hive tasks ready` → `hive run --once --adapter claude`。
+**最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一个任务 → `hive tasks ready` → `hive run --once --adapter claude`。
 
 ## 命令
 
@@ -229,12 +285,13 @@ hive run --once --agent w1 --adapter claude
 | --- | --- |
 | `hive init [--force]` | 三个 init、`.hive/roles.yaml`、角色契约 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
-| `hive tasks <cmd>` | add、ready、next、claim、done、fail、retry、block、renew、plan、stats |
+| `hive tasks <cmd>` | add、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
-| `hive plan --goal ... [--max-cards 50] [--apply]` | 蜂皇写细粒度 plan.json（默认 50 张，`0` = 不限）；`--apply` 才创建卡片 |
-| `hive board / mode / claim / release / renew / verdict / learn / recall / events` | 协调 |
+| `hive plan --goal ... [--max-cards 50] [--apply]` | 女王写细粒度 plan.json（默认 50 个任务，`0` = 不限）；`--apply` 才创建任务 |
+| `hive board / mode / claim / guard / release / renew / verdict / recall` | 协调 |
+| `hive-consensus lesson add --scope ...` | 记录经验（umbrella 暂无 lesson 路由）；用 `hive recall` 读回 |
 | `hive commit ...` | merge-on-commit |
-| `hive stats [--since 24h]` | 卡片与执行的聚合 |
+| `hive stats [--since 24h]` | 任务与执行的聚合 |
 | `hive panel [--port 7717]` | 只读看板 |
 | `hive doctor` | git、HEAD、二进制、task ref、角色、钩子 |
 
@@ -244,14 +301,16 @@ hive run --once --agent w1 --adapter claude
 
 ```yaml
 queen:
-  adapter: dsh
-  model: deepseek-pro
   prompt: .hive/roles/queen.md
+coder:
+  adapter: dsh          # 可选；runner 默认 dsh
+  model: deepseek-pro   # 可选
+  prompt: .hive/roles/coder.md
 ```
 
-`adapter` 是编码宿主（`dsh`、`claude`、`codex`；runner 默认 `dsh`），`model` 传给适配器，`prompt` 是契约文件，从仓库根解析，注入到卡片提示的开头。也接受行内映射（`queen: { model: deepseek-pro }`）。
+`adapter` 是编码宿主（`dsh`、`claude`、`codex`；runner 默认 `dsh`），`model` 传给适配器，`prompt` 是契约文件，从仓库根解析，注入到任务提示的开头。也接受行内映射（`queen: { model: deepseek-pro }`）。
 
-女王契约不是占位符：`hive init` 会从 `templates/roles/queen.md` / `templates/roles/queen.zh-CN.md` 写出 `.hive/roles/queen.md`（英文）与 `.hive/roles/queen.zh-CN.md`（中文参考），覆盖完整职责矩阵——规划、排序、监督、失败处置、冲突处理、质量门、架构复审、测试门禁编排、规范治理、知识管理与汇报——以及硬边界（不写代码、不 commit、不领卡）。
+女王契约不是占位符：`hive init` 会从 `templates/roles/queen.md` / `templates/roles/queen.zh-CN.md` 写出 `.hive/roles/queen.md`（英文）与 `.hive/roles/queen.zh-CN.md`（中文参考），覆盖完整职责矩阵——规划、排序、监督、失败处置、冲突处理、质量门、架构复审、测试门禁编排、规范治理、知识管理与汇报——以及硬边界（不写代码、不 commit、不领任务）。
 
 | 命令 | 做什么 |
 | --- | --- |
@@ -267,21 +326,21 @@ queen:
 一个场景一个临时目录。八条全过才算 Hive 可用：
 
 1. **重叠公告** —— A 跑 `hive claim src/a.ts` 退出 0；B 认领同一路径也退出 0，并把 A 报成
-   overlap；第三个 agent 的 `hive guard` 会把 B 报成 overlap；公告期间提交照常落地——没有任何一方被拒绝。
+   overlap；第三个智能体的 `hive guard` 会把 B 报成 overlap；公告期间提交照常落地——没有任何一方被拒绝。
 2. **TTL 到期** —— `--ttl 1s` 的公告在有效期内会被报告为 overlap，过期后（`sleep 1.4s`）
    就不再被报告；B 的 `hive claim` 照样退出 0。
-3. **建议性 freeze** —— `hive mode freeze` 暂停派发：普通卡 claim 被拒绝并说明原因；
-   带 `fix` 标签的卡仍可 claim；`hive mode free` 后恢复。公告和写文件永远不受影响。
+3. **建议性 freeze** —— `hive mode freeze` 暂停派发：普通任务 claim 被拒绝并说明原因；
+   带 `fix` 标签的任务仍可 claim；`hive mode free` 后恢复。公告和写文件永远不受影响。
 4. **board 可见性** —— claim 之后 `hive board --json`（以及 `refs/hive/v1/board/<agent>`）
    里有 agent、task 和 files。
 5. **merge-on-commit** —— 两个写入者改同一文件不同行并先后提交，后一次提交同时包含
    两边改动（三方合并）；`.git/hooks/pre-commit` 里含 merge-on-commit，并链式
    调用它替换掉的那个钩子。
-6. **阶段链** —— code → test 的卡 `done` 之后推进到 `test`（stage 变化、卡仍
-   `pending`）；tester `done` 后整卡 `done`；带 `onFail` 的阶段失败时回退到
-   目标阶段，而不是把卡判死。
-7. **reopen** —— `done` 卡 reopen 回 `pending` 且 attempt + 1；`--review-of` 的评审卡
-   fail 时上游卡被 reopen。
+6. **阶段链** —— code → test 的任务 `done` 之后推进到 `test`（stage 变化、任务仍
+   `pending`）；tester `done` 后整任务 `done`；带 `onFail` 的阶段失败时回退到
+   目标阶段，而不是把任务判死。
+7. **reopen** —— `done` 任务 reopen 回 `pending` 且 attempt + 1；`--review-of` 的评审任务
+   fail 时上游任务被 reopen。
 8. **打包安装** —— 五个本地同级仓库分别 npm pack 后装进一个临时工程；装出来的
    `@d86e/hive` 自带四个核心 CLI 依赖，它的 `init` 只用主包自己的 node_modules
    就把空仓库接好，钩子可移植，`.hive` 脚手架完整（`PATH` 上没有全局安装）。

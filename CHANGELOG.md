@@ -1,3 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Unreleased
+
+### Documentation
+
+- README (en + zh) gains an "Ecosystem and repository responsibilities" section: the
+  ASCII map of the eight repositories and the task → dispatch → announcement →
+  execution → commit merge → acceptance → review → group tests → overall tests →
+  release pipeline. The umbrella and the tool docs now say "task", not "card", and the
+  command tables list the routes that actually work.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
@@ -50,8 +66,6 @@
 
 - The e2e suite accepts the announcement semantics and expects the consensus hook to use
   the npx fallback.
-
-# Changelog
 
 ### Published
 

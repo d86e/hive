@@ -27,30 +27,32 @@ In a project you already have under git:
 npx @d86e/hive init
 ```
 
-This installs the commit hook, the coordination refs and the role contracts, then prints what it wired.
+This installs the hooks, the coordination state and the role contracts, writes the `AGENTS.md` block and the Claude Code guard hook, then prints what it wired.
 The four core CLIs are declared as dependencies of `@d86e/hive`, so npx installs them
 together with the umbrella; `init` resolves each core from the umbrella's own
 `node_modules` before `PATH`, so a stale global install cannot shadow the versions npx
-brought. Nothing is installed globally. Give the swarm something to do:
+brought. Nothing is installed globally — the commands below assume a `hive` on `PATH`: run
+them as `npx @d86e/hive <command>`, or install the umbrella globally for the resident setup
+in mode A. Give the swarm something to do:
 
 ```bash
 hive tasks add --title "auth takes an object" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
 hive run --once --agent w1
 ```
 
-One round: the runner takes the card, announces the card's paths, starts an agent, renews the claim and announcements while it works, runs the acceptance command against a clean snapshot of the commit, and records the result. Then it exits.
+One round: the runner triages conflicts, takes the task, announces the task's paths, starts an agent, renews the claim and the announcements while it works, runs the acceptance command against a clean snapshot of the commit, and records the result. Then it exits.
 
-**Check the result.** `hive tasks list` shows the card as done with its result commit; `git log -1` shows what the agent actually committed; `hive panel` opens a read-only board. If the acceptance command failed, the card is `failed` with the command output attached — never silently done.
+**Check the result.** `hive tasks list` shows the task as done; `hive tasks show <id> --json` carries its result commit; `git log -1` shows what the agent actually committed; `hive panel` opens a read-only board. If the acceptance command failed, the task is `failed` with the command output attached — never silently done.
 
 ```bash
-hive panel     # http://127.0.0.1:7717
+hive panel     # http://127.0.0.1:7717 — needs the separate hive-panel CLI (`npm i -g hive-panel`, or set HIVE_PANEL_BIN)
 ```
 
 ## One line, five questions
 
 | You ask | Hive answers |
 | --- | --- |
-| What is left? | **hive-tasks** — cards in one git tree, with dependencies, priority and acceptance |
+| What is left? | **hive-tasks** — tasks in one git tree, with dependencies, priority and acceptance |
 | Who is doing what? | **hive-consensus** — a shared announcement board plus collective memory |
 | Did anyone lose changes? | **merge-on-commit** — three-way merge at commit time, conflicts committed instead of blocking |
 | Who starts the agents? | **hive-runner** — one round: triage, claim, spawn, heartbeat, verify, record, exit |
@@ -61,14 +63,16 @@ hive panel     # http://127.0.0.1:7717
 ## Where the state lives
 
 ```
-refs/hive/v1/tasks    a tree: one blob per card
+refs/hive/v1/tasks    a tree: one blob per task
 refs/hive/v1/lease    who announced they are writing this path, until when
 refs/hive/v1/board    what each agent is doing right now
 refs/hive/v1/mode     free, or freeze as an advisory dispatch pause while tests are red
 .hive/events.jsonl    what happened, one line per event
 ```
 
-That is the entire database. Every mutation is a compare-and-swap on one ref, so two agents racing for the same card produce exactly one winner — and no coordination server.
+The `lease` ref name is historical: it holds the announcement, not an exclusive claim.
+
+That is the entire database. Every mutation is a compare-and-swap on one ref, so two agents racing for the same task produce exactly one winner — and no coordination server.
 
 ## Why it is small
 
@@ -79,7 +83,7 @@ That is the entire database. Every mutation is a compare-and-swap on one ref, so
 | Announcements are awareness, merge is correctness | a missed announcement cannot corrupt the repository |
 | Conflicts are committed, not blocked | the queue never waits for a human |
 | The runner exits after one round | no daemon, no supervision tree, no stuck process |
-| The umbrella depends only on its own CLIs | npx installs all five together; no third-party supply chain |
+| The umbrella depends only on its own CLIs | npx installs the umbrella and its four core CLIs together; no third-party supply chain |
 
 ## Why not a control plane
 
@@ -107,12 +111,12 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
     ┌──────────┼──────────────┬──────────────────┐
     ▼          ▼              ▼                  ▼
  hive-runner  hive-tasks  hive-consensus   merge-on-commit      hive-panel
- one round    cards, DAG  board, memory    commit-time merge    read-only board
+ one round    tasks, DAG  board, memory    commit-time merge    read-only board
     │          │              │                  │                  │
     └──────────┴──────┬───────┴──────────────────┴──────────────────┘
                       ▼
         Git repository — the only database
-          refs/hive/v1/tasks   tree of cards
+          refs/hive/v1/tasks   tree of tasks
           refs/hive/v1/lease   who announced they are writing this path, until when
           refs/hive/v1/board   agent presence and heartbeat
           refs/hive/v1/mode    free | freeze (advisory dispatch pause while tests are red)
@@ -120,7 +124,7 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 ```
 
 Every arrow into that bottom block is a compare-and-swap on a ref or an append to the log:
-`claim` swaps the card blob and announces the card's paths, a commit goes through the hook and `merge-tree`,
+`claim` swaps the task blob and announces the task's paths, a commit goes through the hook and `merge-tree`,
 the board and the panel only read. Nothing else is shared, so nothing else can drift.
 
 `hive init` also keeps one marked block in `AGENTS.md` (`<!-- hive:start -->` … `<!-- hive:end -->`)
@@ -129,16 +133,74 @@ content outside the markers is never touched; the block is replaced in place. A 
 (`.dsh/skills/hive-queen/SKILL.md`) is written next to the role contracts so the queen can load
 her operational checklist and command examples on demand.
 
+## Ecosystem and repository responsibilities
+
+Hive is eight repositories around one shared state: the git repository you run it in.
+Everything either writes to, or reads from, the same refs and files.
+
+```
+                        ┌─────────────────────────────┐
+                        │        @d86e/hive           │
+                        │  entry point and router     │
+                        │  init · tasks · run · plan  │
+                        └──────────────┬──────────────┘
+             every command is routed to the repository that owns it
+      ┌──────────────┬──────────────┬──────────────┬──────────────┐
+      ▼              ▼              ▼              ▼              ▼
+  hive-tasks   hive-consensus   hive-runner  merge-on-commit  hive-panel
+  task DAG     shared state     one round    commit merging   browser board
+      │              │              │              │              │
+      └──────────────┴──────┬───────┴──────────────┴──────────────┘
+                            ▼
+                    git repository (refs/hive/v1/**, .hive/**)
+                            ▲
+                            │ same refs, same files
+          ┌─────────────────┴─────────────────┐
+          ▼                                   ▼
+   dsh-hive-runner                       dsh-hive-panel
+   resident supervisor (DSH)             Hive tab inside the DSH GUI
+```
+
+| Repository | Owns |
+| --- | --- |
+| `@d86e/hive` | The entry point and router: `init`, `roles`, and every subcommand — `tasks`, `run`, `plan`, `board`, `claim`, `commit`, `stats`, `panel`, `doctor` — go to the repository that owns them. |
+| `hive-consensus` | The shared state: the announcement board of who is writing what, presence, the advisory mode, lessons and verdicts, all in git refs. |
+| `hive-tasks` | The task DAG: tasks in one git tree with dependencies, priority, role, stage chains and acceptance commands; four states — pending, claimed, done, failed. |
+| `hive-runner` | One round of execution: triage, claim, spawn an agent, renew the claim and the announcements while it works, verify the commit snapshot, record, exit. |
+| `merge-on-commit` | Commit-time merging: the pre-commit hook three-way merges concurrent edits; a real conflict is committed with markers and a `Merge-Conflict` id. |
+| `hive-panel` | A standalone browser board over the same refs: four lanes in state-entry order, virtual scrolling, a task drawer with the last run — read-only, on your machine. |
+| `dsh-hive-runner` | The resident supervisor inside DSH: it takes rounds per repository, enforces gate order and per-role concurrency, and delivers one anomaly digest to the queen Session (a pending list when no queen is live). |
+| `dsh-hive-panel` | The Hive tab inside the DSH GUI: the same board, queen status, per-role concurrency settings and a jump to the worker conversation — writable when enabled. |
+
+### The pipeline
+
+One task travels through the whole ecosystem, and every step has exactly one owner:
+
+```
+task → dispatch → announcement → execution → commit merge → acceptance → review → group tests → overall tests → release
+```
+
+- **task** — `hive-tasks` stores it in the task tree (`hive tasks add`, or `hive plan --apply`); `add` demands an acceptance command unless the task is a `--draft`, and a draft is never dispatched.
+- **dispatch** — `dsh-hive-runner` (resident) or `hive run --once` (manual) picks the next ready task when a role slot is free; the gate phase decides whether base work, `gate:group` or `gate:overall` may run at all.
+- **announcement** — the claim announces the task's scope paths and `resource:` keys on the `hive-consensus` board. Announcements never block: an overlap is information.
+- **execution** — `hive-runner` starts the role's agent and renews the claim and the announcements at 60% of the TTL; the agent commits normally.
+- **commit merge** — the `merge-on-commit` hook three-way merges a commit written from an older version; a real conflict is committed with markers and a conflict id.
+- **acceptance** — the acceptance command runs on a clean snapshot of the commit; a failure marks the task `failed` with the command output attached.
+- **review** — the queen reviews every accepted task against architecture and conventions (`arch_review`); a reject reopens it with fine-grained fix tasks.
+- **group tests** — `gate:group` integration tasks run once the base work is done.
+- **overall tests** — `gate:overall` tasks (smoke, e2e, regression, performance, compatibility, security, docs) run after every group gate.
+- **release** — only when every gate is green (`releaseReady`); the queen reports and the human ships.
+
 ## What you get
 
 | Capability | What it means |
 | --- | --- |
-| **Task cards** | goal, scope, dependencies, priority, acceptance command, attempt count, result commit. Ready and next are computed, never stored. |
-| **Expiring path announcements** | a claim announces every path — or `resource:...` key — the card names, with an expiry. `hive claim` and `hive guard` always succeed; another agent's announcement on the same path comes back as `overlaps` — information, not a stop sign. Several agents may write one file at once; merge-on-commit reconciles at commit time. An expired announcement simply stops being reported. |
-| **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and queued as a card. |
+| **Tasks** | title, role, goal, scope, dependencies, priority, stages, acceptance command, attempt count and result commit; `add` requires an acceptance command unless it is a `--draft`, and a draft is never dispatched. Ready and next are computed, never stored. |
+| **Expiring path announcements** | a claim announces every path — or `resource:...` key — the task names, with an expiry. `hive claim` and `hive guard` always succeed; another agent's announcement on the same path comes back as `overlaps` — information, not a stop sign. Several agents may write one file at once; merge-on-commit reconciles at commit time. An expired announcement simply stops being reported. |
+| **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and a conflict id, then picked up as a triage item (`conflict/<id>`) for an agent to resolve. |
 | **One round of execution** | triage, take, spawn, renew the claim and announcements at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
-| **A queen that coordinates** | plans fine-grained cards (one independently verifiable operation each, acceptance mandatory, 50 by default, 0 = unlimited), orders and throttles the swarm, patrols every 5 minutes, triages stuck cards, reviews architecture, orchestrates group/overall test gates and reports. She never writes code or commits. |
-| **A release pipeline, not a pile of cards** | `gate:group` and `gate:overall` test cards are dispatched in order: base work → module integration → overall tests (smoke, e2e, regression, performance, compatibility, security, docs) → release only when every gate is green. |
+| **A queen that coordinates** | plans fine-grained tasks (one independently verifiable operation each, acceptance mandatory, 50 by default, 0 = unlimited), orders and throttles the swarm, patrols every 5 minutes, triages stuck tasks, reviews architecture, orchestrates group/overall test gates and reports. She never writes code or commits. |
+| **A release pipeline, not a pile of tasks** | `gate:group` and `gate:overall` test tasks are dispatched in order: base work → module integration → overall tests (smoke, e2e, regression, performance, compatibility, security, docs) → release only when every gate is green. |
 | **Verification, not self-report** | an agent that exits without a commit has failed; acceptance runs on a clean snapshot of the commit, not the working tree. |
 | **A board** | agents, task lanes, event tail — read-only. |
 | **One entry point** | `hive init` wires everything; every subcommand routes to the tool that owns it. |
@@ -150,11 +212,11 @@ and reports — everything except writing code.
 
 | Duty | What it looks like |
 | --- | --- |
-| Plan | read the repository, the cards and the lessons; split the goal into fine-grained cards — one independently verifiable operation each (a single function, endpoint, page element, migration or test file), every card with an executable acceptance command; about 15 minutes of work per card, real dependencies in `after`; 60 small cards beat 6 big ones, but never split one operation into meaningless micro-steps |
+| Plan | read the repository, the existing tasks and the lessons; split the goal into fine-grained tasks — one independently verifiable operation each (a single function, endpoint, page element, migration or test file), every task with an executable acceptance command; about 15 minutes of work per task, real dependencies in `after`; 60 small tasks beat 6 big ones, but never split one operation into meaningless micro-steps |
 | Order | priority, real `after` links, gate tags; throttle with supervisor pause/resume and per-role worker limits |
-| Supervise | every patrol (5 minutes by default) reads the board, the supervisor status, the last-run records and the event tail; stalled heartbeat, timeout, repeated failures, long-lived overlaps, missing reviews and gate drift are acted on, not just reported |
-| Triage | read `.hive/runs/<id>.json` and the events, then intervene in order: reopen with guidance in the reason (the next worker prompt opens with it) → split → reassign/rebuild → pause (environment) → remove → escalate; every action records a `queen_intervention { card, action, reason }` event, deletions carry the removed card's summary, and more than three interventions on one card raises a human-decision red flag |
-| Review | after acceptance, review the change against module boundaries, dependency direction, naming, duplication, error handling, docs/ADR and test coverage; record `arch_review { card, verdict, findings }`; a reject reopens the card plus fine-grained fix cards |
+| Supervise | every patrol (5 minutes by default) reads the board, the supervisor status, the last-run records and the event tail; a stalled heartbeat, a hard timeout, an aborted worker, repeated round failures (which auto-pause the repository), a missing architecture review and an environment error are acted on, not just reported |
+| Triage | read `.hive/runs/<id>.json` and the events, then intervene in order: reopen with guidance in the reason (the next worker prompt opens with it) → split → reassign/rebuild → pause (environment) → remove → escalate; every action records a `queen_intervention { task, action, reason }` event, deletions carry the removed task's summary, and more than three interventions on one task raises a human-decision red flag |
+| Review | after acceptance, review the change against module boundaries, dependency direction, naming, duplication, error handling, docs/ADR and test coverage; record `arch_review { task, verdict, findings }`; a reject reopens the task plus fine-grained fix tasks |
 | Govern | decide architecture in ADRs (`docs/adr/NNNN-title.md`), write naming/commit/acceptance/test/review/retry conventions into repository files (`AGENTS.md`, `CONTRIBUTING.md`, `docs/CONVENTIONS.md`, `.hive/roles/*.md`), trace every convention change, and promote a third occurrence of one problem into a rule |
 | Report | short status (done / running / blocked), the decision needed and options with a recommendation; product decisions stay with the human |
 
@@ -172,7 +234,7 @@ stays in a pending list. A healthy swarm delivers nothing.
 
 Node ≥ 22.19 and DSH Desktop running as a service (or a CLI-managed DSH profile).
 
-1. **Install the five CLIs.** `@d86e/hive` is the entry point (`init`, `roles`, every subcommand), `hive-consensus` owns the announcement board, shared lessons and verdicts, `hive-tasks` owns cards, `hive-runner` runs one round, `merge-on-commit` merges at commit time:
+1. **Install the five CLIs.** `@d86e/hive` is the entry point (`init`, `roles`, every subcommand), `hive-consensus` owns the announcement board, shared lessons and verdicts, `hive-tasks` owns tasks, `hive-runner` runs one round, `merge-on-commit` merges at commit time:
 ```bash
 npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 ```
@@ -211,7 +273,7 @@ Then quit DSH Desktop completely and start it again — a page refresh is not en
 checkouts, use `dsh plugin --profile desktop add link:/path/to/dsh-hive-panel` instead of
 the npm name.
 
-5. **Work the board.** Open a Session in the repository → **Hive** tab (蜂群) → queen mode is automatic, or click **Let the Queen take over** → type the goal in the input box → the queen writes cards → workers claim them → watch the board; per-role concurrency is set in the panel (default 5, 0 pauses a role). The repository follows the Session, an uninitialised repository can be initialised from the tab, queen mode is per Session (`/queen off` exits), and panel commands run under the Session's sandbox. Only the running DSH process advances the swarm: quit it and work stops, and claimed cards return to the board once their claim expires.
+5. **Work the board.** Open a Session in the repository → **Hive** tab (蜂群) → queen mode is automatic, or click **Let the Queen take over** → type the goal in the input box → the queen writes tasks → workers claim them → watch the board; per-role concurrency is set in the panel (default 5, 0 pauses a role). The repository follows the Session, an uninitialised repository can be initialised from the tab, queen mode is per Session (`/queen off` exits), and panel commands run under the Session's sandbox. Only the running DSH process advances the swarm: quit it and work stops, and claimed tasks return to the board once their claim expires.
 
 **Five-minute checklist:** install the CLIs → `hive init` → `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` (Desktop quit) → add `repos` and optional `bins` → restart DSH → open the Hive tab and state one goal.
 
@@ -225,7 +287,7 @@ the npm name.
 Two ways to work:
 
 - **(a) You work inside Claude Code.** The hook announces paths as you touch them; when someone else is writing one, you see an overlap hint and keep going. Give the hook a stable identity first: `export HIVE_AGENT=you`.
-- **(b) Claude Code is the executor.** Queue cards and let one round drive them:
+- **(b) Claude Code is the executor.** Queue tasks and let one round drive them:
 ```bash
 hive tasks add --title "add token refresh" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
 hive run --once --agent w1 --adapter claude
@@ -234,7 +296,7 @@ hive run --once --agent w1 --adapter claude
 
 **Different from mode A:** no resident supervisor, no panel. You move work with `hive tasks ready/claim/done` and `hive run`; nothing advances while you are not running a command.
 
-**Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one card → `hive tasks ready` → `hive run --once --adapter claude`.
+**Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one task → `hive tasks ready` → `hive run --once --adapter claude`.
 
 ## Commands
 
@@ -242,12 +304,13 @@ hive run --once --agent w1 --adapter claude
 | --- | --- |
 | `hive init [--force]` | the three inits, `.hive/roles.yaml`, role contracts |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
-| `hive tasks <cmd>` | add, ready, next, claim, done, fail, retry, block, renew, plan, stats |
+| `hive tasks <cmd>` | add, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
-| `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 cards, `0` = unlimited); `--apply` creates the cards |
-| `hive board / mode / claim / release / renew / verdict / learn / recall / events` | coordination |
+| `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
+| `hive board / mode / claim / guard / release / renew / verdict / recall` | coordination |
+| `hive-consensus lesson add --scope ...` | record a lesson (the umbrella has no lesson route yet); read it back with `hive recall` |
 | `hive commit ...` | merge-on-commit |
-| `hive stats [--since 24h]` | cards and runs, aggregated |
+| `hive stats [--since 24h]` | tasks and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |
 | `hive doctor` | git, HEAD, binaries, the task ref, roles, the hook |
 
@@ -262,7 +325,7 @@ queen:
   prompt: .hive/roles/queen.md
 ```
 
-`adapter` is the coding host (`dsh`, `claude`, `codex`; the runner defaults to `dsh`), `model` is passed to the adapter, and `prompt` is the contract file, resolved from the repository root and injected at the top of the card prompt. Inline maps (`queen: { model: deepseek-pro }`) are accepted too.
+`adapter` is the coding host (`dsh`, `claude`, `codex`; the runner defaults to `dsh`), `model` is passed to the adapter, and `prompt` is the contract file, resolved from the repository root and injected at the top of the task prompt. Inline maps (`queen: { model: deepseek-pro }`) are accepted too.
 
 The queen contract is not a stub: `hive init` writes `.hive/roles/queen.md` (English) and
 `.hive/roles/queen.zh-CN.md` (Chinese reference) from
@@ -290,18 +353,18 @@ scenario. Hive counts as working only when all eight pass:
    while the path is announced — nothing is refused.
 2. **TTL expiry** — an announcement taken with `--ttl 1s` is reported as an overlap while live
    and simply stops being reported after it expires (`sleep 1.4s`; B's claim still exits 0, now with no overlap).
-3. **Advisory freeze** — `hive mode freeze` pauses dispatch: a normal card claim is refused with the reason,
-   a `fix`-tagged card still claims, and `hive mode free` resumes. Announcements and writes are never blocked.
+3. **Advisory freeze** — `hive mode freeze` pauses dispatch: a normal task claim is refused with the reason,
+   a `fix`-tagged task still claims, and `hive mode free` resumes. Announcements and writes are never blocked.
 4. **Board visibility** — after a claim, `hive board --json` (and `refs/hive/v1/board/<agent>`)
    shows the agent, its task and its files.
 5. **Merge on commit** — two writers edit different lines of the same file and
    commit in sequence; the later commit contains both changes (three-way merge),
    and `.git/hooks/pre-commit` runs merge-on-commit while chaining the hook it replaced.
-6. **Stage chains** — a code → test card advances on `done` (stage `test`, stage state
-   `pending`, card still `pending`); the tester's `done` finishes the card; an `onFail` stage
-   rewinds to its target instead of failing the card.
-7. **Reopen** — a `done` card reopens to `pending` with attempt + 1; a failed `--review-of` card
-   reopens its upstream card.
+6. **Stage chains** — a code → test task advances on `done` (stage `test`, stage state
+   `pending`, task still `pending`); the tester's `done` finishes the task; an `onFail` stage
+   rewinds to its target instead of failing the task.
+7. **Reopen** — a `done` task reopens to `pending` with attempt + 1; a failed `--review-of` task
+   reopens its upstream task.
 8. **Packaging** — every local sibling is npm-packed and installed into a scratch project;
    the packed `@d86e/hive` carries the four core CLIs as dependencies, and its `init` wires
    a fresh repository from the umbrella's own node_modules with portable hooks and the full
