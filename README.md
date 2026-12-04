@@ -6,7 +6,7 @@
 
 **A swarm of AI agents that coordinates itself inside git.**
 
-State lives in git refs, not in your working tree.
+Hive keeps its state in git refs: it never appears in your working tree, never shows up in `git log`, and `git add .` cannot pick it up.
 
 No server. No database. No daemon. No SDK.
 
@@ -179,6 +179,11 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 ## State lives in git refs
 
 Hive says it coordinates inside git — that only means something once you know what a ref is.
+
+**Why this is better.** The commit history stays clean, so a code review sees only code. State and
+code never disturb each other: resetting or cleaning one side leaves the other intact. State cannot
+be committed or merged by accident, and a missing `.gitignore` line cannot drag it in. It still
+travels with the repository — a push can sync it — while staying outside the code history.
 
 ### Three layers
 
