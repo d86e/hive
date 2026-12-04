@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - README (en + zh): the "What you get" / "结果" subsection opens with one line — small, simple, short-chained, zero-ops, no black box, transparent, predictable — and explains that "no black box" means every layer lives in the same git repository and any state is one command away; the six items are now named after those words and the closing line is unchanged.
 
+### Published
+
+- npm: `@d86e/hive@0.4.3` on 2026-12-04.
+
 ## [0.4.2] - 2026-12-04
 
 ### Documentation
