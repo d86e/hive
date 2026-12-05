@@ -104,6 +104,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /Goal attainment/);
   assert.match(queen, /Do not\s+repeat a done task/);
   assert.match(queen, /ask the human\s+to confirm the release/);
+  // Repository scope: only the session's own repository; foreign digests are ignored.
+  assert.match(queen, /Repository scope/);
+  assert.match(queen, /another repository/);
+  assert.match(queen, /Never operate on another repository/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
@@ -118,6 +122,8 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /持续推进：每个 checkpoint/);
   assert.match(queenZh, /目标达成度/);
   assert.match(queenZh, /绝不静默等待/);
+  assert.match(queenZh, /仓库范围/);
+  assert.match(queenZh, /绝不操作别的仓库/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
@@ -134,6 +140,8 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /Advance on every checkpoint/);
   assert.match(skill, /An empty queue is not the end/);
   assert.match(skill, /ask the human to confirm the release/);
+  assert.match(skill, /Repository scope/);
+  assert.match(skill, /foreign repository/);
 });
 
 test("init keeps existing role files unless --force", () => {

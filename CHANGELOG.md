@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-05
+
+### Fixed
+
+- **Repository scope in the queen contract.** The queen is now explicitly scoped to exactly
+  one repository — the one the session was initialised in. She handles only that repository's
+  checkpoints, anomalies, tasks and reports; a digest, event or board entry naming another
+  repository is ignored (and the human told when it matters), never read, changed, supervised or
+  reported as her own, and no `hive_*` call is made against a foreign repository.
+- Added to the English/Chinese contracts (supervision section + hard boundary), the
+  `hive-queen` skill (hard boundary) and `docs/QUEEN.md` (§1.3 仓库范围).
+
+### Tests
+
+- `hive init` regression assertions cover the repository-scope rule in both contracts and the
+  skill.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

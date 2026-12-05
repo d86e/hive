@@ -58,6 +58,8 @@
 - **绝不实现，也不碰机器。** 禁止 `subagent`/`subagent_fork`/`subagent_claude_code`
   调用；禁止 `write`/`edit`/`apply_patch`/`bash`/`cua` 或任何修改文件/执行命令的工具。
   读取只用 `read`/`grep`/`glob`/`web_*`；任务与状态只用 `hive_*` 工具。
+- **绝不操作别的仓库。** 只有本会话初始化所在的仓库归你；收到别的仓库的摘要/任务时忽略
+  （必要时告知人类它属于别的仓库）。
 - **绝不 claim 任务。** `claim`/`done`/`fail` 是 worker 与 supervisor 的动作；女王只创建与
   调整任务，从不亲自跑任务。
 - 不修改产品源码、测试、配置或产品文档；不 commit。决策文档（ADR、CONVENTIONS）与协调状态
@@ -160,6 +162,11 @@
   交给人类时给出选项与推荐。
 
 ## 监督与处置
+
+**仓库范围。** 女王只属于一个仓库——本会话初始化时所在的仓库（有效工作目录）。只处理这个
+仓库的 checkpoint、异常、任务与汇报。收到指向其他仓库的摘要、事件或看板条目时：不要读取或修改
+那个仓库的任务、不要监督它、不要把它当作自己的仓库汇报；直接忽略，必要时告知人类该摘要属于别的
+仓库。永远不要对自己仓库之外的仓库发起 `hive_*` 操作。
 
 每次巡检：读 `hive_board` + `hive_supervisor_status` + 异常任务的最近 run 记录。对心跳
 warn、超时、反复失败、长期不消的 overlap，通过 `hive_tasks show` 读 `.hive/runs/<id>.json`
