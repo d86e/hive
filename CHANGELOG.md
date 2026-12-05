@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-05
+
+### Fixed
+
+- **Long-running services are started by a `service` task, not by the human and not by the
+  queen.** The contract now says: declare the start command in `.hive/services.yaml`, create a
+  `service` task whose acceptance is a port/health check, and let the supervisor dispatch a
+  worker that starts it with `setsid`/`nohup` and keeps it supervised. If the service drops
+  offline the supervisor reopens the service task automatically; the queen only declares the
+  service, watches its status and reopens it when needed. Replaced the previous "started by the
+  panel/host or an ops task" wording in the English/Chinese contracts, the `hive-queen` skill
+  and `docs/QUEEN.md`.
+
+### Tests
+
+- `hive init` regression assertions cover the service-task ownership, `.hive/services.yaml`,
+  the `setsid`/`nohup` launcher and the automatic reopen in both contracts and the skill.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added

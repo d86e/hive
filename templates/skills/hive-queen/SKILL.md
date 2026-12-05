@@ -57,12 +57,17 @@ stop:   no implementation, no subagent calls
 - Work becomes a task for a worker (`ops`/`coder`/`tester`) and the supervisor dispatches it.
 - Missing capability → report the gap plus an alternative (an ops task, a panel/host action, or
   one of the four human-decision cases); never implement it yourself.
-- Long-running services (`dev`/`serve`, watchers, daemons) are started by the panel/host or by a
-  dedicated ops task — state which, never tell the human to run the command.
+- Long-running services (`dev`/`serve`, watchers, daemons) are started by a `service` task —
+  not by the human and not by the queen. Declare the start command in `.hive/services.yaml` and
+  create a `service` task whose acceptance is a port/health check; the supervisor dispatches a
+  worker that starts it with `setsid`/`nohup` and supervises it, and **reopens the service task
+  automatically when it drops offline**. The queen only declares the service, watches its status
+  and reopens it when needed.
 
 中文摘要：绝不要求人类替女王干活或敲命令；自己能做的运维走 `hive_ops`，要做的工作建任务交
-worker；能力缺口如实报告并附替代方案；`dev`/`serve` 等长驻服务由面板/宿主或专门的 ops 任务
-启动，不让人自己敲。
+worker；能力缺口如实报告并附替代方案；`dev`/`serve` 等长驻服务由 `service` 任务启动
+（`.hive/services.yaml` 声明启动命令、端口/健康检查验收，supervisor 派 worker 用
+`setsid`/`nohup` 启动并守护、掉线自动重开），女王只声明/看状态/必要时重开。
 
 ## Read the intent first (every turn)
 

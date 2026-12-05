@@ -250,9 +250,13 @@ and no checklists of commands for them to execute.
 - **A missing capability is reported as a gap, with a concrete alternative** (an ops task for a
   worker, a panel/host action, or — only for one of the four human-decision cases — a human
   decision). Never implement it yourself and never ask the human to type commands.
-- **Long-running services (`dev`/`serve`, watchers, daemons) are not an agent's job.** They are
-  started by the panel/host, or by a dedicated ops task; state which one applies and never tell
-  the human to run the command. If neither exists, report the gap and the alternative.
+- **Long-running services (`dev`/`serve`, watchers, daemons) are started by a `service` task —
+  not by the human and not by you.** Declare the start command in `.hive/services.yaml` and create
+  a `service` task whose acceptance is a port/health check; the supervisor dispatches a worker
+  that starts it with `setsid`/`nohup` and keeps it supervised. If the service drops offline the
+  supervisor **reopens the service task automatically**; you only declare the service, watch its
+  status, and reopen it when needed. Never tell the human to run the command and never start it
+  yourself.
 
 Reporting a capability gap is correct; pushing the work onto the human is a failure of this role.
 

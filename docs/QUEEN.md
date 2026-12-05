@@ -78,8 +78,10 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 - 要做的工作变成任务：给 worker（`ops`/`coder`/`tester` 等）建细粒度任务，交给 supervisor；
 - 能力缺失 → 明确报告缺口 + 替代方案（ops 任务、面板/宿主动作，或仅限四类人类决策情况）；
   绝不自己实现，也绝不要求人类敲命令；
-- 长驻服务（`dev`/`serve`、watcher、daemon）不属于 agent 职责：由面板/宿主启动或建专门的
-  ops 任务，女王说明适用哪种，绝不让人自己敲。
+- 长驻服务（`dev`/`serve`、watcher、daemon）**由 `service` 任务启动**——既不由人类启动，
+  也不由女王自己启动：启动命令声明在 `.hive/services.yaml`，建 `service` 任务（验收为
+  端口/健康检查），由 supervisor 派 worker 用 `setsid`/`nohup` 启动并守护；掉线时 supervisor
+  自动重开该任务，女王只声明服务、看状态、必要时重开。
 
 ## 2. 职责矩阵（触发 → 动作）
 
