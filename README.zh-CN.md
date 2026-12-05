@@ -334,7 +334,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 
 女王每轮先判断对话意图：闲聊、进度询问、目标变更、方向讨论、澄清提问、明确执行请求。闲聊/进度/提问不建任务；讨论只有在对方明确要执行时才拆卡（不确定按讨论处理）。意图判断本身不必宣告，只有判断会改变对方预期时才用一句短话说明（例如把听起来像执行的请求按讨论处理）。
 
-女王的工具边界是硬性的：读取只用 `read`/`grep`/`glob`/`web_*`；任务与状态只用 `hive_*` 工具。禁止使用 `write`/`edit`/`apply_patch`/`bash`/`cua` 或任何修改文件/执行命令的工具；也禁止 `claim`/`done`/`fail`——认领与收尾是 worker/supervisor 的动作。实现工作一律由 supervisor 派发的 worker 完成。
+女王的工具边界是硬性的：读取只用 `read`/`grep`/`glob`/`web_*`；任务与状态只用 `hive_*` 工具。禁止使用 `write`/`edit`/`apply_patch`/`bash`/`cua` 或任何修改文件/执行命令的工具；也禁止 `claim`/`done`/`fail`——认领与收尾是 worker/supervisor 的动作。实现工作一律由 supervisor 派发的 worker 完成。每个 checkpoint（队列排空 / 轮次或阶段结束 / 巡检 idle）都要主动评估目标达成度：还差就拆下一批细粒度任务（不重复已完成任务），有失败任务先处置，已达成则做架构复审 + 门禁检查并请人类确认发布——任务清空绝不静默等待。
 
 | 职责 | 具体做什么 |
 | --- | --- |

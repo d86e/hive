@@ -97,6 +97,13 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /`bash`/);
   assert.match(queen, /`claim` is a worker action/);
   assert.match(queen, /Never claim a task/);
+  // Continuous progress on every checkpoint: assess, split the next batch,
+  // triage failures first, review + gates when attained, never wait silently.
+  assert.match(queen, /Advance on every checkpoint/);
+  assert.match(queen, /never wait silently/i);
+  assert.match(queen, /Goal attainment/);
+  assert.match(queen, /Do not\s+repeat a done task/);
+  assert.match(queen, /ask the human\s+to confirm the release/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
@@ -108,6 +115,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /`write`/);
   assert.match(queenZh, /`claim` 是 worker 的动作/);
   assert.match(queenZh, /绝不 claim 任务/);
+  assert.match(queenZh, /持续推进：每个 checkpoint/);
+  assert.match(queenZh, /目标达成度/);
+  assert.match(queenZh, /绝不静默等待/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
@@ -121,6 +131,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /Tool boundary \(production-critical\)/);
   assert.match(skill, /`write`/);
   assert.match(skill, /`claim` belongs to workers/);
+  assert.match(skill, /Advance on every checkpoint/);
+  assert.match(skill, /An empty queue is not the end/);
+  assert.match(skill, /ask the human to confirm the release/);
 });
 
 test("init keeps existing role files unless --force", () => {

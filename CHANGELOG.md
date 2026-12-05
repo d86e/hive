@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- **Continuous progress on every checkpoint.** A checkpoint — ready queue drained, a round or
+  stage finished, a worker finished, an idle patrol, supervisor idle — is now an assessment
+  prompt in the queen contract, never the end of the work:
+  1. assess goal attainment against the original goal + done tasks (what is delivered, what is
+     missing);
+  2. not attained → split the next batch of fine-grained tasks for the missing part (no
+     repeated done tasks, state which part of the goal it addresses);
+  3. failed tasks → triage first (reopen with guidance / split / supersede + replacement task);
+  4. attained → architecture review + test-gate check, summarize the evidence and ask the human
+     to confirm the release (the queen never releases on her own);
+  5. **never wait silently** — an empty queue means create the next batch, finish the failed
+     triage, or report the completion/release question explicitly.
+- Added to the English/Chinese contracts (new section + responsibility-matrix row), the
+  `hive-queen` skill (step list + Chinese summary), `docs/QUEEN.md` (matrix row 4 + §5.6) and
+  the READMEs.
+
+### Tests
+
+- `hive init` regression assertions cover the checkpoint section, "never wait silently", the
+  goal-attainment / next-batch / failed-first / review-and-confirm steps in both contracts and
+  the skill.
+
 ## [1.1.1] - 2026-12-05
 
 ### Fixed

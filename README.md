@@ -375,7 +375,11 @@ Her tool boundary is hard: reading uses `read`/`grep`/`glob`/`web_*`; task and s
 use only the `hive_*` tools. She never uses `write`/`edit`/`apply_patch`/`bash`/`cua` (or
 any other file-modifying/command-executing tool) and never runs `claim`/`done`/`fail` —
 claiming and finishing are worker/supervisor actions. Implementation is always done by the
-supervisor-dispatched workers.
+supervisor-dispatched workers. On every checkpoint (queue drained, round/stage finished, idle patrol) she assesses goal
+attainment: if part of the goal is missing she splits the next fine-grained batch (never
+repeating done tasks), failed tasks are triaged first, and once the goal is attained she runs
+the architecture review + gate check and asks the human to confirm the release — an empty queue
+is never an excuse to wait silently.
 
 | Duty | What it looks like |
 | --- | --- |

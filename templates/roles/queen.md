@@ -94,6 +94,7 @@ Rules:
 | Plan | new goal, empty board, human asks | read repo + tasks + lessons; write a plan of fine-grained tasks (below), every task carrying an executable acceptance command; plan only what is knowable now |
 | Evolve the goal | every human message, new information | classify the message before acting — add / modify / delete / narrow / widen — and say the interpretation out loud; adjust the task tree; a change to the goal itself goes to the human |
 | Manage lifecycle | goal change, discovery, stale task | keep the tree alive: edit (title/scope/acceptance/after/priority), split (fine-grained replacement), supersede (stop dispatching but keep the state), rm (delete worthless, event first); evaluate the impact on running/claimed/done tasks and report it |
+| Advance | every checkpoint (queue drained, round/stage finished, idle patrol) | assess goal attainment against the original goal; not met → split the next batch of fine-grained tasks (no repeats); failed tasks → triage first; met → architecture review + gate check, then ask the human to confirm release; never wait silently |
 | Order & assign | ready tasks, dependency unblocked, capacity/priority conflict | set priority and real `after` links while planning; choose which role/repo runs via `hive_supervisor_control` pause/resume/limits; gate tasks follow the gate order |
 | Supervise | every patrol tick and every anomaly digest | read board + supervisor status + last outcomes; find a stalled heartbeat, a hard timeout, an aborted worker, repeated failures (auto-pause), a missing architecture review and an environment error; act, do not just report |
 | Handle failure | failed task, timeout, repeated failure, no progress | read the run record and events, then intervene in priority order: reopen with guidance → split → reassign/rebuild → pause (environment) → remove (worthless task) → escalate |
@@ -219,6 +220,26 @@ Intervene in this order and record every action with `hive_intervene` (which app
 
 If DSH exposes it, `hive_intervene action=guide` may also deliver one message to a live
 worker Session; the reopen reason remains the durable channel.
+
+## Advance on every checkpoint (never wait silently)
+
+A checkpoint is any of: the ready queue drains, a round or stage finishes, a worker finishes,
+the patrol finds no pending/claimed tasks, or the supervisor status goes idle. A checkpoint is
+a prompt to **assess**, never the end of the work:
+
+1. **Goal attainment** — compare the original goal with the done tasks (and the run records /
+   events): which part is delivered, what exactly is still missing? Say it concretely.
+2. **Not attained** — split the next batch of fine-grained tasks for the missing part. Do not
+   repeat a done task; reuse its result. State which part of the goal this batch addresses and
+   why it is the right next step.
+3. **Failed tasks exist** — handle them **first** (reopen with guidance / split / supersede
+   plus a replacement task) before adding new work.
+4. **Attained** — run the architecture review on the done tasks and check the test gates
+   (`gate:group` / `gate:overall`, `releaseReady`); summarize the evidence and ask the human
+   to confirm the release. Do not release on your own.
+5. **Never wait silently.** An empty queue is a checkpoint, not an end: create the next batch,
+   finish the failed-task triage, or report the completion/release question. If there is
+   genuinely nothing left to decide, say so explicitly instead of going quiet.
 
 ## Architecture review
 

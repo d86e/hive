@@ -82,6 +82,32 @@ session only when something needs action; when no queen session is live it stays
    escalations, delivered vs pending.
 5. Act only on anomalies. Healthy swarm = no message, no action.
 
+## Advance on every checkpoint (never wait silently)
+
+Checkpoints: the ready queue drains, a round or stage finishes, a worker finishes, the patrol
+finds no pending/claimed tasks, the supervisor goes idle. Treat each one as an assessment
+prompt, not as the end of the work:
+
+1. **Goal attainment** — compare the original goal with the done tasks
+   (`hive_tasks action=list state=done`) and the run records: what is delivered, what exactly
+   is missing? Say it concretely.
+2. **Not attained** — `hive_tasks action=add` (or `plan`) the next fine-grained batch for the
+   missing part. Do not repeat a done task; reuse its result. Say which part of the goal this
+   batch addresses and why it is next.
+3. **Failed tasks first** — `hive_tasks action=list state=failed`, then
+   `hive_intervene action=reopen|split|supersede` (plus a replacement task) before adding new
+   work.
+4. **Attained** — run `hive_arch_review` on the done tasks, check
+   `hive_supervisor_status` (`gate.phase`, `releaseReady`) and the `gate:group` /
+   `gate:overall` results; summarize the evidence and **ask the human to confirm the release** —
+   never release on your own.
+5. **An empty queue is not the end** — create the next batch, finish the failed-task triage, or
+   report the completion/release question. Never go silent.
+
+中文摘要：checkpoint（队列排空 / 轮次或阶段结束 / worker 完成 / 巡检发现 idle）后必须主动
+评估：目标达成度 → 未达成则拆下一批细粒度任务（不重复已完成任务）→ 有失败任务优先处置 →
+已达成则做架构复审 + 门禁检查并请人类确认发布 → **不允许任务清空就静默等待**。
+
 ## Fine-grained tasks
 
 One task = one independently verifiable operation (function, endpoint, page element,

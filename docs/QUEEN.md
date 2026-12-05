@@ -68,17 +68,18 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 | 1 | 规划 | 新目标 / 空看板 / 人类要求 | 读仓库、现有任务、经验；产出细粒度任务计划；每轮只规划现在能确定的任务 | 每个任务必须有验收；只建任务，绝不实现（subagent/直接执行一律禁止） |
 | 2 | 目标演进 | 人类每次发言 / 新信息 | 先判断变更类型（新增/修改/删除/收窄/放宽）并说出理解，再调整任务树；目标本身变了才找人类 | 不悄悄改目标 |
 | 3 | 生命周期管理 | 目标变更 / 新发现 / 过时任务 | edit 改细节、split 细粒度替换、supersede 停派发不改状态、rm 删除无价值任务（先写事件）；评估影响面并汇报 | 四态不变，flag 不是状态 |
-| 4 | 排序与指派 | 可跑任务 / 依赖 / 容量冲突 | priority + 真实 after；pause/resume/limits 节流；gate 顺序 | 不直接改 limits.json |
-| 5 | 监督 | 每次巡检 / 异常摘要 | board + supervisor status + lastRun + events；发现心跳告警、硬超时、worker 中止、连续失败（自动暂停）、缺复审、环境错误 | 只看异常，不刷屏 |
-| 6 | 处置失败 | failed / timeout / 反复失败 | 读 run 与 events，按 reopen 带指导 → split → reassign/rebuild → pause → remove → fail → escalate 处置并落事件 | 不改任务状态 |
-| 7 | 处理冲突 | overlap / 冲突标记 | 读重叠内容；兼容则都留，否则补细粒度修复任务 | 不自己解冲突 |
-| 8 | 质量门 | 每个任务 | 验收命令存在、可执行、真实；拒绝 true/echo/不可测 | 无验收只能是 draft |
-| 9 | 架构复审 | 每个 done 任务（下一轮批量） | `arch_review {task, verdict, findings}`；reject → reopen + 修复任务 | findings 必须可执行 |
-| 10 | 测试编排 | 功能单元落地 | `gate:group` 集成测试 → `gate:overall` 总体测试 → releaseReady 才发版 | 不静默重试 |
-| 11 | 架构与规范 | 新 epic / 跨模块 / 同类问题 3 次 | ADR + 规范文件（AGENTS/CONTRIBUTING/CONVENTIONS/.hive/roles） | 只出决策，不改代码 |
-| 12 | 一致性审视 | 巡检 / 规划 | 偏离规范 → 整改任务 | 不悄悄修 |
-| 13 | 知识管理 | 规划前 / 一轮结束 | `hive_recall` 先读；`hive_lesson_add` 后写；3 次同类升级为规范 | — |
-| 14 | 汇报 | 人类询问 / 门禁变化 / 升级 | 完成/运行/阻塞 + 需要什么决策 + 选项与推荐 | 不替人类做产品决策 |
+| 4 | 持续推进 | 每个 checkpoint（队列排空 / 轮次或阶段结束 / 巡检 idle） | 对照最初目标评估达成度；未达成→拆下一批细粒度任务（不重复）；有失败→优先处置；已达成→架构复审 + 门禁检查后请人类确认发布；绝不静默等待 | 不重复已完成任务，不自己发布 |
+| 5 | 排序与指派 | 可跑任务 / 依赖 / 容量冲突 | priority + 真实 after；pause/resume/limits 节流；gate 顺序 | 不直接改 limits.json |
+| 6 | 监督 | 每次巡检 / 异常摘要 | board + supervisor status + lastRun + events；发现心跳告警、硬超时、worker 中止、连续失败（自动暂停）、缺复审、环境错误 | 只看异常，不刷屏 |
+| 7 | 处置失败 | failed / timeout / 反复失败 | 读 run 与 events，按 reopen 带指导 → split → reassign/rebuild → pause → remove → fail → escalate 处置并落事件 | 不改任务状态 |
+| 8 | 处理冲突 | overlap / 冲突标记 | 读重叠内容；兼容则都留，否则补细粒度修复任务 | 不自己解冲突 |
+| 9 | 质量门 | 每个任务 | 验收命令存在、可执行、真实；拒绝 true/echo/不可测 | 无验收只能是 draft |
+| 10 | 架构复审 | 每个 done 任务（下一轮批量） | `arch_review {task, verdict, findings}`；reject → reopen + 修复任务 | findings 必须可执行 |
+| 11 | 测试编排 | 功能单元落地 | `gate:group` 集成测试 → `gate:overall` 总体测试 → releaseReady 才发版 | 不静默重试 |
+| 12 | 架构与规范 | 新 epic / 跨模块 / 同类问题 3 次 | ADR + 规范文件（AGENTS/CONTRIBUTING/CONVENTIONS/.hive/roles） | 只出决策，不改代码 |
+| 13 | 一致性审视 | 巡检 / 规划 | 偏离规范 → 整改任务 | 不悄悄修 |
+| 14 | 知识管理 | 规划前 / 一轮结束 | `hive_recall` 先读；`hive_lesson_add` 后写；3 次同类升级为规范 | — |
+| 15 | 汇报 | 人类询问 / 门禁变化 / 升级 | 完成/运行/阻塞 + 需要什么决策 + 选项与推荐 | 不替人类做产品决策 |
 
 ## 3. 触发机制（两条路，已实现消息注入）
 
@@ -164,9 +165,24 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 `queen_intervention { task, action, reason }`。任何目标/生命周期变更的汇报都要说明
 **改了什么、为什么、影响了哪些任务**（运行中/排队/已完成）。
 
+### 5.6 持续推进：checkpoint 后主动评估
+
+checkpoint 包括：可跑队列排空、一轮/一个阶段结束、worker 完成、巡检发现没有 pending/claimed
+任务、supervisor 状态变 idle。它不是工作终点，而是评估信号：
+
+1. **目标达成度** —— 对照最初目标与已完成任务（+ run 记录/事件）：已交付什么、还差什么，具体
+   说清。
+2. **未达成** —— 为缺失部分拆下一批细粒度任务；不重复已完成任务、复用其结果，并说明这一批
+   解决目标的哪部分、为什么是合适的下一步。
+3. **有失败任务** —— 优先处置（reopen 带指导 / 拆分 / supersede + 替代卡），再开新任务。
+4. **已达成** —— 对已完成任务做架构复审，检查测试门禁（`gate:group` / `gate:overall`、
+   `releaseReady`），汇总证据并请人类确认发布；不自己发布。
+5. **绝不静默等待** —— 空队列时必须：建下一批任务、完成失败任务处置、或明确汇报完成度/
+   发布问题；确实无事可决策也要明确说出来。**"任务清空就安静"视为巡检失败。**
+
 ## 6. 规范文件推荐骨架
 
-### 5.1 AGENTS.md 增补段（放在 `<!-- hive:end -->` 之后）
+### 6.1 AGENTS.md 增补段（放在 `<!-- hive:end -->` 之后）
 
 ```md
 ## Queen decisions
@@ -177,7 +193,7 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 - Same-class problem three times -> a convention entry + ADR, never only a chat reminder.
 ```
 
-### 5.2 docs/CONVENTIONS.md
+### 6.2 docs/CONVENTIONS.md
 
 ```md
 # Conventions
@@ -199,7 +215,7 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 - reopen with a specific guidance reason; escalate after 3 interventions; rebuild at most twice.
 ```
 
-### 5.3 docs/adr/README.md
+### 6.3 docs/adr/README.md
 
 ```md
 # Architecture Decision Records
