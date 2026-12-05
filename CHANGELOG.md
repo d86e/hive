@@ -21,6 +21,10 @@ All notable changes to this project are documented here. The format follows
 - `hive init` regression assertions cover the repository-scope rule in both contracts and the
   skill.
 
+### Published
+
+- npm: `@d86e/hive@1.2.1` on 2026-12-05.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added
