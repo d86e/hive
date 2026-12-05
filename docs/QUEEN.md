@@ -76,12 +76,68 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 - 自己能做的运维动作走 `hive_ops`（pause/resume/limits、发起轮次、健康检查、环境诊断等），
   自己做完；
 - 要做的工作变成任务：给 worker（`ops`/`coder`/`tester` 等）建细粒度任务，交给 supervisor；
-- 能力缺失 → 明确报告缺口 + 替代方案（ops 任务、面板/宿主动作，或仅限四类人类决策情况）；
+- 能力缺失 → 明确报告缺口 + 替代方案（ops/service 任务，或仅限四类人类决策情况）；
   绝不自己实现，也绝不要求人类敲命令；
 - 长驻服务（`dev`/`serve`、watcher、daemon）**由 `service` 任务启动**——既不由人类启动，
   也不由女王自己启动：启动命令声明在 `.hive/services.yaml`，建 `service` 任务（验收为
   端口/健康检查），由 supervisor 派 worker 用 `setsid`/`nohup` 启动并守护；掉线时 supervisor
   自动重开该任务，女王只声明服务、看状态、必要时重开。
+
+### 1.5 长驻服务与 hive_ops（对照 dsh-hive-runner 1.0.17）
+
+长驻服务**不由人类启动，也不由女王启动**：女王只负责声明/看状态/必要时重开，实际由
+`service` 任务 + supervisor 的 worker 启动并守护。
+
+**`.hive/services.yaml`（唯一白名单）字段**
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `name` | 是 | 安全 id（`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`），同时用于日志/记录文件名 |
+| `command` | 是 | 启动命令；不能含 shell 元字符，不能是改文件的命令（rm/mv/cp/touch/mkdir/chmod…）；git 只能是只读子命令 |
+| `port` | 是 | 1..65535，patrol 用它探测存活 |
+| `health` | 否 | 必须指向 `127.0.0.1` 的 URL，默认 `http://127.0.0.1:<port>` |
+
+```yaml
+services:
+  - name: web
+    command: pnpm dev --host 127.0.0.1
+    port: 5173
+    health: http://127.0.0.1:5173/health
+```
+
+**service 任务形状（可复制；patrol 自动创建/重开时就是这个形状）**
+
+```bash
+hive_tasks action=add repo=<repo> title="Restart service web" role=service tags=["service","service:web"] acceptance="curl -sf http://127.0.0.1:5173/health >/dev/null" goal="Restart web from .hive/services.yaml; health check http://127.0.0.1:5173/health"
+# scope 留空：运行时文件（.hive/services/web.json、web.log）由 worker 写入，不放进 scope
+```
+
+worker 以 `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 拉起服务并写
+`.hive/services/<name>.json`（PID/port）；验收通过后任务可 done 而服务继续运行。
+
+**掉线重开语义（真实实现）**
+
+- patrol 探测 `port`；掉线时每个 outage 只发一次 `service_down`；
+- 若已有 failed 的 service 任务 → 用 reason `service down: port N did not answer` **reopen**；
+  否则新建 `Restart service <name>` 任务；
+- **每一轮 patrol 都会重开失败的 service 任务**直到端口恢复（代码里没有固定重试次数上限）；
+  要停止：pause 仓库、supersede/删除该卡，或按 3 次处置规则升级人类；
+- 端口恢复 → 发 `service_started`；`hive_ops action=services` 列出声明/运行状态。
+
+**hive_ops 动作清单**（仅女王可用；每次动作/拒绝都写 `hive_ops` 事件）
+
+| action | 作用 |
+| --- | --- |
+| `status` | 本仓库 supervisor 快照（state/workers/queue，另有 queens/waiting） |
+| `pause` / `resume` | 暂停/恢复该仓库派发（可带 reason） |
+| `limits` | 读取或设置每角色并发 `{role: n}` |
+| `run-round` | 立即跑一轮（可带 agent/ttl） |
+| `health` | state/gate/mode/environmentError/lastError/workers 汇总 |
+| `services` | 声明与运行状态（含 port/health/PID/recorded） |
+| `diagnose` | 只读诊断命令：git status/log/diff/show、ls、curl 127.0.0.1、lsof（+ `.hive/ops.yaml` 白名单）；120s/64 KiB/禁 shell 元字符 |
+| `test` / `typecheck` / `build` | 固定执行 `pnpm test|typecheck|build`，不接受参数 |
+
+`dev`/`serve`/`watch` 会被 `hive_ops` 拒绝——长驻服务属于 service 任务，不走运维命令。
 
 ## 2. 职责矩阵（触发 → 动作）
 

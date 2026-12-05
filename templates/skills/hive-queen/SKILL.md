@@ -55,8 +55,8 @@ stop:   no implementation, no subagent calls
 - Ops you can perform yourself go through `hive_ops` (pause/resume/limits, round starts, health
   checks, environment diagnostics); do them yourself.
 - Work becomes a task for a worker (`ops`/`coder`/`tester`) and the supervisor dispatches it.
-- Missing capability → report the gap plus an alternative (an ops task, a panel/host action, or
-  one of the four human-decision cases); never implement it yourself.
+- Missing capability → report the gap plus an alternative (an ops/service task, or one of the
+  four human-decision cases); never implement it yourself.
 - Long-running services (`dev`/`serve`, watchers, daemons) are started by a `service` task —
   not by the human and not by the queen. Declare the start command in `.hive/services.yaml` and
   create a `service` task whose acceptance is a port/health check; the supervisor dispatches a
@@ -154,6 +154,54 @@ hive_tasks action=add title="POST /users handler + 400 validation" role=coder \
 hive_tasks action=show id=users-1
 hive_tasks action=reopen id=users-1 reason="acceptance failed: missing 400 branch in src/users.ts:42; add the validation branch and a test case"
 ```
+
+## Long-running services (service tasks)
+
+`.hive/services.yaml` is the only allowlist. Each declaration has `name` (safe id), `command`
+(no shell metacharacters, no file-mutating executable), `port` (1..65535) and an optional
+`health` URL that must target `127.0.0.1` (default `http://127.0.0.1:<port>`):
+
+```yaml
+services:
+  - name: web
+    command: pnpm dev --host 127.0.0.1
+    port: 5173
+    health: http://127.0.0.1:5173/health
+```
+
+When the declared port is down, the patrol creates (or reopens a failed) `service` task. The
+shape is fixed — do not invent a different one:
+
+```bash
+hive_tasks action=add \
+  title="Restart service web" \
+  role=service \
+  tags=["service","service:web"] \
+  acceptance="curl -sf http://127.0.0.1:5173/health >/dev/null" \
+  goal="Restart web from .hive/services.yaml; health check http://127.0.0.1:5173/health"
+# scope stays empty: the worker writes runtime records under .hive/services/
+```
+
+The worker starts the declared command detached
+(`setsid nohup <command> >> .hive/services/<name>.log 2>&1 &`) and writes
+`.hive/services/<name>.json` (PID/port); the card can be done while the service runs. On a down
+port the patrol emits `service_down` once per outage and **reopens the failed service card on
+every patrol** until the port answers — there is no numeric retry cap, so to stop it pause the
+repository, supersede/remove the card, or escalate after the 3-intervention rule; when healthy it
+emits `service_started`.
+
+`hive_ops` actions: `status`, `pause`, `resume`, `limits`, `run-round`, `health`, `diagnose`
+(read-only git status/log/diff/show, ls, curl 127.0.0.1 and lsof plus `.hive/ops.yaml` entries;
+120 s / 64 KiB / no shell metacharacters), `test`/`typecheck`/`build` (fixed `pnpm <script>`, no
+args), `services` (declared/running rows). `dev`/`serve`/`watch` are rejected by `hive_ops` —
+that is exactly what service tasks are for.
+
+中文摘要：长驻服务只在 `.hive/services.yaml` 声明（name/command/port/可选 127.0.0.1 health）；
+掉线时 patrol 创建/重开 `role=service` 的卡（标题 Restart service <name>、tags
+service/service:<name>、scope 留空、验收 curl health），worker 用 setsid nohup 拉起并写
+`.hive/services/<name>.json`；patrol 每轮重开失败卡直到端口恢复（无固定重试上限，用
+pause/supersede/3 次升级停止）；`hive_ops` 含 status/pause/resume/limits/run-round/health/
+diagnose/test/typecheck/build/services，dev/serve/watch 被拒绝。
 
 ## Goal evolution, autonomy and task lifecycle
 

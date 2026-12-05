@@ -115,17 +115,21 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /verb or a deliverable/);
   assert.match(queen, /the id carries the number/);
   // Never hand work back to the human; ops go through hive_ops; long-running
-  // services belong to the panel/host or a dedicated ops task.
+  // services are service tasks started and supervised by the supervisor.
   assert.match(queen, /Never delegate work back to the human/);
   assert.match(queen, /`hive_ops`/);
   assert.match(queen, /Long-running services/);
   assert.match(queen, /capability is reported as a gap/);
-  // Services are started by a service task and supervised; neither the human
-  // nor the queen starts them.
-  assert.match(queen, /started by a `service` task/);
+  // Services are service tasks backed by the supervisor (dsh-hive-runner 1.0.17);
+  // neither the human nor the queen starts them.
+  assert.match(queen, /Long-running services are `service` tasks/);
   assert.match(queen, /\.hive\/services\.yaml/);
+  assert.match(queen, /Restart service <name>/);
+  assert.match(queen, /service:<name>/);
+  assert.match(queen, /service_down/);
+  assert.match(queen, /service_started/);
+  assert.match(queen, /hive_ops action=services/);
   assert.match(queen, /setsid/);
-  assert.match(queen, /reopens the service task automatically/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
@@ -151,7 +155,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /由 `service` 任务启动/);
   assert.match(queenZh, /\.hive\/services\.yaml/);
   assert.match(queenZh, /setsid/);
-  assert.match(queenZh, /自动重开/);
+  assert.match(queenZh, /Restart service/);
+  assert.match(queenZh, /service_down/);
+  assert.match(queenZh, /service_started/);
+  assert.match(queenZh, /hive_ops action=services/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
@@ -176,6 +183,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /`hive_ops`/);
   assert.match(skill, /Long-running services/);
   assert.match(skill, /\.hive\/services\.yaml/);
+  assert.match(skill, /Restart service web/);
+  assert.match(skill, /service_down/);
+  assert.match(skill, /hive_ops/);
   assert.match(skill, /setsid/);
 });
 

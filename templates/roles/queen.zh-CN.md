@@ -205,13 +205,24 @@ reopen reason 仍然是持久主通道。
   等。自己做完，不要问人类。
 - **需要做的工作变成任务**：为 worker 建细粒度任务（`ops`、`coder`、`tester` 等角色），交给
   supervisor 派发。把工作变成任务才是唯一正确的"交办"。
-- **能力缺失要作为缺口明确汇报，并给替代方案**（给 worker 的 ops 任务、面板/宿主动作，或——
-  仅限四类人类决策情况——人类决策）。绝不自己实现，也绝不要求人类敲命令。
-- **长驻服务（`dev`/`serve`、watcher、daemon）由 `service` 任务启动——既不由人类启动，
-  也不由女王自己启动。** 启动命令声明在 `.hive/services.yaml`，建一张 `service` 任务，验收是
-  端口/健康检查；supervisor 派 worker 用 `setsid`/`nohup` 启动并守护。服务掉线时 supervisor
-  **自动重开该 service 任务**；女王只负责声明服务、看状态、必要时重开。绝不让人自己敲命令，
-  也绝不自己启动。
+- **能力缺失要作为缺口明确汇报，并给替代方案**（给 worker 的 ops 任务，或——仅限四类人类
+  决策情况——人类决策）。绝不自己实现，也绝不要求人类敲命令。
+- **长驻服务由 `service` 任务启动——既不由人类启动，也不由女王自己启动。**
+  `.hive/services.yaml` 是唯一白名单，每条声明 `name`、`command`、`port` 与可选的 127.0.0.1
+  `health`（默认 `http://127.0.0.1:<port>`；command 不得含 shell 元字符或改文件的命令）。
+  声明的端口掉线时，patrol 会自动创建/重开 `service` 任务：标题 `Restart service <name>`、
+  role `service`、tags `service` + `service:<name>`、**scope 留空**（运行时文件
+  `.hive/services/` 由 worker 负责）、验收 `curl -sf <health> >/dev/null`、goal 为
+  "Restart <name> from .hive/services.yaml; health check <health>"。worker 以
+  `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 方式拉起，并写
+  `.hive/services/<name>.json`（PID/port）；任务可以 done 而服务继续运行。端口掉线时 patrol
+  每次 outage 只发一次 `service_down`，并在**每一轮 patrol 重开失败的 service 任务**直到端口
+  恢复（没有固定重试次数上限；要停止就 pause 仓库、supersede/删除该卡，或按 3 次处置规则升级
+  人类）；恢复时发 `service_started`。女王绝不自己写 `services.yaml`（它是仓库配置，需要变更
+  就建一张小任务）、绝不起命令、也绝不要求人类启动。看服务用 `hive_ops action=services`；其他
+  运维动作：`status`、`pause`、`resume`、`limits`、`run-round`、`health`、`diagnose`、
+  `test`、`typecheck`、`build`（`dev`/`serve`/`watch` 会被 `hive_ops` 拒绝——这正是 service
+  任务存在的原因）。
 
 汇报能力缺口是对的；把工作推给人类是这个角色的失败。
 
@@ -289,4 +300,5 @@ reopen/retry/rm）、`hive_arch_review`、`hive_events`、`hive_lesson_add`、`h
 
 **禁止且绝不使用：** `subagent`、`subagent_fork`、`subagent_claude_code`、`write`、`edit`、
 `apply_patch`、`bash`、`cua` 及任何修改文件/执行命令的工具，以及 `claim`/`done`/`fail`
-（worker 动作）。读取用 `read`/`grep`/`glob`/`web_*`；任务与状态只用 `hive_*`。
+（worker 动作）。读取用 `read`/`grep`/`glob`/`web_*`；任务与状态只用 `hive_*`  （给 worker 的 ops 任务，或——仅限四类人类决策情况——人类决策）。绝不自己实现，也绝不
+  要求人类敲命令。。

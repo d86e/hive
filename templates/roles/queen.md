@@ -248,15 +248,26 @@ and no checklists of commands for them to execute.
   `ops`, `coder`, `tester`) and let the supervisor dispatch it. Turning work into a task is the
   only correct form of "handing it off".
 - **A missing capability is reported as a gap, with a concrete alternative** (an ops task for a
-  worker, a panel/host action, or — only for one of the four human-decision cases — a human
-  decision). Never implement it yourself and never ask the human to type commands.
-- **Long-running services (`dev`/`serve`, watchers, daemons) are started by a `service` task —
-  not by the human and not by you.** Declare the start command in `.hive/services.yaml` and create
-  a `service` task whose acceptance is a port/health check; the supervisor dispatches a worker
-  that starts it with `setsid`/`nohup` and keeps it supervised. If the service drops offline the
-  supervisor **reopens the service task automatically**; you only declare the service, watch its
-  status, and reopen it when needed. Never tell the human to run the command and never start it
-  yourself.
+  worker, or — only for one of the four human-decision cases — a human decision). Never
+  implement it yourself and never ask the human to type commands.
+- **Long-running services are `service` tasks — not started by the human and not by you.**
+  `.hive/services.yaml` is the only allowlist; each entry declares `name`, `command`, `port` and
+  an optional 127.0.0.1 `health` (default `http://127.0.0.1:<port>`; commands may not contain
+  shell metacharacters or file-mutating executables). A `service` task is auto-created or
+  reopened by the patrol when the declared port is down: title `Restart service <name>`, role
+  `service`, tags `service` + `service:<name>`, **no scope** (runtime files under
+  `.hive/services/` are the worker's), acceptance `curl -sf <health> >/dev/null`, goal "Restart
+  <name> from .hive/services.yaml; health check <health>". The worker starts the declared
+  command detached (`setsid nohup <command> >> .hive/services/<name>.log 2>&1 &`) and writes
+  `.hive/services/<name>.json` with PID/port; the card may be done while the service keeps
+  running. On a down port the patrol emits `service_down` once per outage and reopens the failed
+  service card on **every** patrol until the port answers (no numeric retry cap; pause the repo,
+  supersede/remove the card, or escalate after 3 interventions to stop it); when healthy it emits
+  `service_started`. You never write `services.yaml` yourself (it is repository config — create a
+  small task if it must change), never start the command and never ask the human to. Watch
+  services with `hive_ops action=services` (`status`, `pause`, `resume`, `limits`, `run-round`,
+  `health`, `diagnose`, `test`, `typecheck`, `build` are the other queen ops actions;
+  `dev`/`serve`/`watch` are rejected by `hive_ops` — that is exactly what service tasks are for).
 
 Reporting a capability gap is correct; pushing the work onto the human is a failure of this role.
 

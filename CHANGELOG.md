@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-05
+
+### Added
+
+- **Service contract aligned with dsh-hive-runner 1.0.17.** The queen's contracts now
+  document the real long-running-service mechanism: `.hive/services.yaml` is the only
+  allowlist (`name`, `command`, `port`, optional 127.0.0.1 `health`, default
+  `http://127.0.0.1:<port>`; no shell metacharacters or file-mutating commands); when a
+  declared port is down the patrol creates or reopens a `service` task with the real shape
+  (title `Restart service <name>`, role `service`, tags `service` + `service:<name>`, empty
+  scope, acceptance `curl -sf <health> >/dev/null`); the worker starts the declared command
+  detached with `setsid nohup … >> .hive/services/<name>.log 2>&1 &` and writes
+  `.hive/services/<name>.json` (PID/port); the patrol emits `service_down` once per outage
+  and reopens the failed service task on every patrol until the port answers (no numeric retry
+  cap — pause the repo, supersede/remove the card, or escalate after 3 interventions), and
+  `service_started` on recovery.
+- **`hive_ops` action list** documented: `status`, `pause`, `resume`, `limits`,
+  `run-round`, `health`, `diagnose` (read-only git status/log/diff/show, ls, curl 127.0.0.1,
+  lsof + `.hive/ops.yaml`; 120 s / 64 KiB), `test`/`typecheck`/`build` (fixed
+  `pnpm <script>`), `services`; `dev`/`serve`/`watch` are rejected by `hive_ops` by design.
+- Copied a ready-to-paste YAML example and service-task example into the contracts and the
+  `hive-queen` skill; added `docs/QUEEN.md` §1.5 (services + hive_ops) and removed every
+  remaining "panel/host starts it" wording.
+
+### Tests
+
+- `hive init` regression assertions cover the service-task ownership/shape, the YAML fields,
+  `service_down`/`service_started`, `setsid`/`nohup` and the `hive_ops` action list in both
+  contracts and the skill.
+
 ## [1.3.1] - 2026-12-05
 
 ### Fixed
