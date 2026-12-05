@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows
 ### Tests
 
 - All hive tests and the end-to-end suite pass.
+
+### Published
+
+- npm: `@d86e/hive@1.4.6` on 2026-12-06.
+
 ## [1.4.5] - 2026-12-06
 
 ### Added
