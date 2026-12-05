@@ -9,6 +9,15 @@ import { pathToFileURL } from "node:url";
 const CLI = path.resolve(import.meta.dirname, "..", "bin", "hive.js");
 const SOURCE_ROUTE = path.resolve(import.meta.dirname, "..", "src", "route.js");
 const CORE_ENV = ["HIVE_TASKS_BIN", "HIVE_BIN", "HIVE_RUN_BIN", "MOC_BIN", "HIVE_PANEL_BIN"];
+const TEMPLATES = path.resolve(import.meta.dirname, "..", "templates");
+
+function templateFile(...parts) {
+  return fs.readFileSync(path.join(TEMPLATES, ...parts), "utf8");
+}
+
+function roleTemplateText(name) {
+  return templateFile("roles", name + ".md");
+}
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-cli-"));
@@ -212,23 +221,50 @@ test("init chains the three tools and writes role files", () => {
   assert.doesNotMatch(skill, /卡/);
 });
 
-test("init --force backfills missing built-ins without overwriting user edits", () => {
+test("init --force rewrites built-in contracts and keeps custom role files", () => {
+  const { dir, env } = fixture();
+  hive(dir, env, ["init"]);
+  const rolesDir = path.join(dir, ".hive", "roles");
+  const queen = path.join(rolesDir, "queen.md");
+  const coder = path.join(rolesDir, "coder.md");
+  const worker = path.join(rolesDir, "worker.md");
+  const queenZh = path.join(rolesDir, "queen.zh-CN.md");
+  const custom = path.join(rolesDir, "architect.md");
+  const skill = path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md");
+  fs.writeFileSync(queen, "# stale queen contract 卡\n");
+  fs.writeFileSync(coder, "# my coder contract\n");
+  fs.writeFileSync(worker, "# my worker contract\n");
+  fs.writeFileSync(queenZh, "# stale zh 卡\n");
+  fs.writeFileSync(custom, "# my architect contract\n");
+  fs.writeFileSync(skill, "# my skill\n");
+
+  hive(dir, env, ["init"]);
+  assert.equal(fs.readFileSync(queen, "utf8"), "# stale queen contract 卡\n", "a plain init keeps an existing contract");
+  assert.equal(fs.readFileSync(coder, "utf8"), "# my coder contract\n");
+  assert.equal(fs.readFileSync(skill, "utf8"), "# my skill\n", "the skill is kept unless --force");
+
+  const forced = hive(dir, env, ["init", "--force"]);
+  assert.equal(forced.status, 0, forced.stderr);
+  assert.equal(fs.readFileSync(queen, "utf8"), roleTemplateText("queen"), "the built-in queen contract is refreshed");
+  assert.equal(fs.readFileSync(coder, "utf8"), roleTemplateText("coder"), "the built-in coder contract is refreshed");
+  assert.equal(fs.readFileSync(worker, "utf8"), roleTemplateText("worker"), "the built-in worker contract is refreshed");
+  assert.equal(fs.readFileSync(queenZh, "utf8"), templateFile("roles", "queen.zh-CN.md"), "the reference translation is refreshed");
+  assert.equal(fs.readFileSync(custom, "utf8"), "# my architect contract\n", "custom role contracts are never rewritten");
+  assert.match(fs.readFileSync(skill, "utf8"), /^---\nname: hive-queen/, "the skill is rewritten with --force");
+  assert.match(forced.stdout, /queen\.md \(rewritten\)/);
+});
+
+test("init --force keeps roles.yaml custom entries while appending built-ins", () => {
   const { dir, env } = fixture();
   hive(dir, env, ["init"]);
   const roles = path.join(dir, ".hive", "roles.yaml");
-  const coder = path.join(dir, ".hive", "roles", "coder.md");
   const worker = path.join(dir, ".hive", "roles", "worker.md");
-  const skill = path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md");
   const mine = "# mine\ncoder:\n  model: custom-model\n  prompt: .hive/roles/coder.md\n";
   fs.writeFileSync(roles, mine);
-  fs.writeFileSync(coder, "# my coder contract\n");
-  fs.writeFileSync(skill, "# my skill\n");
   fs.unlinkSync(worker);
 
   hive(dir, env, ["init"]);
   assert.equal(fs.readFileSync(roles, "utf8"), mine, "a plain init leaves an existing roles.yaml alone");
-  assert.equal(fs.readFileSync(coder, "utf8"), "# my coder contract\n");
-  assert.equal(fs.readFileSync(skill, "utf8"), "# my skill\n", "the skill is kept unless --force");
   fs.unlinkSync(worker);
 
   const forced = hive(dir, env, ["init", "--force"]);
@@ -239,10 +275,8 @@ test("init --force backfills missing built-ins without overwriting user edits", 
   for (const role of ["queen", "coder", "tester", "worker"]) {
     assert.match(text, new RegExp("^" + role + ":$", "m"), role);
   }
-  assert.equal(fs.readFileSync(coder, "utf8"), "# my coder contract\n", "existing contracts are never overwritten");
-  assert.match(fs.readFileSync(worker, "utf8"), /^# Worker$/m, "the missing built-in contract is created");
   assert.match(forced.stdout, /added queen, tester, worker/);
-  assert.match(fs.readFileSync(skill, "utf8"), /^---\nname: hive-queen/, "the skill is still rewritten with --force");
+  assert.equal(fs.readFileSync(worker, "utf8"), roleTemplateText("worker"), "the missing contract is created from the template");
 });
 
 test("subcommands route to the right core binary", () => {

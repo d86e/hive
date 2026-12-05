@@ -422,7 +422,7 @@ hive run --once --agent w1 --adapter claude
 
 | 命令 | 去向 |
 | --- | --- |
-| `hive init [--force]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 补齐缺失的内置角色 |
+| `hive init [--force]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
@@ -452,8 +452,9 @@ coder:
 女王契约不是占位符：`hive init` 会从 `templates/roles/queen.md` / `templates/roles/queen.zh-CN.md` 写出 `.hive/roles/queen.md`（英文）与 `.hive/roles/queen.zh-CN.md`（中文参考），覆盖完整职责矩阵——规划、排序、监督、失败处置、冲突处理、质量门、架构复审、测试门禁编排、规范治理、知识管理与汇报——以及硬边界（不写代码、不 commit、不领任务）。
 
 内置角色是 `queen`、`coder`、`tester` 和 `worker`（通用执行者）。`hive init` 会写出它们，
-并且永不覆盖已存在的契约；`hive init --force` 只把 `.hive/roles.yaml` 里缺失的内置角色补上、
-补写缺失的契约文件，但不动用户改过的内容。`hive roles rm` 拒绝删除内置角色：请新增角色或改名。
+但保留已存在的内置契约；`hive init --force` 会从模板刷新内置契约（含 `queen.zh-CN.md` 中文参考），
+并把 `.hive/roles.yaml` 里缺失的内置角色补上，让老仓库跟上契约修正。自定义角色文件和用户改过的
+roles.yaml 条目永远不会被重写。`hive roles rm` 拒绝删除内置角色：请新增角色或改名。
 
 | 命令 | 做什么 |
 | --- | --- |

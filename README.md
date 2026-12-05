@@ -475,7 +475,7 @@ hive run --once --agent w1 --adapter claude
 
 | Command | Goes to |
 | --- | --- |
-| `hive init [--force]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` backfills missing built-ins |
+| `hive init [--force]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
@@ -508,9 +508,11 @@ quality gates, architecture review, test orchestration, conventions, knowledge m
 and reporting — plus the hard boundaries (no code, no commit, no claim).
 
 The four built-in roles are `queen`, `coder`, `tester` and `worker` (the generic executor).
-`hive init` writes them and never overwrites an existing contract; `hive init --force`
-appends any built-in missing from `.hive/roles.yaml` and creates its missing contract, but
-leaves user edits alone. `hive roles rm` refuses built-ins: add a new role or rename instead.
+`hive init` writes them but keeps an existing built-in contract; `hive init --force` refreshes
+the built-in contracts (and the `queen.zh-CN.md` reference translation) from the templates and
+appends any built-in missing from `.hive/roles.yaml`, so an older repository picks up contract
+fixes. Custom role files and user-edited roles.yaml entries are never rewritten. `hive roles
+rm` refuses built-ins: add a new role or rename instead.
 
 | Command | What it does |
 | --- | --- |

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`hive init --force` refreshes the built-in contracts.** An existing repository kept the
+  old `queen.md` after the card→task terminology fix, so the queen kept reading stale wording.
+  `--force` now rewrites the built-in contracts (queen / coder / tester / worker and the
+  `queen.zh-CN.md` reference) from the templates; a plain `init` still keeps them, and custom
+  role files or roles.yaml entries are never rewritten.
+
+### Tests
+
+- `hive init --force` assertions: the built-in contracts and zh reference are rewritten from
+  the templates, custom role files are preserved, and roles.yaml custom entries survive the
+  backfill.
+
 ## [1.4.3] - 2026-12-05
 
 ### Fixed

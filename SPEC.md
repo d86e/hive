@@ -23,10 +23,12 @@ hive init [--force]
    Write/Edit/MultiEdit; unreadable JSON is left alone and reported)
 8. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`)
 
-Existing files are kept. `--force` only backfills the built-in roles: it appends a missing
-built-in to `.hive/roles.yaml` (leaving every existing line alone) and writes a missing
-contract file; existing entries and contracts are never rewritten. Exit 1 if any init step
-fails. The built-in roles are `queen`, `coder`, `tester` and `worker` (the generic executor).
+Existing files are kept. `--force` refreshes the template-managed scaffolding: it rewrites
+the built-in contracts (queen, coder, tester, worker and the `queen.zh-CN.md` reference
+translation) from the templates and appends a missing built-in role to `.hive/roles.yaml`;
+custom role files and existing roles.yaml entries are never rewritten. Exit 1 if any init
+step fails. The built-in roles are `queen`, `coder`, `tester` and `worker` (the generic
+executor).
 
 ## 3. roles
 
