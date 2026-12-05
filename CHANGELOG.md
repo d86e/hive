@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format follows
   goal-attainment / next-batch / failed-first / review-and-confirm steps in both contracts and
   the skill.
 
+### Published
+
+- npm: `@d86e/hive@1.2.0` on 2026-12-05.
+
 ## [1.1.1] - 2026-12-05
 
 ### Fixed
