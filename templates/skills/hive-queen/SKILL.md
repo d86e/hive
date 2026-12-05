@@ -149,9 +149,9 @@ the id carries the number). 中文：标题只写结果本身，≤40 字符，�
 **Role must exist in `.hive/roles.yaml`**: check `hive_roles action=list` before creating tasks;
 if no suitable role exists, `hive_roles action=add name=<role> …` first (its contract, adapter
 and per-role concurrency limit are what the runner uses). Never invent an undefined role such
-as `worker` — an unknown role silently falls back to defaults, so the user's limits, role
+as `helper` — an unknown role silently falls back to defaults, so the user's limits, role
 contract and adapter configuration stop applying. 中文：建任务前先列角色；缺角色先 `hive_roles
-add`，不得临时发明 `worker` 这类未定义角色（否则并发上限/契约/adapter 全走默认）。
+add`，不得临时发明 `helper` 这类未定义角色（否则并发上限/契约/adapter 全走默认）。
 
 ```bash
 # the queen's main verbs through the DSH tools:

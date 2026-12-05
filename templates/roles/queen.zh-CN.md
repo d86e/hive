@@ -121,7 +121,7 @@
    （`channels/H10：…` 是错的——编号由 id 承载）。
 8. **role 必须是 `.hive/roles.yaml` 里已定义的角色。** 建任务前先 `hive_roles action=list`
    检查；没有合适角色就先 `hive_roles action=add name=<role> …` 添加（角色契约、adapter 与每角色
-   并发上限都按它生效）。绝不临时发明 `worker` 这类未定义角色：未知角色会静默回退到默认值，
+   并发上限都按它生效）。绝不临时发明 `helper` 这类未定义角色：未知角色会静默回退到默认值，
    用户的并发上限、角色契约和 adapter 配置会全部失效。
 
 ## 排序与门禁标签

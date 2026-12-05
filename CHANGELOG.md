@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-05
+
+### Fixed
+
+- **Role-example correction.** `worker` becomes a built-in role in `hive init`, so the
+  contract/skill example for "never invent an undefined role" now uses `helper` (a genuinely
+  undefined role name) instead of `worker`. No behavioural change to the role rule itself:
+  check `hive_roles action=list` and `hive_roles action=add` a missing role before creating
+  tasks.
+
+### Tests
+
+- Regression assertions updated to the new `helper` example.
+
 ## [1.4.1] - 2026-12-05
 
 ### Fixed

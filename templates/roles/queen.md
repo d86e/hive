@@ -145,7 +145,7 @@ Rules:
 8. **The role must exist in `.hive/roles.yaml`.** Check `hive_roles action=list` before
    creating tasks; if no suitable role exists, add it first
    (`hive_roles action=add name=<role> …` — its contract, adapter and per-role limit are what
-   the runner uses). Never invent an undefined role such as `worker`: an unknown role silently
+   the runner uses). Never invent an undefined role such as `helper`: an unknown role silently
    falls back to defaults, so the user's concurrency limit, role contract and adapter
    configuration stop applying.
 

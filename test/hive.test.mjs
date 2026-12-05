@@ -119,7 +119,7 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /The role must exist in `\.hive\/roles\.yaml`/);
   assert.match(queen, /hive_roles action=list/);
   assert.match(queen, /hive_roles action=add name=<role>/);
-  assert.match(queen, /Never invent an undefined role such as `worker`/);
+  assert.match(queen, /Never invent an undefined role such as `helper`/);
   // Never hand work back to the human; ops go through hive_ops; long-running
   // services are service tasks started and supervised by the supervisor.
   assert.match(queen, /Never delegate work back to the human/);
@@ -157,7 +157,7 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /编号由 id 承载/);
   assert.match(queenZh, /role 必须是/);
   assert.match(queenZh, /hive_roles action=add/);
-  assert.match(queenZh, /`worker`/);
+  assert.match(queenZh, /`helper`/);
   assert.match(queenZh, /绝不把工作推回给人类/);
   assert.match(queenZh, /`hive_ops`/);
   assert.match(queenZh, /长驻服务/);
@@ -190,7 +190,7 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /at most 40 characters/);
   assert.match(skill, /Role must exist in `\.hive\/roles\.yaml`/);
   assert.match(skill, /hive_roles action=add/);
-  assert.match(skill, /undefined role such\s+as `worker`/);
+  assert.match(skill, /undefined role such\s+as `helper`/);
   assert.match(skill, /Never hand work back to the human/);
   assert.match(skill, /`hive_ops`/);
   assert.match(skill, /Long-running services/);
