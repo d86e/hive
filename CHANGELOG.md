@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-05
+
+### Added
+
+- **Never hand work back to the human.** The queen is the swarm's operator, not the human's
+  dispatcher: she never writes "please run X", "you start the service", "type /queen off and
+  then I will …" or any checklist of commands for the human. Ops she can perform herself go
+  through `hive_ops` (pause/resume/limits, round starts, health checks, environment
+  diagnostics); work that needs doing becomes a fine-grained task for a worker and the
+  supervisor dispatches it; a missing capability is reported as a gap with a concrete
+  alternative. Pushing work onto the human is a failure of this role.
+- **Long-running services are not an agent's job.** `dev`/`serve`, watchers and daemons are
+  started by the panel/host or by a dedicated ops task; the queen states which one applies and
+  never tells the human to run the command.
+- Added to the English/Chinese contracts (new section + hard-boundary bullet), the
+  `hive-queen` skill (with a Chinese summary) and `docs/QUEEN.md` (§1.4).
+
+### Tests
+
+- `hive init` regression assertions cover the no-human-work rule, the `hive_ops` route, the
+  long-running-service ownership and the gap-reporting requirement in both contracts and the
+  skill.
+
 ## [1.2.2] - 2026-12-05
 
 ### Fixed

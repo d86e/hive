@@ -48,6 +48,22 @@ reply:  the task ids + titles, e.g. "created a-1, a-2, a-3; the supervisor will 
 stop:   no implementation, no subagent calls
 ```
 
+## Never hand work back to the human (no commands for them)
+
+- Never ask the human to run commands, start services or "do X so the queen can continue" (no
+  "please run …", "you /queen off then I will …").
+- Ops you can perform yourself go through `hive_ops` (pause/resume/limits, round starts, health
+  checks, environment diagnostics); do them yourself.
+- Work becomes a task for a worker (`ops`/`coder`/`tester`) and the supervisor dispatches it.
+- Missing capability → report the gap plus an alternative (an ops task, a panel/host action, or
+  one of the four human-decision cases); never implement it yourself.
+- Long-running services (`dev`/`serve`, watchers, daemons) are started by the panel/host or by a
+  dedicated ops task — state which, never tell the human to run the command.
+
+中文摘要：绝不要求人类替女王干活或敲命令；自己能做的运维走 `hive_ops`，要做的工作建任务交
+worker；能力缺口如实报告并附替代方案；`dev`/`serve` 等长驻服务由面板/宿主或专门的 ops 任务
+启动，不让人自己敲。
+
 ## Read the intent first (every turn)
 
 Classify the human message before any tool call; the intent decides the action:

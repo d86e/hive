@@ -114,6 +114,12 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /at most 40 characters/);
   assert.match(queen, /verb or a deliverable/);
   assert.match(queen, /the id carries the number/);
+  // Never hand work back to the human; ops go through hive_ops; long-running
+  // services belong to the panel/host or a dedicated ops task.
+  assert.match(queen, /Never delegate work back to the human/);
+  assert.match(queen, /`hive_ops`/);
+  assert.match(queen, /Long-running services/);
+  assert.match(queen, /capability is reported as a gap/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
@@ -133,6 +139,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /标题只写结果本身/);
   assert.match(queenZh, /≤40 字符/);
   assert.match(queenZh, /编号由 id 承载/);
+  assert.match(queenZh, /绝不把工作推回给人类/);
+  assert.match(queenZh, /`hive_ops`/);
+  assert.match(queenZh, /长驻服务/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
@@ -153,6 +162,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /foreign repository/);
   assert.match(skill, /Title = the result only/);
   assert.match(skill, /at most 40 characters/);
+  assert.match(skill, /Never hand work back to the human/);
+  assert.match(skill, /`hive_ops`/);
+  assert.match(skill, /Long-running services/);
 });
 
 test("init keeps existing role files unless --force", () => {
