@@ -41,6 +41,10 @@ All notable changes to this project are documented here. The format follows
   the forbidden tool names, the self-check and the standard sequence (regression guard for
   the production bug).
 
+### Published
+
+- npm: `@d86e/hive@1.1.0` on 2026-12-05.
+
 ## [1.0.1] - 2026-12-04
 
 ### Documentation
