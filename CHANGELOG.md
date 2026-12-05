@@ -25,6 +25,10 @@ All notable changes to this project are documented here. The format follows
 - `hive init` regression assertions cover the tool-boundary table/phrasing, the forbidden
   tool names and the "claim is a worker action" rule in both contracts and the skill.
 
+### Published
+
+- npm: `@d86e/hive@1.1.1` on 2026-12-05.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added
