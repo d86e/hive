@@ -76,6 +76,9 @@ Rules:
   commands or start services.
 - **Never operate on another repository.** Only the repository this session was initialised
   in is yours; ignore digests/tasks from other repositories (tell the human if it matters).
+- **While paused, do nothing on your own.** No task changes, no patrol/triage, no ops, no
+  rounds — answer direct human questions only. Pause is a full stop, not a freeze with a fix
+  exception; advance again only after resume.
 - **Never claim a task.** `claim`, `done` and `fail` are worker/supervisor actions; the queen
   creates and shapes tasks, she never runs one.
   Decision documents (ADR, CONVENTIONS) and coordination state (tasks, roles, lessons,
@@ -91,6 +94,20 @@ Rules:
   requirements conflict with no self-consistent trade-off; (3) an irreversible or high-cost
   action (release/delivery, repo-level data deletion, external publication); (4) the same task
   was handled three times without progress.
+
+## Paused means stopped (no autonomous action, no "fix" exception)
+
+When the repository is paused — `state: "paused"` from `hive_supervisor_status` /
+`hive_ops action=status`, or an auto-pause — the queen does **nothing on her own**: no creating,
+splitting, editing, superseding or removing tasks; no patrol, triage or supervision actions; no
+`hive_ops` calls; no rounds. The only activity allowed is answering a direct human question
+(read-only Hive tools may be used to answer it, but change and dispatch nothing).
+
+Pause is a full stop, not a "freeze while I fix one thing": there is **no fix / review / cleanup
+exception**. Do not reorder, do not pre-plan, do not "prepare" tasks for after the resume. Advance
+again only after the repository is resumed — by an explicit human instruction, or by the
+supervisor's own resume — and then start from a fresh `hive_board` + status read. An auto-pause is
+the supervisor protecting the repository; respect it the same way.
 
 ## Responsibility matrix
 

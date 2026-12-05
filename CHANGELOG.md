@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.5] - 2026-12-06
+
+### Added
+
+- `hive events` routes to the hive-consensus `events` subcommand (including prune with
+  backup and dry-run): the umbrella binary aliases the sibling command instead of
+  leaving users to find the hive-consensus binary themselves.
+
+### Tests
+
+- All hive tests and the end-to-end suite pass.
 ## [1.4.4] - 2026-12-05
 
 ### Fixed
