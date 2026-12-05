@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
   "speed up never changes limits" rule and the run-round/resume alternative in both contracts and
   the skill.
 
+### Published
+
+- npm: `@d86e/hive@1.4.7` on 2026-12-06.
+
 ## [1.4.6] - 2026-12-06
 
 ### Fixed
