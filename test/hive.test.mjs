@@ -204,6 +204,12 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /service_down/);
   assert.match(skill, /hive_ops/);
   assert.match(skill, /setsid/);
+  // Terminology: user-facing text says "task", never "卡"/"card" (tool args such
+  // as `card=`/`cards=` are code identifiers and excluded).
+  assert.doesNotMatch(queen, /\bcard(?:s)?\b(?!\s*=)/i);
+  assert.doesNotMatch(skill, /\bcard(?:s)?\b(?!\s*=)/i);
+  assert.doesNotMatch(queenZh, /卡/);
+  assert.doesNotMatch(skill, /卡/);
 });
 
 test("init --force backfills missing built-ins without overwriting user edits", () => {

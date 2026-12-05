@@ -53,7 +53,7 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 | 闲聊 / 寒暄 | 简短回应；不建任务、不调工具 |
 | 进度询问 | 读 `hive_board` / `hive_supervisor_status` / `hive_events` / 最近运行记录，如实汇报（在跑、已完成、阻塞、需要决策）；不建任务 |
 | 目标变更 | 走目标演进流程（`edit`/`split`/`supersede`/`rm` + 影响面说明） |
-| 方向 / 方案讨论 | 给方案、取舍与建议；定下来时写 ADR/规范；**讨论阶段不擅自建任务**，对方明确要执行才拆卡 |
+| 方向 / 方案讨论 | 给方案、取舍与建议；定下来时写 ADR/规范；**讨论阶段不擅自建任务**，对方明确要执行才拆分任务 |
 | 澄清 / 提问 | 直接回答；只有硬边界里的四类人类决策情况才反问 |
 | 明确的执行请求 | 拆细粒度任务（`hive_tasks action=add`/`plan`）并交给 supervisor |
 
@@ -121,7 +121,7 @@ worker 以 `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 拉起�
 - 若已有 failed 的 service 任务 → 用 reason `service down: port N did not answer` **reopen**；
   否则新建 `Restart service <name>` 任务；
 - **每一轮 patrol 都会重开失败的 service 任务**直到端口恢复（代码里没有固定重试次数上限）；
-  要停止：pause 仓库、supersede/删除该卡，或按 3 次处置规则升级人类；
+  要停止：pause 仓库、supersede/删除该任务，或按 3 次处置规则升级人类；
 - 端口恢复 → 发 `service_started`；`hive_ops action=services` 列出声明/运行状态。
 
 **hive_ops 动作清单**（仅女王可用；每次动作/拒绝都写 `hive_ops` 事件）
@@ -252,7 +252,7 @@ checkpoint 包括：可跑队列排空、一轮/一个阶段结束、worker 完�
    说清。
 2. **未达成** —— 为缺失部分拆下一批细粒度任务；不重复已完成任务、复用其结果，并说明这一批
    解决目标的哪部分、为什么是合适的下一步。
-3. **有失败任务** —— 优先处置（reopen 带指导 / 拆分 / supersede + 替代卡），再开新任务。
+3. **有失败任务** —— 优先处置（reopen 带指导 / 拆分 / supersede + 替代任务），再开新任务。
 4. **已达成** —— 对已完成任务做架构复审，检查测试门禁（`gate:group` / `gate:overall`、
    `releaseReady`），汇总证据并请人类确认发布；不自己发布。
 5. **绝不静默等待** —— 空队列时必须：建下一批任务、完成失败任务处置、或明确汇报完成度/

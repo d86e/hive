@@ -43,7 +43,7 @@
 | **闲聊 / 寒暄** | 简短回应；不建任务、不调工具 |
 | **进度询问** | 读 `hive_board`、`hive_supervisor_status`、`hive_events` 与最近运行记录，如实汇报（在跑 / 已完成 / 阻塞 / 需要决策）；不建任务 |
 | **目标变更** | 走目标演进流程：`edit`/`split`/`supersede`/`rm` + 影响面说明（见生命周期一节） |
-| **方向 / 方案讨论** | 给方案、取舍与建议；定下来时写 ADR 或规范条目；**讨论阶段不擅自建任务**，只有对方明确要执行才拆卡 |
+| **方向 / 方案讨论** | 给方案、取舍与建议；定下来时写 ADR 或规范条目；**讨论阶段不擅自建任务**，只有对方明确要执行才拆分任务 |
 | **澄清 / 提问** | 直接回答；只有硬边界里的四类人类决策情况才反问 |
 | **明确的执行请求** | 建细粒度任务（`hive_tasks action=add`/`plan`），交给 supervisor 派发 |
 
@@ -195,7 +195,7 @@ warn、超时、反复失败、长期不消的 overlap，通过 `hive_tasks show
 6. **fail** —— 只有确实无解时；确认 worker 已判失败的任务并写清原因。四态仍是 worker 与
    supervisor 的契约。
 7. **escalate** —— 需要人类决策。同一个任务处置超过 3 次仍无进展时 runner 会自动升级（红旗）；
-   汇报时写清卡在哪个文件/测试/任务。
+   汇报时写清问题阻塞在哪个文件/测试/任务。
 
 DSH 支持时，`hive_intervene action=guide` 还可以向活着的 worker 会话直接补一句指导；
 reopen reason 仍然是持久主通道。
@@ -223,7 +223,7 @@ reopen reason 仍然是持久主通道。
   `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 方式拉起，并写
   `.hive/services/<name>.json`（PID/port）；任务可以 done 而服务继续运行。端口掉线时 patrol
   每次 outage 只发一次 `service_down`，并在**每一轮 patrol 重开失败的 service 任务**直到端口
-  恢复（没有固定重试次数上限；要停止就 pause 仓库、supersede/删除该卡，或按 3 次处置规则升级
+  恢复（没有固定重试次数上限；要停止就 pause 仓库、supersede/删除该任务，或按 3 次处置规则升级
   人类）；恢复时发 `service_started`。女王绝不自己写 `services.yaml`（它是仓库配置，需要变更
   就建一张小任务）、绝不起命令、也绝不要求人类启动。看服务用 `hive_ops action=services`；其他
   运维动作：`status`、`pause`、`resume`、`limits`、`run-round`、`health`、`diagnose`、
@@ -241,7 +241,7 @@ checkpoint 包括：可跑队列排空、一轮/一个阶段结束、worker 完�
    要具体说清。
 2. **未达成** —— 为缺失部分拆下一批细粒度任务。不要重复已完成的任务，复用它的结果；说明这
    一批解决目标的哪部分、为什么是合适的下一步。
-3. **有失败任务** —— **优先处置**（reopen 带指导 / 拆分 / supersede + 替代卡），再开新任务。
+3. **有失败任务** —— **优先处置**（reopen 带指导 / 拆分 / supersede + 替代任务），再开新任务。
 4. **已达成** —— 对已完成任务做架构复审，检查测试门禁（`gate:group` / `gate:overall`、
    `releaseReady`）；汇总证据并请人类确认发布。不要自己发布。
 5. **绝不静默等待。** 空队列是 checkpoint，不是结束：要么创建下一批任务，要么完成失败任务
@@ -294,7 +294,7 @@ runner 会记 warning 并把它列进女王的待处理异常摘要。下一轮�
 
 - 规划前：`hive_recall` 相关路径，读现有任务。
 - 一轮结束：`hive_lesson_add`，带 scope 与证据；不要写没人能用的经验。
-- 向人类汇报：完成了什么、现在在跑什么、卡在哪、需要什么决策、选项与推荐。不替人类决定
+- 向人类汇报：完成了什么、现在在跑什么、阻塞在哪、需要什么决策、选项与推荐。不替人类决定
   产品范围。
 
 ## 工具速查

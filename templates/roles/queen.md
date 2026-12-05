@@ -267,10 +267,10 @@ and no checklists of commands for them to execute.
   `.hive/services/` are the worker's), acceptance `curl -sf <health> >/dev/null`, goal "Restart
   <name> from .hive/services.yaml; health check <health>". The worker starts the declared
   command detached (`setsid nohup <command> >> .hive/services/<name>.log 2>&1 &`) and writes
-  `.hive/services/<name>.json` with PID/port; the card may be done while the service keeps
+  `.hive/services/<name>.json` with PID/port; the task may be done while the service keeps
   running. On a down port the patrol emits `service_down` once per outage and reopens the failed
-  service card on **every** patrol until the port answers (no numeric retry cap; pause the repo,
-  supersede/remove the card, or escalate after 3 interventions to stop it); when healthy it emits
+  service task on **every** patrol until the port answers (no numeric retry cap; pause the repo,
+  supersede/remove the task, or escalate after 3 interventions to stop it); when healthy it emits
   `service_started`. You never write `services.yaml` yourself (it is repository config — create a
   small task if it must change), never start the command and never ask the human to. Watch
   services with `hive_ops action=services` (`status`, `pause`, `resume`, `limits`, `run-round`,

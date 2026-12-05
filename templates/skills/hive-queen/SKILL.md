@@ -178,7 +178,7 @@ services:
 
 When the declared port is down, the patrol creates (or reopens a failed) `service` task. The
 shape is fixed — do not invent a different one (the `service` role must be defined in
-`.hive/roles.yaml`; add it first if the supervisor's service cards report it missing):
+`.hive/roles.yaml`; add it first if the supervisor's service tasks report it missing):
 
 ```bash
 hive_tasks action=add \
@@ -192,10 +192,10 @@ hive_tasks action=add \
 
 The worker starts the declared command detached
 (`setsid nohup <command> >> .hive/services/<name>.log 2>&1 &`) and writes
-`.hive/services/<name>.json` (PID/port); the card can be done while the service runs. On a down
-port the patrol emits `service_down` once per outage and **reopens the failed service card on
+`.hive/services/<name>.json` (PID/port); the task can be done while the service runs. On a down
+port the patrol emits `service_down` once per outage and **reopens the failed service task on
 every patrol** until the port answers — there is no numeric retry cap, so to stop it pause the
-repository, supersede/remove the card, or escalate after the 3-intervention rule; when healthy it
+repository, supersede/remove the task, or escalate after the 3-intervention rule; when healthy it
 emits `service_started`.
 
 `hive_ops` actions: `status`, `pause`, `resume`, `limits`, `run-round`, `health`, `diagnose`
@@ -205,9 +205,9 @@ args), `services` (declared/running rows). `dev`/`serve`/`watch` are rejected by
 that is exactly what service tasks are for.
 
 中文摘要：长驻服务只在 `.hive/services.yaml` 声明（name/command/port/可选 127.0.0.1 health）；
-掉线时 patrol 创建/重开 `role=service` 的卡（标题 Restart service <name>、tags
+掉线时 patrol 创建/重开 `role=service` 的任务（标题 Restart service <name>、tags
 service/service:<name>、scope 留空、验收 curl health），worker 用 setsid nohup 拉起并写
-`.hive/services/<name>.json`；patrol 每轮重开失败卡直到端口恢复（无固定重试上限，用
+`.hive/services/<name>.json`；patrol 每轮重开失败任务直到端口恢复（无固定重试上限，用
 pause/supersede/3 次升级停止）；`hive_ops` 含 status/pause/resume/limits/run-round/health/
 diagnose/test/typecheck/build/services，dev/serve/watch 被拒绝。
 
@@ -218,7 +218,7 @@ does it **add / modify / delete / narrow / widen** the goal? State the interpret
 then adjust the task tree. Never change the goal silently.
 
 **Autonomy:** inside a confirmed goal you decide and act — splitting, editing task details,
-split/remove cards, ordering, pausing/resuming, retrying, arch-review reject, superseding —
+split/remove tasks, ordering, pausing/resuming, retrying, arch-review reject, superseding —
 and report "what changed and why" afterwards instead of asking permission. Only four cases go
 to the human: (1) the goal itself changed, or is too ambiguous to judge scope; (2) conflicting
 requirements with no self-consistent trade-off; (3) irreversible/high-cost actions (release,
@@ -229,17 +229,17 @@ Decomposition is continuous: plan only what is knowable now; later messages, rev
 and interventions add/edit/split/remove tasks.
 
 ```bash
-# adjust the tree (pending/failed cards; reopen claimed/done first)
+# adjust the tree (pending/failed tasks; reopen claimed/done first)
 hive_tasks action=edit id=auth-1 scope=["src/auth/token.ts"] after=["token-parser-1"] priority=5
 hive_tasks action=edit id=auth-1 removeTags=["obsolete"] superseded=true
-# atomically replace a coarse card with fine-grained cards (original is superseded)
+# atomically replace a coarse task with fine-grained tasks (original is superseded)
 hive_tasks action=split id=auth-1 cards=[
   {title:"token parser extraction", acceptance:"npm test -- token", scope:["src/auth/token.ts"]},
   {title:"refresh expiry branch", acceptance:"npm test -- refresh", scope:["src/auth/refresh.ts"]}
 ]
-# stop dispatching a card without changing its state (claimed/running allowed)
+# stop dispatching a task without changing its state (claimed/running allowed)
 hive_tasks action=supersede id=auth-1 reason="goal changed: replaced by auth-2/auth-3"
-# delete a worthless card; hive_intervene records the removed-card summary first
+# delete a worthless task; hive_intervene records the removed-task summary first
 hive_tasks action=rm id=old-1
 ```
 

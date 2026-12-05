@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.3] - 2026-12-05
+
+### Fixed
+
+- **Terminology: always "task", never "card"/"卡".** Contract, skill and QUEEN docs no longer
+  say 拆卡 / 该卡 / 替代卡 / 建卡 or "the card"/"service card": the Chinese text now says
+  拆分任务 / 该任务 / 替代任务 / 建任务, and the English prose says task/tasks. A queen that says
+  "已建卡" was following the old wording — removing it keeps the user-facing language on tasks.
+- Remaining English `card` occurrences are code identifiers only: the `hive_tasks`/
+  `hive_intervene`/`hive_arch_review` argument `card=` / `cards=` and the `card-failed`/
+  `card-timeout` event names (they cannot be renamed without breaking the CLI).
+
+### Tests
+
+- `hive init` regression assertions: the generated Chinese contract and skill contain no 卡
+  character, and the English contract/skill contain no user-facing card/cards (the `card=`
+  argument form is excluded).
+
 ## [1.4.2] - 2026-12-05
 
 ### Fixed
