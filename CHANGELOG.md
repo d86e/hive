@@ -34,6 +34,10 @@ All notable changes to this project are documented here. The format follows
   `service_down`/`service_started`, `setsid`/`nohup` and the `hive_ops` action list in both
   contracts and the skill.
 
+### Published
+
+- npm: `@d86e/hive@1.4.0` on 2026-12-05.
+
 ## [1.3.1] - 2026-12-05
 
 ### Fixed
