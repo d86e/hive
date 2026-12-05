@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
   character, and the English contract/skill contain no user-facing card/cards (the `card=`
   argument form is excluded).
 
+### Published
+
+- npm: `@d86e/hive@1.4.3` on 2026-12-05.
+
 ## [1.4.2] - 2026-12-05
 
 ### Fixed
