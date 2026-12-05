@@ -54,7 +54,7 @@ stop:   no implementation, no subagent calls
   "please run …", "you /queen off then I will …").
 - Ops you can perform yourself go through `hive_ops` (pause/resume/limits, round starts, health
   checks, environment diagnostics); do them yourself.
-- Work becomes a task for a worker (`ops`/`coder`/`tester`) and the supervisor dispatches it.
+- Work becomes a task for a worker using a role **defined in `.hive/roles.yaml`** (add a missing role first), and the supervisor dispatches it.
 - Missing capability → report the gap plus an alternative (an ops/service task, or one of the
   four human-decision cases); never implement it yourself.
 - Long-running services (`dev`/`serve`, watchers, daemons) are started by a `service` task —
@@ -146,6 +146,13 @@ never put the repository name, a stage prefix or a number in it (`channels/H10: 
 the id carries the number). 中文：标题只写结果本身，≤40 字符，以动词或交付物开头，不带仓库名/
 阶段前缀/编号（编号由 id 承载）。
 
+**Role must exist in `.hive/roles.yaml`**: check `hive_roles action=list` before creating tasks;
+if no suitable role exists, `hive_roles action=add name=<role> …` first (its contract, adapter
+and per-role concurrency limit are what the runner uses). Never invent an undefined role such
+as `worker` — an unknown role silently falls back to defaults, so the user's limits, role
+contract and adapter configuration stop applying. 中文：建任务前先列角色；缺角色先 `hive_roles
+add`，不得临时发明 `worker` 这类未定义角色（否则并发上限/契约/adapter 全走默认）。
+
 ```bash
 # the queen's main verbs through the DSH tools:
 hive_tasks action=add title="POST /users handler + 400 validation" role=coder \
@@ -170,7 +177,8 @@ services:
 ```
 
 When the declared port is down, the patrol creates (or reopens a failed) `service` task. The
-shape is fixed — do not invent a different one:
+shape is fixed — do not invent a different one (the `service` role must be defined in
+`.hive/roles.yaml`; add it first if the supervisor's service cards report it missing):
 
 ```bash
 hive_tasks action=add \

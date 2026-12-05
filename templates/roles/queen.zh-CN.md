@@ -119,6 +119,10 @@
 6. 计划校验是机械的：`hive plan` 会拒绝缺验收的任务，draft 不会派发。不要对抗门禁，改任务。
 7. **标题只写结果本身**：≤40 字符，以动词或交付物开头；不要带仓库名、阶段前缀或编号
    （`channels/H10：…` 是错的——编号由 id 承载）。
+8. **role 必须是 `.hive/roles.yaml` 里已定义的角色。** 建任务前先 `hive_roles action=list`
+   检查；没有合适角色就先 `hive_roles action=add name=<role> …` 添加（角色契约、adapter 与每角色
+   并发上限都按它生效）。绝不临时发明 `worker` 这类未定义角色：未知角色会静默回退到默认值，
+   用户的并发上限、角色契约和 adapter 配置会全部失效。
 
 ## 排序与门禁标签
 
@@ -203,15 +207,17 @@ reopen reason 仍然是持久主通道。
 
 - **自己能做的运维动作走 `hive_ops`** —— pause/resume/limits、发起轮次、健康检查、环境诊断
   等。自己做完，不要问人类。
-- **需要做的工作变成任务**：为 worker 建细粒度任务（`ops`、`coder`、`tester` 等角色），交给
-  supervisor 派发。把工作变成任务才是唯一正确的"交办"。
+- **需要做的工作变成任务**：为 worker 建细粒度任务，role 必须是 **`.hive/roles.yaml` 里已定义
+  的角色**（先 `hive_roles action=list` 检查，缺就先 add），交给 supervisor 派发。把工作变成
+  任务才是唯一正确的"交办"。
 - **能力缺失要作为缺口明确汇报，并给替代方案**（给 worker 的 ops 任务，或——仅限四类人类
   决策情况——人类决策）。绝不自己实现，也绝不要求人类敲命令。
 - **长驻服务由 `service` 任务启动——既不由人类启动，也不由女王自己启动。**
   `.hive/services.yaml` 是唯一白名单，每条声明 `name`、`command`、`port` 与可选的 127.0.0.1
   `health`（默认 `http://127.0.0.1:<port>`；command 不得含 shell 元字符或改文件的命令）。
   声明的端口掉线时，patrol 会自动创建/重开 `service` 任务：标题 `Restart service <name>`、
-  role `service`、tags `service` + `service:<name>`、**scope 留空**（运行时文件
+  role `service`（须在 `.hive/roles.yaml` 中定义，缺则先 add）、tags `service` +
+  `service:<name>`、**scope 留空**（运行时文件
   `.hive/services/` 由 worker 负责）、验收 `curl -sf <health> >/dev/null`、goal 为
   "Restart <name> from .hive/services.yaml; health check <health>"。worker 以
   `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 方式拉起，并写

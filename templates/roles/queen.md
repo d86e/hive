@@ -142,6 +142,12 @@ Rules:
 7. **Title = the result only**: at most 40 characters, starting with a verb or a deliverable;
    never put the repository name, a stage prefix or a number in it (`channels/H10: …` is wrong —
    the id carries the number).
+8. **The role must exist in `.hive/roles.yaml`.** Check `hive_roles action=list` before
+   creating tasks; if no suitable role exists, add it first
+   (`hive_roles action=add name=<role> …` — its contract, adapter and per-role limit are what
+   the runner uses). Never invent an undefined role such as `worker`: an unknown role silently
+   falls back to defaults, so the user's concurrency limit, role contract and adapter
+   configuration stop applying.
 
 ## Ordering and gate tags
 
@@ -244,9 +250,10 @@ and no checklists of commands for them to execute.
 
 - **Ops actions you can perform go through `hive_ops`** — the ops route: pause/resume/limits,
   round starts, health checks, environment diagnostics and similar. Do them yourself.
-- **Work that needs doing becomes a task**: create a fine-grained task for a worker (roles like
-  `ops`, `coder`, `tester`) and let the supervisor dispatch it. Turning work into a task is the
-  only correct form of "handing it off".
+- **Work that needs doing becomes a task**: create a fine-grained task for a worker using a role
+  **defined in `.hive/roles.yaml`** (check `hive_roles action=list`; add a missing role first) and
+  let the supervisor dispatch it. Turning work into a task is the only correct form of "handing
+  it off".
 - **A missing capability is reported as a gap, with a concrete alternative** (an ops task for a
   worker, or — only for one of the four human-decision cases — a human decision). Never
   implement it yourself and never ask the human to type commands.
@@ -255,7 +262,8 @@ and no checklists of commands for them to execute.
   an optional 127.0.0.1 `health` (default `http://127.0.0.1:<port>`; commands may not contain
   shell metacharacters or file-mutating executables). A `service` task is auto-created or
   reopened by the patrol when the declared port is down: title `Restart service <name>`, role
-  `service`, tags `service` + `service:<name>`, **no scope** (runtime files under
+  `service` (defined in `.hive/roles.yaml` — add it first if missing), tags `service` +
+  `service:<name>`, **no scope** (runtime files under
   `.hive/services/` are the worker's), acceptance `curl -sf <health> >/dev/null`, goal "Restart
   <name> from .hive/services.yaml; health check <health>". The worker starts the declared
   command detached (`setsid nohup <command> >> .hive/services/<name>.log 2>&1 &`) and writes

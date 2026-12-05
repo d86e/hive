@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-05
+
+### Fixed
+
+- **Role validity when creating tasks.** The queen must use only roles defined in
+  `.hive/roles.yaml`: check `hive_roles action=list` first, and when no suitable role exists
+  `hive_roles action=add name=<role> …` before creating the task. Inventing an undefined role
+  such as `worker` is forbidden — an unknown role silently falls back to defaults, so the
+  user's per-role concurrency limit, role contract and adapter configuration stop applying.
+- Added to the English/Chinese contracts (fine-grained splitting rule 8 + "work becomes a
+  task" bullet + service-card role note), the `hive-queen` skill (rule + service-card note)
+  and `docs/QUEEN.md`; stale "roles like ops/coder/tester" examples were replaced with
+  "a role defined in `.hive/roles.yaml`".
+
+### Tests
+
+- `hive init` regression assertions cover the role-existence rule, the `hive_roles
+  action=list`/`action=add` sequence and the undefined-`worker` ban in both contracts and
+  the skill.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

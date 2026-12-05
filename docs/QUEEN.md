@@ -75,7 +75,7 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 
 - 自己能做的运维动作走 `hive_ops`（pause/resume/limits、发起轮次、健康检查、环境诊断等），
   自己做完；
-- 要做的工作变成任务：给 worker（`ops`/`coder`/`tester` 等）建细粒度任务，交给 supervisor；
+- 要做的工作变成任务：给 worker 建细粒度任务，role 必须是 `.hive/roles.yaml` 中已定义的角色（缺角色先 `hive_roles add`），交给 supervisor；
 - 能力缺失 → 明确报告缺口 + 替代方案（ops/service 任务，或仅限四类人类决策情况）；
   绝不自己实现，也绝不要求人类敲命令；
 - 长驻服务（`dev`/`serve`、watcher、daemon）**由 `service` 任务启动**——既不由人类启动，
