@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   check `hive_roles action=list` and `hive_roles action=add` a missing role before creating
   tasks.
 
+- **`worker` is a built-in role and built-ins are protected.** `hive init` now
+  creates four built-in roles (queen / coder / tester / worker); `hive roles rm` refuses
+  to remove a built-in, `hive roles list` marks them, and `hive init --force` only
+  fills in missing files instead of overwriting an edited contract.
 ### Tests
 
 - Regression assertions updated to the new `helper` example.
