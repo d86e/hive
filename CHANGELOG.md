@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.6] - 2026-12-06
+
+### Fixed
+
+- **Paused means stopped.** When the repository is paused (`state: "paused"` or an
+  auto-pause) the queen does nothing on her own — no task creation/splitting/editing, no
+  patrol or triage, no `hive_ops`, no rounds — and only answers direct human questions.
+  Pause is a full stop, not a freeze with a "fix" exception; work resumes only after the
+  repository is resumed. The Chinese contract and the `hive-queen` skill now state this
+  explicitly (the English wording landed with 1.4.5).
+
+### Tests
+
+- All hive tests and the end-to-end suite pass.
 ## [1.4.5] - 2026-12-06
 
 ### Added
@@ -11,12 +25,6 @@ All notable changes to this project are documented here. The format follows
 - `hive events` routes to the hive-consensus `events` subcommand (including prune with
   backup and dry-run): the umbrella binary aliases the sibling command instead of
   leaving users to find the hive-consensus binary themselves.
-- **Paused means stopped.** When the repository is paused (`state: "paused"` or an
-  auto-pause) the queen does nothing on her own — no task creation/splitting/editing, no
-  patrol or triage, no `hive_ops`, no rounds — and only answers direct human questions. Pause
-  is a full stop, not a freeze with a "fix" exception; work resumes only after the repository
-  is resumed. Added to the English/Chinese contracts and the `hive-queen` skill.
-
 ### Tests
 
 - All hive tests and the end-to-end suite pass.
