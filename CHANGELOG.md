@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-05
+
+### Fixed
+
+- **Hard tool boundary in the queen contract.** The queen may now only read with
+  `read`/`grep`/`glob`/`web_*` and change tasks/state with the `hive_*` tools; `write`,
+  `edit`, `apply_patch`, `bash`, `cua` and every other file-modifying or command-executing
+  tool are forbidden (on top of the existing subagent ban). Added to the English/Chinese
+  contracts, the `hive-queen` skill, `docs/QUEEN.md` (allow/forbid table), README (en + zh)
+  and SPEC.
+- **`claim` is a worker action.** The contract states explicitly that the queen must never
+  run `hive-tasks claim` (or any shell command) and never `done`/`fail` a task: claiming
+  and finishing belong to the supervisor and workers; she only creates and shapes tasks.
+- The self-check now also covers file writes and command execution, and the tool reference
+  lists the forbidden tools.
+
+### Tests
+
+- `hive init` regression assertions cover the tool-boundary table/phrasing, the forbidden
+  tool names and the "claim is a worker action" rule in both contracts and the skill.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

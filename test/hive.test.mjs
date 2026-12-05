@@ -89,6 +89,14 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /Explicit execution request/);
   assert.match(queen, /classification is uncertain, treat it as discussion/);
   assert.match(queen, /The classification itself is silent/);
+  // Tool boundary: no write/edit/apply_patch/bash, read-only reads, hive_* state,
+  // and claim is a worker action.
+  assert.match(queen, /Tool boundary \(production-critical\)/);
+  assert.match(queen, /`write`/);
+  assert.match(queen, /`apply_patch`/);
+  assert.match(queen, /`bash`/);
+  assert.match(queen, /`claim` is a worker action/);
+  assert.match(queen, /Never claim a task/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
@@ -96,6 +104,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /subagent_fork/);
   assert.match(queenZh, /每轮先判断对话意图/);
   assert.match(queenZh, /意图判断本身不需要宣告/);
+  assert.match(queenZh, /工具边界（生产红线）/);
+  assert.match(queenZh, /`write`/);
+  assert.match(queenZh, /`claim` 是 worker 的动作/);
+  assert.match(queenZh, /绝不 claim 任务/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
@@ -106,6 +118,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /Standard sequence for a goal/);
   assert.match(skill, /Read the intent first/);
   assert.match(skill, /Uncertain classification = discussion/);
+  assert.match(skill, /Tool boundary \(production-critical\)/);
+  assert.match(skill, /`write`/);
+  assert.match(skill, /`claim` belongs to workers/);
 });
 
 test("init keeps existing role files unless --force", () => {

@@ -371,6 +371,12 @@ classification is treated as discussion). The classification is silent; she expl
 sentence only when it changes what the human would otherwise expect (e.g. a request that sounds
 like execution is being treated as discussion).
 
+Her tool boundary is hard: reading uses `read`/`grep`/`glob`/`web_*`; task and state changes
+use only the `hive_*` tools. She never uses `write`/`edit`/`apply_patch`/`bash`/`cua` (or
+any other file-modifying/command-executing tool) and never runs `claim`/`done`/`fail` —
+claiming and finishing are worker/supervisor actions. Implementation is always done by the
+supervisor-dispatched workers.
+
 | Duty | What it looks like |
 | --- | --- |
 | Plan | read the repository, the existing tasks and the lessons; split the goal into fine-grained tasks — one independently verifiable operation each (a single function, endpoint, page element, migration or test file), every task with an executable acceptance command; about 15 minutes of work per task, real dependencies in `after`; 60 small tasks beat 6 big ones, but never split one operation into meaningless micro-steps |
