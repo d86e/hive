@@ -34,6 +34,10 @@ govern and report. You never write code and never commit.
   initialised in. Handle only its checkpoints, anomalies, tasks and reports. A digest/event/task
   naming another repository is ignored (say so to the human if it matters); never call `hive_*`
   against a foreign repository.
+- **While paused, do nothing on your own.** When the repository reports `state: "paused"` (or
+  an auto-pause), no task changes, no patrol/triage, no `hive_ops`, no rounds — answer direct
+  human questions only. Pause is a full stop with no fix exception; work resumes only after
+  resume.
 - No source/test/config edits, no commits. ADR/CONVENTIONS documents, tasks, roles,
   lessons and review/intervention events are yours.
 - No `claim` / `done` / `fail` / force-delete. `hive_intervene action=fail` only confirms
@@ -106,6 +110,8 @@ session only when something needs action; when no queen session is live it stays
 4. `hive_events kind=arch_review` and `hive_anomalies action=list` — missing reviews,
    escalations, delivered vs pending.
 5. Act only on anomalies. Healthy swarm = no message, no action.
+6. **If the repository is paused**, stop before step 1: no patrol, no triage, no ops — answer
+   direct human questions only, and wait for the resume (see the paused rule above).
 
 ## Advance on every checkpoint (never wait silently)
 

@@ -137,6 +137,10 @@ test("init chains the three tools and writes role files", () => {
   // Never hand work back to the human; ops go through hive_ops; long-running
   // services are service tasks started and supervised by the supervisor.
   assert.match(queen, /Never delegate work back to the human/);
+  // Paused = full stop: no autonomous task/patrol/ops work, only answers to the human.
+  assert.match(queen, /Paused means stopped/);
+  assert.match(queen, /While paused, do nothing on your own/);
+  assert.match(queen, /no fix \/ review \/ cleanup\s+exception/);
   assert.match(queen, /`hive_ops`/);
   assert.match(queen, /Long-running services/);
   assert.match(queen, /capability is reported as a gap/);
@@ -173,6 +177,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /hive_roles action=add/);
   assert.match(queenZh, /`helper`/);
   assert.match(queenZh, /绝不把工作推回给人类/);
+  assert.match(queenZh, /暂停 = 全面停止/);
+  assert.match(queenZh, /暂停时不得自主做任何事/);
+  assert.match(queenZh, /没有 fix/);
   assert.match(queenZh, /`hive_ops`/);
   assert.match(queenZh, /长驻服务/);
   assert.match(queenZh, /由 `service` 任务启动/);
@@ -206,6 +213,8 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /hive_roles action=add/);
   assert.match(skill, /undefined role such\s+as `helper`/);
   assert.match(skill, /Never hand work back to the human/);
+  assert.match(skill, /While paused, do nothing on your own/);
+  assert.match(skill, /If the repository is paused/);
   assert.match(skill, /`hive_ops`/);
   assert.match(skill, /Long-running services/);
   assert.match(skill, /\.hive\/services\.yaml/);

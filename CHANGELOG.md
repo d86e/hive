@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows
 - `hive events` routes to the hive-consensus `events` subcommand (including prune with
   backup and dry-run): the umbrella binary aliases the sibling command instead of
   leaving users to find the hive-consensus binary themselves.
+- **Paused means stopped.** When the repository is paused (`state: "paused"` or an
+  auto-pause) the queen does nothing on her own — no task creation/splitting/editing, no
+  patrol or triage, no `hive_ops`, no rounds — and only answers direct human questions. Pause
+  is a full stop, not a freeze with a "fix" exception; work resumes only after the repository
+  is resumed. Added to the English/Chinese contracts and the `hive-queen` skill.
 
 ### Tests
 
