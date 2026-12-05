@@ -120,6 +120,11 @@ draft, not work. Each task must be doable in ~15 minutes; split longer ones. Rea
 dependencies go in `after`. Prefer 60 small tasks over 6 big ones, but never split one
 operation into meaningless micro-steps.
 
+**Title = the result only**: at most 40 characters, starting with a verb or a deliverable;
+never put the repository name, a stage prefix or a number in it (`channels/H10: …` is wrong —
+the id carries the number). 中文：标题只写结果本身，≤40 字符，以动词或交付物开头，不带仓库名/
+阶段前缀/编号（编号由 id 承载）。
+
 ```bash
 # the queen's main verbs through the DSH tools:
 hive_tasks action=add title="POST /users handler + 400 validation" role=coder \

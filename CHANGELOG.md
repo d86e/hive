@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-05
+
+### Fixed
+
+- **Task-title convention.** A task title now states only the goal result: at most 40 characters,
+  starting with a verb or a deliverable, and never carrying the repository name, a stage prefix
+  or a number (`channels/H10: …` is wrong — the *id* carries the number). Added to the
+  English/Chinese contracts (fine-grained splitting rules) and the `hive-queen` skill (with a
+  Chinese summary).
+
+### Tests
+
+- `hive init` regression assertions cover the result-only title, the 40-character limit, the
+  verb/deliverable start and "the id carries the number" in both contracts and the skill.
+
 ## [1.2.1] - 2026-12-05
 
 ### Fixed

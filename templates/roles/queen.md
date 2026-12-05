@@ -136,6 +136,9 @@ Rules:
    micro-steps ("open the file", "save the file" are not tasks).
 6. Plan validation is mechanical: `hive plan` rejects a missing acceptance and drafts are
    not dispatched. Do not fight the gate; fix the task.
+7. **Title = the result only**: at most 40 characters, starting with a verb or a deliverable;
+   never put the repository name, a stage prefix or a number in it (`channels/H10: …` is wrong —
+   the id carries the number).
 
 ## Ordering and gate tags
 

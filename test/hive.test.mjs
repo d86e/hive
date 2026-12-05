@@ -108,6 +108,12 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /Repository scope/);
   assert.match(queen, /another repository/);
   assert.match(queen, /Never operate on another repository/);
+  // Task naming: result-only title, <=40 chars, verb/deliverable first, no
+  // repository/stage/number prefix (the id carries the number).
+  assert.match(queen, /Title = the result only/);
+  assert.match(queen, /at most 40 characters/);
+  assert.match(queen, /verb or a deliverable/);
+  assert.match(queen, /the id carries the number/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
@@ -124,6 +130,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /绝不静默等待/);
   assert.match(queenZh, /仓库范围/);
   assert.match(queenZh, /绝不操作别的仓库/);
+  assert.match(queenZh, /标题只写结果本身/);
+  assert.match(queenZh, /≤40 字符/);
+  assert.match(queenZh, /编号由 id 承载/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
@@ -142,6 +151,8 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /ask the human to confirm the release/);
   assert.match(skill, /Repository scope/);
   assert.match(skill, /foreign repository/);
+  assert.match(skill, /Title = the result only/);
+  assert.match(skill, /at most 40 characters/);
 });
 
 test("init keeps existing role files unless --force", () => {
