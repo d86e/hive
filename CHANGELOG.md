@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
 - `hive init` regression assertions cover the result-only title, the 40-character limit, the
   verb/deliverable start and "the id carries the number" in both contracts and the skill.
 
+### Published
+
+- npm: `@d86e/hive@1.2.2` on 2026-12-05.
+
 ## [1.2.1] - 2026-12-05
 
 ### Fixed
