@@ -15,7 +15,7 @@ hive init [--force]
 1. hive-consensus init
 2. hive-tasks init
 3. merge-on-commit init — last, so its commit hook chains the consensus hook
-4. write .hive/roles.yaml and .hive/roles/{queen,coder,tester}.md when missing
+4. write .hive/roles.yaml and .hive/roles/{queen,coder,tester,worker}.md when missing
 5. write .hive/roles/queen.zh-CN.md (reference translation of the queen contract)
 6. write .dsh/skills/hive-queen/SKILL.md (project skill discovered by DSH from
    <repo>/.dsh/skills/<name>/SKILL.md; frontmatter requires name + description)
@@ -23,7 +23,10 @@ hive init [--force]
    Write/Edit/MultiEdit; unreadable JSON is left alone and reported)
 8. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`)
 
-Existing files are kept; --force rewrites them. Exit 1 if any init step fails.
+Existing files are kept. `--force` only backfills the built-in roles: it appends a missing
+built-in to `.hive/roles.yaml` (leaving every existing line alone) and writes a missing
+contract file; existing entries and contracts are never rewritten. Exit 1 if any init step
+fails. The built-in roles are `queen`, `coder`, `tester` and `worker` (the generic executor).
 
 ## 3. roles
 
@@ -35,14 +38,15 @@ hive roles rm <name> [--keep-file]
 
 `.hive/roles.yaml` maps a role name to `adapter`, `model` and `prompt` (the contract file,
 resolved from the repository root); inline flow maps are accepted. `list` reports name,
-adapter, model and whether the prompt file exists. `add` upserts one role entry and writes
+adapter, model, whether the prompt file exists and whether the role is built-in. `add` upserts one role entry and writes
 `.hive/roles/<name>.md`; names match `^[a-z][a-z0-9-]{1,31}$` and a duplicate is an error
 unless `--force` rewrites the entry and its contract. `--description TEXT` replaces the
 placeholder under `## Contract` in the generated contract: newlines are folded to
 spaces, the text is trimmed and more than 2000 characters is rejected. `rm` deletes the
-entry but keeps the contract file, unless `--keep-file` silences the hint. The parser is a
-zero-dependency,
-line-oriented subset of YAML; unchanged lines keep their comments, indentation and quotes.
+entry but keeps the contract file, unless `--keep-file` silences the hint. The four built-in
+roles cannot be removed: `rm` refuses them with a hint to add or rename instead. The parser
+is a zero-dependency, line-oriented subset of YAML; unchanged lines keep their comments,
+indentation and quotes.
 Exit 2 for argument errors (bad name, duplicate, unknown option), exit 1 outside git or
 without `.hive` (run `hive init` first).
 

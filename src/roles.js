@@ -5,6 +5,13 @@ import { capture } from "./exec.js";
 export const DEFAULT_ADAPTER = "dsh";
 export const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
+/** Roles hive init always writes. They are protected: add and rename, never remove. */
+export const BUILTIN_ROLES = ["queen", "coder", "tester", "worker"];
+
+function isBuiltinRole(name) {
+  return BUILTIN_ROLES.includes(name);
+}
+
 export const HEADER = [
   "# Hive roles: each one maps to an adapter, a model and a contract file.",
   "# Uncomment model/adapter when you want per-role routing.",
@@ -19,8 +26,9 @@ const USAGE = [
   "  hive roles rm <name> [--keep-file]",
   "",
   "  add   create or (with --force) update a role and its .hive/roles/<name>.md contract",
-  "  rm    drop the role from the yaml; the contract file is kept unless --keep-file silences it",
-  "  list  name, adapter, model and whether the prompt file exists",
+  "  rm    drop the role from the yaml; built-in roles are refused; the contract file is kept",
+  "        unless --keep-file silences it",
+  "  list  name, adapter, model, prompt existence and built-in status",
   "",
   "FIELDS",
   "  adapter  coding host: dsh | claude | codex (default dsh)",
@@ -33,6 +41,10 @@ const USAGE = [
   "",
   "ROLES",
   "  names match ^[a-z][a-z0-9-]{1,31}$",
+  "",
+  "BUILTIN",
+  "  queen, coder, tester and worker are written by hive init; hive roles rm refuses them.",
+  "  hive init --force backfills missing built-ins without overwriting existing files.",
 ].join("\n");
 
 class RolesError extends Error {
@@ -340,6 +352,24 @@ function writeRolesFile(file, text) {
   fs.writeFileSync(file, text);
 }
 
+/**
+ * Append any missing built-in role entries to an existing roles.yaml. Every existing
+ * line - including comments, edits and extra roles - is left exactly where it was.
+ */
+export function backfillBuiltinRoles(file) {
+  if (!fs.existsSync(file)) return { changed: false, added: [] };
+  let text = fs.readFileSync(file, "utf8");
+  const added = [];
+  for (const name of BUILTIN_ROLES) {
+    const parsed = parseRoles(text);
+    if (parsed.entries.some((entry) => entry.name === name)) continue;
+    text = appendEntry(parsed, name, [["prompt", ".hive/roles/" + name + ".md"]]);
+    added.push(name);
+  }
+  if (added.length > 0) writeRolesFile(file, text);
+  return { changed: added.length > 0, added };
+}
+
 function repoRoot(cwd) {
   const git = capture("git", ["rev-parse", "--show-toplevel"], { cwd });
   if (git.code !== 0) {
@@ -407,6 +437,7 @@ function roleRows(repo, entries) {
       model: fieldValue(entry, "model"),
       prompt,
       promptExists: prompt ? fs.existsSync(path.resolve(repo, prompt)) : false,
+      builtin: isBuiltinRole(entry.name),
     };
   });
 }
@@ -439,8 +470,9 @@ function listCommand(cwd, argv) {
     row.adapter ?? "-",
     row.model ?? "-",
     row.prompt ? row.prompt + (row.promptExists ? "" : " (missing)") : "-",
+    row.builtin ? "yes" : "-",
   ]);
-  const header = ["NAME", "ADAPTER", "MODEL", "PROMPT"];
+  const header = ["NAME", "ADAPTER", "MODEL", "PROMPT", "BUILTIN"];
   const widths = header.map((title, index) =>
     Math.max(title.length, ...cells.map((row) => row[index].length)));
   const render = (row) => row.map((cell, index) =>
@@ -538,6 +570,9 @@ function removeCommand(cwd, argv) {
 
   if (name === null) throw usageError("rm needs a role name");
   validateName(name);
+  if (isBuiltinRole(name)) {
+    throw new RolesError("内置角色不可删除，可新增或改名（" + name + "）", 2);
+  }
 
   const located = locate(cwd);
   const parsed = readRolesFile(located.file);

@@ -60,9 +60,14 @@ test("init chains the three tools and writes role files", () => {
   assert.match(calls[2], /^moc init/);
 
   assert.ok(fs.existsSync(path.join(dir, ".hive", "roles.yaml")));
-  for (const role of ["queen", "coder", "tester"]) {
+  const rolesYaml = fs.readFileSync(path.join(dir, ".hive", "roles.yaml"), "utf8");
+  for (const role of ["queen", "coder", "tester", "worker"]) {
     assert.ok(fs.existsSync(path.join(dir, ".hive", "roles", role + ".md")), role);
+    assert.match(rolesYaml, new RegExp("^" + role + ":$", "m"), "roles.yaml lists " + role);
   }
+  const worker = fs.readFileSync(path.join(dir, ".hive", "roles", "worker.md"), "utf8");
+  assert.match(worker, /^# Worker$/m);
+  assert.match(worker, /generic executor/);
   // The coordinator contract is actually written, with the Chinese reference
   // translation and the DSH skill beside it.
   const queen = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.md"), "utf8");
@@ -201,19 +206,37 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /setsid/);
 });
 
-test("init keeps existing role files unless --force", () => {
+test("init --force backfills missing built-ins without overwriting user edits", () => {
   const { dir, env } = fixture();
   hive(dir, env, ["init"]);
   const roles = path.join(dir, ".hive", "roles.yaml");
+  const coder = path.join(dir, ".hive", "roles", "coder.md");
+  const worker = path.join(dir, ".hive", "roles", "worker.md");
   const skill = path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md");
-  fs.writeFileSync(roles, "# mine\n");
+  const mine = "# mine\ncoder:\n  model: custom-model\n  prompt: .hive/roles/coder.md\n";
+  fs.writeFileSync(roles, mine);
+  fs.writeFileSync(coder, "# my coder contract\n");
   fs.writeFileSync(skill, "# my skill\n");
+  fs.unlinkSync(worker);
+
   hive(dir, env, ["init"]);
-  assert.equal(fs.readFileSync(roles, "utf8"), "# mine\n");
+  assert.equal(fs.readFileSync(roles, "utf8"), mine, "a plain init leaves an existing roles.yaml alone");
+  assert.equal(fs.readFileSync(coder, "utf8"), "# my coder contract\n");
   assert.equal(fs.readFileSync(skill, "utf8"), "# my skill\n", "the skill is kept unless --force");
-  hive(dir, env, ["init", "--force"]);
-  assert.match(fs.readFileSync(roles, "utf8"), /Hive roles/);
-  assert.match(fs.readFileSync(skill, "utf8"), /^---\nname: hive-queen/);
+  fs.unlinkSync(worker);
+
+  const forced = hive(dir, env, ["init", "--force"]);
+  assert.equal(forced.status, 0, forced.stderr);
+  const text = fs.readFileSync(roles, "utf8");
+  assert.match(text, /^# mine$/m);
+  assert.match(text, /^  model: custom-model$/m);
+  for (const role of ["queen", "coder", "tester", "worker"]) {
+    assert.match(text, new RegExp("^" + role + ":$", "m"), role);
+  }
+  assert.equal(fs.readFileSync(coder, "utf8"), "# my coder contract\n", "existing contracts are never overwritten");
+  assert.match(fs.readFileSync(worker, "utf8"), /^# Worker$/m, "the missing built-in contract is created");
+  assert.match(forced.stdout, /added queen, tester, worker/);
+  assert.match(fs.readFileSync(skill, "utf8"), /^---\nname: hive-queen/, "the skill is still rewritten with --force");
 });
 
 test("subcommands route to the right core binary", () => {

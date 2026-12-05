@@ -4,8 +4,9 @@ import { runInherit } from "./exec.js";
 import { resolveCore } from "./route.js";
 import { syncAgentsMd } from "./agents-md.js";
 import { installClaudeHook } from "./hooks.js";
+import { BUILTIN_ROLES, backfillBuiltinRoles } from "./roles.js";
 
-const ROLE_FILES = ["queen", "coder", "tester"];
+const ROLE_FILES = BUILTIN_ROLES;
 
 function template(name) {
   return path.resolve(import.meta.dirname, "..", "templates", name);
@@ -31,19 +32,26 @@ export function init(repo, { force = false, quiet = false } = {}) {
   }
 
   const rolesPath = path.join(stateDir, "roles.yaml");
-  const wroteRoles = writeIfMissing(rolesPath, fs.readFileSync(template("roles.yaml"), "utf8"), force);
-  steps.push({ label: ".hive/roles.yaml", code: wroteRoles ? 0 : 0, note: wroteRoles ? "created" : "kept" });
+  const wroteRoles = writeIfMissing(rolesPath, fs.readFileSync(template("roles.yaml"), "utf8"));
+  // --force repairs legacy repositories: add the built-in roles an older init did not
+  // write, but never rewrite the user's own entries, comments or contracts.
+  const backfilled = !wroteRoles && force ? backfillBuiltinRoles(rolesPath).added : [];
+  steps.push({
+    label: ".hive/roles.yaml",
+    code: 0,
+    note: wroteRoles ? "created" : backfilled.length > 0 ? "added " + backfilled.join(", ") : "kept",
+  });
 
   for (const role of ROLE_FILES) {
     const target = path.join(stateDir, "roles", role + ".md");
-    const wrote = writeIfMissing(target, fs.readFileSync(template(path.join("roles", role + ".md")), "utf8"), force);
+    const wrote = writeIfMissing(target, fs.readFileSync(template(path.join("roles", role + ".md")), "utf8"));
     steps.push({ label: ".hive/roles/" + role + ".md", code: 0, note: wrote ? "created" : "kept" });
   }
 
   // The Chinese queen contract ships as a reference translation next to the
   // active English one (the queen injects .hive/roles/queen.md).
   const queenZh = path.join(stateDir, "roles", "queen.zh-CN.md");
-  const wroteZh = writeIfMissing(queenZh, fs.readFileSync(template(path.join("roles", "queen.zh-CN.md")), "utf8"), force);
+  const wroteZh = writeIfMissing(queenZh, fs.readFileSync(template(path.join("roles", "queen.zh-CN.md")), "utf8"));
   steps.push({ label: ".hive/roles/queen.zh-CN.md", code: 0, note: wroteZh ? "created" : "kept" });
 
   // DSH project skill: discovered from <repo>/.dsh/skills/<name>/SKILL.md, so the

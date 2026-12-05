@@ -1,4 +1,6 @@
 # Hive roles: each one maps to an adapter, a model and a contract file.
+# The four built-in roles (queen, coder, tester, worker) are written by hive init;
+# hive roles rm refuses them, and hive init --force backfills any that are missing.
 # Uncomment model/adapter when you want per-role routing.
 queen:
   prompt: .hive/roles/queen.md
@@ -6,6 +8,8 @@ coder:
   prompt: .hive/roles/coder.md
 tester:
   prompt: .hive/roles/tester.md
+worker:
+  prompt: .hive/roles/worker.md
 # architect:
 #   model: deepseek-pro
 #   prompt: .hive/roles/architect.md

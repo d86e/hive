@@ -365,7 +365,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 ```
 
-2. **初始化仓库。** 依次执行 consensus、tasks、moc 的初始化，然后写入 `.hive/roles.yaml`、角色契约、钩子和 `AGENTS.md` 区块：
+2. **初始化仓库。** 依次执行 consensus、tasks、moc 的初始化，然后写入 `.hive/roles.yaml`（含 queen / coder / tester / worker 四个内置角色）、角色契约、钩子和 `AGENTS.md` 区块：
 ```bash
 hive init
 ```
@@ -422,7 +422,7 @@ hive run --once --agent w1 --adapter claude
 
 | 命令 | 去向 |
 | --- | --- |
-| `hive init [--force]` | 三个 init、`.hive/roles.yaml`、角色契约 |
+| `hive init [--force]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 补齐缺失的内置角色 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
@@ -451,11 +451,15 @@ coder:
 
 女王契约不是占位符：`hive init` 会从 `templates/roles/queen.md` / `templates/roles/queen.zh-CN.md` 写出 `.hive/roles/queen.md`（英文）与 `.hive/roles/queen.zh-CN.md`（中文参考），覆盖完整职责矩阵——规划、排序、监督、失败处置、冲突处理、质量门、架构复审、测试门禁编排、规范治理、知识管理与汇报——以及硬边界（不写代码、不 commit、不领任务）。
 
+内置角色是 `queen`、`coder`、`tester` 和 `worker`（通用执行者）。`hive init` 会写出它们，
+并且永不覆盖已存在的契约；`hive init --force` 只把 `.hive/roles.yaml` 里缺失的内置角色补上、
+补写缺失的契约文件，但不动用户改过的内容。`hive roles rm` 拒绝删除内置角色：请新增角色或改名。
+
 | 命令 | 做什么 |
 | --- | --- |
-| `hive roles list [--json]` | 名字、adapter、model，以及契约文件是否存在 |
+| `hive roles list [--json]` | 名字、adapter、model、契约文件是否存在，以及是否为内置角色 |
 | `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--description TEXT] [--force]` | 新建角色和 `.hive/roles/<name>.md`；`--force` 更新已有角色并重写契约 |
-| `hive roles rm <name> [--keep-file]` | 从 yaml 删除角色；契约文件保留，`--keep-file` 静默提示 |
+| `hive roles rm <name> [--keep-file]` | 从 yaml 删除角色；内置角色会被拒绝；契约文件保留，`--keep-file` 静默提示 |
 
 `add` 校验名字（`^[a-z][a-z0-9-]{1,31}$`），`--force` 下逐字节幂等。`--description TEXT` 把一行描述写进生成文件的 `## Contract` 小节：换行折叠成空格、去掉首尾空白，超过 2000 字符会被拒绝；`--force` 也会写入新描述。文件由一个面向行的子集解析器读写——没有 YAML 依赖——所以未被改动的行的注释、缩进和引号都会保留。
 

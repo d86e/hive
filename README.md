@@ -412,7 +412,7 @@ Node ≥ 22.19 and DSH Desktop running as a service (or a CLI-managed DSH profil
 npm i -g @d86e/hive hive-consensus hive-tasks hive-runner merge-on-commit
 ```
 
-2. **Initialise the repository.** moc, consensus and tasks run in order, then `.hive/roles.yaml`, the role contracts, the hooks and the `AGENTS.md` block are written:
+2. **Initialise the repository.** moc, consensus and tasks run in order, then `.hive/roles.yaml` with the four built-in roles (`queen`, `coder`, `tester`, `worker`), the role contracts, the hooks and the `AGENTS.md` block are written:
 ```bash
 hive init
 ```
@@ -475,7 +475,7 @@ hive run --once --agent w1 --adapter claude
 
 | Command | Goes to |
 | --- | --- |
-| `hive init [--force]` | the three inits, `.hive/roles.yaml`, role contracts |
+| `hive init [--force]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` backfills missing built-ins |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
@@ -507,11 +507,16 @@ responsibility matrix — planning, ordering, supervision, failure triage, confl
 quality gates, architecture review, test orchestration, conventions, knowledge management
 and reporting — plus the hard boundaries (no code, no commit, no claim).
 
+The four built-in roles are `queen`, `coder`, `tester` and `worker` (the generic executor).
+`hive init` writes them and never overwrites an existing contract; `hive init --force`
+appends any built-in missing from `.hive/roles.yaml` and creates its missing contract, but
+leaves user edits alone. `hive roles rm` refuses built-ins: add a new role or rename instead.
+
 | Command | What it does |
 | --- | --- |
-| `hive roles list [--json]` | name, adapter, model and whether the contract file exists |
+| `hive roles list [--json]` | name, adapter, model, prompt existence and whether the role is built-in |
 | `hive roles add <name> [--adapter dsh] [--model M] [--prompt PATH] [--description TEXT] [--force]` | create a role and `.hive/roles/<name>.md`; `--force` updates an existing role and rewrites its contract |
-| `hive roles rm <name> [--keep-file]` | drop the role from the yaml; the contract is kept, `--keep-file` silences the hint |
+| `hive roles rm <name> [--keep-file]` | drop a role from the yaml; built-in roles are refused; the contract is kept, `--keep-file` silences the hint |
 
 `add` validates names (`^[a-z][a-z0-9-]{1,31}$`) and is byte-idempotent with `--force`. `--description TEXT` replaces the placeholder under `## Contract` in the generated `.hive/roles/<name>.md`: newlines are folded to spaces, the text is trimmed, and more than 2000 characters is rejected; `--force` writes the new description too. The file is read and written by a line-oriented subset parser — no YAML dependency — so comments, indentation and quoting in lines it does not change are preserved.
 

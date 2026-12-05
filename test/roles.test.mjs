@@ -61,10 +61,11 @@ test("roles add writes a yaml entry and a contract", () => {
     model: "deepseek-flash",
     prompt: ".hive/roles/reviewer.md",
     promptExists: true,
+    builtin: false,
   }]);
 });
 
-test("roles list reports name, adapter, model and prompt existence", () => {
+test("roles list reports name, adapter, model, prompt existence and built-in status", () => {
   const dir = repoFixture();
   fs.mkdirSync(path.join(dir, ".hive", "roles"), { recursive: true });
   fs.writeFileSync(roleMd(dir, "queen"), "# Queen\n");
@@ -82,16 +83,39 @@ test("roles list reports name, adapter, model and prompt existence", () => {
   const json = hive(dir, ["roles", "list", "--json"]);
   assert.equal(json.status, 0, json.stderr);
   assert.deepEqual(JSON.parse(json.stdout), [
-    { name: "queen", adapter: null, model: null, prompt: ".hive/roles/queen.md", promptExists: true },
-    { name: "ghost", adapter: "claude", model: "deepseek-pro", prompt: ".hive/roles/ghost.md", promptExists: false },
-    { name: "bare", adapter: null, model: null, prompt: null, promptExists: false },
+    { name: "queen", adapter: null, model: null, prompt: ".hive/roles/queen.md", promptExists: true, builtin: true },
+    { name: "ghost", adapter: "claude", model: "deepseek-pro", prompt: ".hive/roles/ghost.md", promptExists: false, builtin: false },
+    { name: "bare", adapter: null, model: null, prompt: null, promptExists: false, builtin: false },
   ]);
 
   const text = hive(dir, ["roles", "list"]);
   assert.equal(text.status, 0);
-  assert.match(text.stdout, /queen/);
-  assert.match(text.stdout, /ghost/);
+  assert.match(text.stdout, /BUILTIN/);
+  const lines = text.stdout.split("\n");
+  assert.match(lines.find((line) => line.startsWith("queen")), /yes$/);
+  assert.match(lines.find((line) => line.startsWith("ghost")), / -$/);
   assert.match(text.stdout, /\(missing\)/);
+});
+
+test("roles rm refuses the built-in roles", () => {
+  const dir = repoFixture();
+  seedRoles(dir, [
+    "queen:",
+    "  prompt: .hive/roles/queen.md",
+    "reviewer:",
+    "  prompt: .hive/roles/reviewer.md",
+    "",
+  ].join("\n"));
+  const before = rolesText(dir);
+
+  for (const name of ["queen", "coder", "tester", "worker"]) {
+    const result = hive(dir, ["roles", "rm", name]);
+    assert.equal(result.status, 2, name);
+    assert.match(result.stderr, /内置角色不可删除/);
+    assert.match(result.stderr, /可新增或改名/);
+  }
+  assert.equal(rolesText(dir), before);
+  assert.equal(hive(dir, ["roles", "rm", "reviewer"]).status, 0);
 });
 
 test("roles add refuses an existing role without --force", () => {
@@ -177,6 +201,7 @@ test("roles list and add handle inline flow maps", () => {
     model: "deepseek-pro",
     prompt: ".hive/roles/queen.md",
     promptExists: false,
+    builtin: true,
   }]);
 
   const added = hive(dir, ["roles", "add", "queen", "--force", "--adapter", "claude"]);
@@ -215,6 +240,7 @@ test("roles add keeps a custom prompt path and list flags a missing contract", (
     model: null,
     prompt: "docs/reviewer.md",
     promptExists: false,
+    builtin: false,
   }]);
 });
 
@@ -228,8 +254,8 @@ test("roles add quotes values that need it and reads them back", () => {
 
   const rows = JSON.parse(hive(dir, ["roles", "list", "--json"]).stdout);
   assert.deepEqual(rows, [
-    { name: "spaced", adapter: "dsh", model: null, prompt: "docs/a b.md", promptExists: false },
-    { name: "numeric", adapter: "dsh", model: "123", prompt: ".hive/roles/numeric.md", promptExists: true },
+    { name: "spaced", adapter: "dsh", model: null, prompt: "docs/a b.md", promptExists: false, builtin: false },
+    { name: "numeric", adapter: "dsh", model: "123", prompt: ".hive/roles/numeric.md", promptExists: true, builtin: false },
   ]);
 });
 
@@ -292,13 +318,13 @@ test("roles rm removes the entry, keeps the contract and hints", () => {
   assert.match(text, /^queen:$/m);
   assert.equal(fs.readFileSync(roleMd(dir, "reviewer"), "utf8"), "# Reviewer custom\n");
 
-  assert.equal(hive(dir, ["roles", "add", "tester"]).status, 0);
-  fs.writeFileSync(roleMd(dir, "tester"), "custom\n");
-  const quiet = hive(dir, ["roles", "rm", "tester", "--keep-file"]);
+  assert.equal(hive(dir, ["roles", "add", "prober"]).status, 0);
+  fs.writeFileSync(roleMd(dir, "prober"), "custom\n");
+  const quiet = hive(dir, ["roles", "rm", "prober", "--keep-file"]);
   assert.equal(quiet.status, 0);
-  assert.match(quiet.stdout, /removed role tester/);
+  assert.match(quiet.stdout, /removed role prober/);
   assert.doesNotMatch(quiet.stdout, /kept/);
-  assert.equal(fs.readFileSync(roleMd(dir, "tester"), "utf8"), "custom\n");
+  assert.equal(fs.readFileSync(roleMd(dir, "prober"), "utf8"), "custom\n");
 });
 
 test("roles rm errors on an unknown role", () => {
