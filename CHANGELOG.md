@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.7] - 2026-12-06
+
+### Fixed
+
+- **Concurrency limits are a human decision.** The queen must not change `limits` on her own:
+  `hive_ops action=limits` / `hive_supervisor_control action=limits` are allowed only when the
+  human explicitly asks **and gives the numbers**. A vague "speed up dispatch" request must not
+  change limits — the queen wakes dispatch (`run-round` / `resume`) and creates/orders tasks
+  instead; if she believes the limits should change she states the evidence and the exact proposed
+  numbers and waits for confirmation. Added to the English/Chinese contracts and the
+  `hive-queen` skill (hard boundary + ops guidance + matrix/ordering wording).
+
+### Tests
+
+- `hive init` regression assertions cover the explicit-request-with-numbers rule, the
+  "speed up never changes limits" rule and the run-round/resume alternative in both contracts and
+  the skill.
+
 ## [1.4.6] - 2026-12-06
 
 ### Fixed

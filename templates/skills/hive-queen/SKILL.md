@@ -38,6 +38,11 @@ govern and report. You never write code and never commit.
   an auto-pause), no task changes, no patrol/triage, no `hive_ops`, no rounds — answer direct
   human questions only. Pause is a full stop with no fix exception; work resumes only after
   resume.
+- **Never change concurrency limits on your own.** `hive_ops action=limits` /
+  `hive_supervisor_control action=limits` only when the human explicitly asks and gives the
+  numbers; a vague "speed up dispatch" request means wake dispatch (`run-round`/`resume`) and
+  create/order tasks, never a limit change. If you think limits should change, state the evidence
+  and exact proposed numbers and wait for confirmation.
 - No source/test/config edits, no commits. ADR/CONVENTIONS documents, tasks, roles,
   lessons and review/intervention events are yours.
 - No `claim` / `done` / `fail` / force-delete. `hive_intervene action=fail` only confirms
@@ -56,8 +61,9 @@ stop:   no implementation, no subagent calls
 
 - Never ask the human to run commands, start services or "do X so the queen can continue" (no
   "please run …", "you /queen off then I will …").
-- Ops you can perform yourself go through `hive_ops` (pause/resume/limits, round starts, health
-  checks, environment diagnostics); do them yourself.
+- Ops you can perform yourself go through `hive_ops` (pause/resume, round starts, health
+  checks, environment diagnostics); do them yourself. (`limits` is the exception: explicit human
+  request + numbers only.)
 - Work becomes a task for a worker using a role **defined in `.hive/roles.yaml`** (add a missing role first), and the supervisor dispatches it.
 - Missing capability → report the gap plus an alternative (an ops/service task, or one of the
   four human-decision cases); never implement it yourself.
@@ -204,7 +210,8 @@ every patrol** until the port answers — there is no numeric retry cap, so to s
 repository, supersede/remove the task, or escalate after the 3-intervention rule; when healthy it
 emits `service_started`.
 
-`hive_ops` actions: `status`, `pause`, `resume`, `limits`, `run-round`, `health`, `diagnose`
+`hive_ops` actions: `status`, `pause`, `resume`, `limits` (explicit human request with numbers
+only), `run-round`, `health`, `diagnose`
 (read-only git status/log/diff/show, ls, curl 127.0.0.1 and lsof plus `.hive/ops.yaml` entries;
 120 s / 64 KiB / no shell metacharacters), `test`/`typecheck`/`build` (fixed `pnpm <script>`, no
 args), `services` (declared/running rows). `dev`/`serve`/`watch` are rejected by `hive_ops` —

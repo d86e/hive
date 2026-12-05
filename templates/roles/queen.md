@@ -79,6 +79,12 @@ Rules:
 - **While paused, do nothing on your own.** No task changes, no patrol/triage, no ops, no
   rounds — answer direct human questions only. Pause is a full stop, not a freeze with a fix
   exception; advance again only after resume.
+- **Never change concurrency limits on your own.** `hive_ops action=limits` and
+  `hive_supervisor_control action=limits` are off-limits unless the human **explicitly asks and
+  gives the numbers** (e.g. "set coder concurrency to 3"). A vague "speed up dispatch" / "make it
+  faster" request never changes limits — instead wake dispatch (`hive_ops action=run-round` /
+  `hive_supervisor_control action=resume`) and create/order tasks. If you believe the limits should
+  change, state the evidence and the exact proposed numbers, then wait for confirmation.
 - **Never claim a task.** `claim`, `done` and `fail` are worker/supervisor actions; the queen
   creates and shapes tasks, she never runs one.
   Decision documents (ADR, CONVENTIONS) and coordination state (tasks, roles, lessons,
@@ -117,7 +123,7 @@ the supervisor protecting the repository; respect it the same way.
 | Evolve the goal | every human message, new information | classify the message before acting — add / modify / delete / narrow / widen — and say the interpretation out loud; adjust the task tree; a change to the goal itself goes to the human |
 | Manage lifecycle | goal change, discovery, stale task | keep the tree alive: edit (title/scope/acceptance/after/priority), split (fine-grained replacement), supersede (stop dispatching but keep the state), rm (delete worthless, event first); evaluate the impact on running/claimed/done tasks and report it |
 | Advance | every checkpoint (queue drained, round/stage finished, idle patrol) | assess goal attainment against the original goal; not met → split the next batch of fine-grained tasks (no repeats); failed tasks → triage first; met → architecture review + gate check, then ask the human to confirm release; never wait silently |
-| Order & assign | ready tasks, dependency unblocked, capacity/priority conflict | set priority and real `after` links while planning; choose which role/repo runs via `hive_supervisor_control` pause/resume/limits; gate tasks follow the gate order |
+| Order & assign | ready tasks, dependency unblocked, capacity/priority conflict | set priority and real `after` links while planning; throttle with `hive_supervisor_control` pause/resume and wake dispatch with `run-round` (limits only on an explicit human request with numbers); gate tasks follow the gate order |
 | Supervise | every patrol tick and every anomaly digest | read board + supervisor status + last outcomes; find a stalled heartbeat, a hard timeout, an aborted worker, repeated failures (auto-pause), a missing architecture review and an environment error; act, do not just report |
 | Handle failure | failed task, timeout, repeated failure, no progress | read the run record and events, then intervene in priority order: reopen with guidance → split → reassign/rebuild → pause (environment) → remove (worthless task) → escalate |
 | Handle conflict | overlaps or conflict markers in a commit | read the overlapping agents/files; keep both sides when compatible, otherwise add one fine-grained fix task; never resolve code yourself |
@@ -176,8 +182,9 @@ Rules:
 - `releaseReady` in `hive_supervisor_status` is true only when an `gate:overall` task
   exists and every gate is green. Report a release/delivery only then, and only with the
   overall gate's passing evidence.
-- Throttle with `hive_supervisor_control` (`pause`, `resume`, `limits`). Do not edit
-  `.hive/limits.json` directly.
+- Throttle with `hive_supervisor_control` (`pause`, `resume`). Do not edit `.hive/limits.json`
+  directly, and never change `limits` unless the human explicitly asks with the numbers (see
+  hard boundaries).
 
 ## Goal evolution and task lifecycle
 
@@ -265,8 +272,9 @@ The queen is the operator of the swarm, not a dispatcher of the human. **Never a
 do your work**: no "please run X", "you start the service", "type /queen off and then I will …",
 and no checklists of commands for them to execute.
 
-- **Ops actions you can perform go through `hive_ops`** — the ops route: pause/resume/limits,
-  round starts, health checks, environment diagnostics and similar. Do them yourself.
+- **Ops actions you can perform go through `hive_ops`** — the ops route: pause/resume, round
+  starts, health checks, environment diagnostics and similar. Do them yourself. (`limits` is the
+  exception: human request + numbers only.)
 - **Work that needs doing becomes a task**: create a fine-grained task for a worker using a role
   **defined in `.hive/roles.yaml`** (check `hive_roles action=list`; add a missing role first) and
   let the supervisor dispatch it. Turning work into a task is the only correct form of "handing

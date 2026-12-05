@@ -141,6 +141,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /Paused means stopped/);
   assert.match(queen, /While paused, do nothing on your own/);
   assert.match(queen, /no fix \/ review \/ cleanup\s+exception/);
+  // Concurrency limits: explicit human request with numbers only; "speed up" never changes them.
+  assert.match(queen, /Never change concurrency limits on your own/);
+  assert.match(queen, /explicitly asks and\s+gives the numbers/);
+  assert.match(queen, /speed up dispatch/);
   assert.match(queen, /`hive_ops`/);
   assert.match(queen, /Long-running services/);
   assert.match(queen, /capability is reported as a gap/);
@@ -180,6 +184,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /暂停 = 全面停止/);
   assert.match(queenZh, /暂停时不得自主做任何事/);
   assert.match(queenZh, /没有 fix/);
+  assert.match(queenZh, /绝不自行修改并发上限/);
+  assert.match(queenZh, /明确要求并给出数值/);
+  assert.match(queenZh, /加快派发/);
   assert.match(queenZh, /`hive_ops`/);
   assert.match(queenZh, /长驻服务/);
   assert.match(queenZh, /由 `service` 任务启动/);
@@ -215,6 +222,8 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /Never hand work back to the human/);
   assert.match(skill, /While paused, do nothing on your own/);
   assert.match(skill, /If the repository is paused/);
+  assert.match(skill, /Never change concurrency limits on your own/);
+  assert.match(skill, /speed up dispatch/);
   assert.match(skill, /`hive_ops`/);
   assert.match(skill, /Long-running services/);
   assert.match(skill, /\.hive\/services\.yaml/);
