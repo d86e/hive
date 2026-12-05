@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
   the templates, custom role files are preserved, and roles.yaml custom entries survive the
   backfill.
 
+### Published
+
+- npm: `@d86e/hive@1.4.4` on 2026-12-05.
+
 ## [1.4.3] - 2026-12-05
 
 ### Fixed
