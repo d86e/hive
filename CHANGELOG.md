@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
 - `hive init` regression assertions cover the service-task ownership, `.hive/services.yaml`,
   the `setsid`/`nohup` launcher and the automatic reopen in both contracts and the skill.
 
+### Published
+
+- npm: `@d86e/hive@1.3.1` on 2026-12-05.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added
