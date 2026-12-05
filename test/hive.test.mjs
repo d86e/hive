@@ -73,14 +73,39 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /decide autonomously/);
   assert.match(queen, /task_edit/);
   assert.match(queen, /supersede/);
+  // Regression guard for the production bug: the queen must never implement.
+  assert.match(queen, /Never implement the work yourself/);
+  assert.match(queen, /subagent_fork/);
+  assert.match(queen, /subagent_claude_code/);
+  assert.match(queen, /Self-check before every tool call/);
+  assert.match(queen, /The only correct response to a goal/);
+  assert.match(queen, /production incident/);
+  // Conversation-intent protocol: six intents, discussion never creates tasks,
+  // no per-turn narration of the classification.
+  assert.match(queen, /Read the intent first/);
+  assert.match(queen, /Chitchat \/ greeting/);
+  assert.match(queen, /Progress question/);
+  assert.match(queen, /Direction \/ approach discussion/);
+  assert.match(queen, /Explicit execution request/);
+  assert.match(queen, /classification is uncertain, treat it as discussion/);
+  assert.match(queen, /The classification itself is silent/);
   const queenZh = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.zh-CN.md"), "utf8");
   assert.match(queenZh, /目标演进与任务生命周期/);
   assert.match(queenZh, /自主决定/);
+  assert.match(queenZh, /绝不自己实现/);
+  assert.match(queenZh, /subagent_fork/);
+  assert.match(queenZh, /每轮先判断对话意图/);
+  assert.match(queenZh, /意图判断本身不需要宣告/);
   const skill = fs.readFileSync(path.join(dir, ".dsh", "skills", "hive-queen", "SKILL.md"), "utf8");
   assert.match(skill, /^---\nname: hive-queen\ndescription: /);
   assert.match(skill, /docs\/adr\/README\.md/);
   assert.match(skill, /Goal evolution, autonomy and task lifecycle/);
   assert.match(skill, /hive_tasks action=split/);
+  assert.match(skill, /never implement/i);
+  assert.match(skill, /subagent_claude_code/);
+  assert.match(skill, /Standard sequence for a goal/);
+  assert.match(skill, /Read the intent first/);
+  assert.match(skill, /Uncertain classification = discussion/);
 });
 
 test("init keeps existing role files unless --force", () => {

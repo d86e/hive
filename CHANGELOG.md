@@ -4,6 +4,43 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-05
+
+### Added
+
+- **Conversation-intent protocol.** The queen now classifies every human message before
+  acting: chitchat (brief reply, no tools), progress question (read board/status/events/run
+  records and report truthfully, no tasks), goal change (goal-evolution flow), direction or
+  approach discussion (options + trade-offs + recommendation, ADR/convention when it settles,
+  no tasks until the human explicitly asks to execute), clarification/question (answer
+  directly; ask back only for the four human-decision cases), and explicit execution request
+  (create fine-grained tasks and hand them to the supervisor). Uncertain classification is
+  treated as discussion; every turn ends with "I read this as X, so I did Y" so the human can
+  correct it. Added to the English/Chinese contracts, the `hive-queen` skill (with a Chinese
+  summary), `docs/QUEEN.md` and the READMEs.
+
+### Fixed
+
+- **The queen can no longer be steered into implementing the work.** The coordinator
+  contract (`templates/roles/queen.md` / `queen.zh-CN.md`) and the `hive-queen` skill now
+  make it a production-critical hard boundary: the queen must never call
+  `subagent`/`subagent_fork`/`subagent_claude_code` or any direct execution tool, and must
+  not use shell/file tools to implement the work. A goal becomes Hive tasks
+  (`hive_tasks action=add`/`plan`, each with acceptance) and the supervisor dispatches
+  them — a violation leaves the board empty and the swarm with nothing to do.
+- Added the self-check ("am I creating a task or implementing?"), the standard action
+  sequence (read board/tasks/lessons → split → return the task list → stop) and the incident
+  rule (stop, create the missing tasks, report) to the contract and the skill.
+- `docs/QUEEN.md` gains the implementation ban section; README (en + zh) and SPEC state the
+  boundary; the injected prompt cap in `dsh-hive-panel` is raised to fit the grown contract
+  (panel 1.0.2).
+
+### Tests
+
+- `hive init` tests assert the generated English/Chinese contracts and skill carry the ban,
+  the forbidden tool names, the self-check and the standard sequence (regression guard for
+  the production bug).
+
 ## [1.0.1] - 2026-12-04
 
 ### Documentation

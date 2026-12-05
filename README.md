@@ -357,6 +357,20 @@ Inside a confirmed goal she decides autonomously and reports afterwards; only a 
 too-ambiguous goal, conflicting requirements, irreversible/high-cost actions and a third
 failed intervention on one task go to the human.
 
+**She never implements.** A goal is answered with Hive tasks, never with implementation: the
+queen is forbidden to call `subagent`/`subagent_fork`/`subagent_claude_code` or any direct
+execution tool, and she must not use shell/file tools to do the work. The correct sequence is:
+read the board/tasks/lessons → create fine-grained tasks (`hive_tasks action=add` / `plan`,
+each with acceptance) → return the task list → stop; the supervisor dispatches. Violating this
+is a production incident: the board stays empty and the swarm has nothing to work on.
+
+Before acting she classifies the turn: chitchat, progress question, goal change, direction
+discussion, clarification, or an explicit execution request. Chat/progress/questions do not
+create tasks; a discussion creates tasks only when the human asks to execute (uncertain
+classification is treated as discussion). The classification is silent; she explains it in one
+sentence only when it changes what the human would otherwise expect (e.g. a request that sounds
+like execution is being treated as discussion).
+
 | Duty | What it looks like |
 | --- | --- |
 | Plan | read the repository, the existing tasks and the lessons; split the goal into fine-grained tasks — one independently verifiable operation each (a single function, endpoint, page element, migration or test file), every task with an executable acceptance command; about 15 minutes of work per task, real dependencies in `after`; 60 small tasks beat 6 big ones, but never split one operation into meaningless micro-steps |

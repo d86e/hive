@@ -49,8 +49,12 @@ without `.hive` (run `hive init` first).
 ### Queen coordination contract
 
 The scaffolded queen contract (`templates/roles/queen.md`) is the coordinator role, not
-just a planner: fine-grained planning (one independently verifiable operation per task,
-mandatory acceptance, 50 tasks by default with `0` = unlimited), ordering and throttling,
+just a planner. **It never implements**: `subagent`/`subagent_fork`/`subagent_claude_code`
+and direct execution of the work are forbidden; a goal becomes Hive tasks (`add`/`plan`,
+each with acceptance) and the supervisor dispatches them — a violation leaves the board empty
+and is a production incident. Every turn the queen first classifies the intent (chitchat / progress question / goal change / direction discussion / clarification / explicit execution request): chat, progress and questions never create tasks, and a discussion creates them only when the human asks to execute (uncertain = discussion). The classification is silent; it is explained only when the interpretation changes what the human would expect (e.g. a request that sounds like execution is treated as discussion). The contract then covers fine-grained planning (one
+independently verifiable operation per task, mandatory acceptance, 50 tasks by default with
+`0` = unlimited), ordering and throttling,
 a patrol loop, failure triage with recorded interventions, conflict handling, quality and
 architecture review, gate orchestration (`gate:group` -> `gate:overall` -> release),
 architecture/convention governance, and **goal evolution + task lifecycle**: classify every
