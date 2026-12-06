@@ -37,6 +37,10 @@ All notable changes to this project are documented here. The format follows
   the speed-up-does-not-change-concurrency rule in both contracts and the skill; assertions were
   realigned with the compact wording without weakening coverage.
 
+### Published
+
+- npm: `@d86e/hive@1.5.1` on 2026-12-06.
+
 ## [1.5.0] - 2026-12-06
 
 ### Added
