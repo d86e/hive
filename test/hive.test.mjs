@@ -88,42 +88,42 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /task_edit/);
   assert.match(queen, /supersede/);
   // Regression guard for the production bug: the queen must never implement.
-  assert.match(queen, /Never implement the work yourself/);
+  assert.match(queen, /Never implement — create tasks/);
   assert.match(queen, /subagent_fork/);
   assert.match(queen, /subagent_claude_code/);
   assert.match(queen, /Self-check before every tool call/);
-  assert.match(queen, /The only correct response to a goal/);
+  assert.match(queen, /Response to a goal/);
   assert.match(queen, /production incident/);
   // Conversation-intent protocol: six intents, discussion never creates tasks,
   // no per-turn narration of the classification.
   assert.match(queen, /Read the intent first/);
-  assert.match(queen, /Chitchat \/ greeting/);
+  assert.match(queen, /Chitchat/);
   assert.match(queen, /Progress question/);
-  assert.match(queen, /Direction \/ approach discussion/);
+  assert.match(queen, /Direction\/approach discussion/);
   assert.match(queen, /Explicit execution request/);
-  assert.match(queen, /classification is uncertain, treat it as discussion/);
-  assert.match(queen, /The classification itself is silent/);
+  assert.match(queen, /Uncertain classification → discussion/);
+  assert.match(queen, /The classification is silent/);
   // Tool boundary: no write/edit/apply_patch/bash, read-only reads, hive_* state,
   // and claim is a worker action.
-  assert.match(queen, /Tool boundary \(production-critical\)/);
+  assert.match(queen, /file-modifying\/command-executing tool/);
   assert.match(queen, /`write`/);
   assert.match(queen, /`apply_patch`/);
   assert.match(queen, /`bash`/);
   assert.match(queen, /`claim` is a worker action/);
-  assert.match(queen, /Never claim a task/);
+  assert.match(queen, /Never claim\/done\/fail\/force-delete a task/);
   // Continuous progress on every checkpoint: assess, split the next batch,
   // triage failures first, review + gates when attained, never wait silently.
   assert.match(queen, /Advance on every checkpoint/);
   // Product-level proactivity: checkpoint health, done = usable/consistent, per-task and 5-task review.
   assert.match(queen, /Product & architecture health/);
-  assert.match(queen, /An empty queue is not "nothing to do"/);
-  assert.match(queen, /Done means the product is usable and consistent/);
+  assert.match(queen, /An empty queue is\s+not "nothing to do"/);
+  assert.match(queen, /Done means the product is usable and\s+consistent/);
   assert.match(queen, /real usability/);
   assert.match(queen, /Every ~5 done tasks/);
   assert.match(queen, /Never pass a task because "tests are green"/);
   assert.match(queen, /never wait silently/i);
   assert.match(queen, /Goal attainment/);
-  assert.match(queen, /Do not\s+repeat a done task/);
+  assert.match(queen, /no repeats of\s+done tasks/);
   assert.match(queen, /ask the\s+human to confirm the release/);
   // Repository scope: only the session's own repository; foreign digests are ignored.
   assert.match(queen, /Repository scope/);
@@ -132,9 +132,9 @@ test("init chains the three tools and writes role files", () => {
   // Task naming: result-only title, <=40 chars, verb/deliverable first, no
   // repository/stage/number prefix (the id carries the number).
   assert.match(queen, /Title = the result only/);
-  assert.match(queen, /at most 40 characters/);
+  assert.match(queen, /≤40 characters/);
   assert.match(queen, /verb or a deliverable/);
-  assert.match(queen, /the id carries the number/);
+  assert.match(queen, /the id carries the\s+number/);
   // Roles must already exist in .hive/roles.yaml; an invented role silently
   // falls back to defaults and drops the user's limits/contract/adapter.
   assert.match(queen, /The role must exist in `\.hive\/roles\.yaml`/);
@@ -145,15 +145,15 @@ test("init chains the three tools and writes role files", () => {
   // services are service tasks started and supervised by the supervisor.
   assert.match(queen, /Never delegate work back to the human/);
   // Paused = full stop: no autonomous task/patrol/ops work, only answers to the human.
-  assert.match(queen, /Paused means stopped/);
-  assert.match(queen, /While paused, do nothing on your own/);
-  assert.match(queen, /no fix \/ review \/ cleanup\s+exception/);
+  assert.match(queen, /When paused, do nothing on your own/);
+  assert.match(queen, /no patrol\/triage\/supervision, no `hive_ops`, no rounds/);
+  assert.match(queen, /no fix\/review\/cleanup exception/);
   // Concurrency: human sets the cap; runtime defaults to the cap, lowered only for real pressure.
-  assert.match(queen, /Concurrency: the human sets the cap; runtime defaults to the cap/);
-  assert.match(queen, /Runtime = cap is the normal state/);
-  assert.match(queen, /Lower the runtime only for a real/);
+  assert.match(queen, /Concurrency: human cap, runtime defaults to it/);
+  assert.match(queen, /runtime = cap is the norm/);
+  assert.match(queen, /Lower the runtime only\s+for a real/);
   assert.match(queen, /return to the cap/);
-  assert.match(queen, /speed up dispatch/);
+  assert.match(queen, /[Ss]peed up dispatch/);
   assert.match(queen, /`hive_ops`/);
   assert.match(queen, /Long-running services/);
   assert.match(queen, /capability is reported as a gap/);

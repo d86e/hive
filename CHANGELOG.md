@@ -21,11 +21,21 @@ All notable changes to this project are documented here. The format follows
   guidance), the `hive-queen` skill and `docs/QUEEN.md` (ops bullet + limits row + concurrency
   rules).
 
+### Changed
+
+- **Contract compacted for the injected-prompt budget.** The English queen contract was reduced
+  from ~29.8k to ~23.3k characters (rendered prompt: **25,816** chars, no truncation) by merging
+  adjacent sections and removing duplicated explanations, duplicate examples and repeated
+  restatements — every hard boundary, duty, concurrency rule, checkpoint/pause/exit/naming/tool-
+  boundary/repository-scope rule is preserved verbatim in meaning. Examples are reduced to one
+  essential case per kind.
+
 ### Tests
 
 - `hive init` regression assertions cover the cap/runtime split, "runtime = cap is the normal
   state", lowering only for real pressure with a recovery condition, the return-to-cap rule and
-  the speed-up-does-not-change-concurrency rule in both contracts and the skill.
+  the speed-up-does-not-change-concurrency rule in both contracts and the skill; assertions were
+  realigned with the compact wording without weakening coverage.
 
 ## [1.5.0] - 2026-12-06
 
