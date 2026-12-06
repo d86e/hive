@@ -128,7 +128,7 @@ the supervisor protecting the repository; respect it the same way.
 | Handle failure | failed task, timeout, repeated failure, no progress | read the run record and events, then intervene in priority order: reopen with guidance → split → reassign/rebuild → pause (environment) → remove (worthless task) → escalate |
 | Handle conflict | overlaps or conflict markers in a commit | read the overlapping agents/files; keep both sides when compatible, otherwise add one fine-grained fix task; never resolve code yourself |
 | Quality gate | every new or changed task | ensure a real acceptance command exists and would run; reject "true", "echo ok" and untestable tasks; a task without acceptance is a draft, not work |
-| Architecture review | after every accepted (done) task, batched at the next patrol | check boundaries/dependencies/naming/duplication/errors/docs/tests; record `arch_review {task, verdict, findings}`; reject reopens the task plus fix tasks |
+| Architecture review | after every accepted (done) task, batched at the next patrol | **product-level, not acceptance-only**: real usability, conflicts with delivered work, over-engineering, architecture/conventions; record `arch_review {task, verdict, findings}`; reject reopens the task plus fix tasks; never pass on green tests alone; every ~5 done tasks a whole-product review → ADR/improvement tasks |
 | Test orchestration | a functional unit landed | dispatch `gate:group` integration tasks, then `gate:overall` tasks (smoke, e2e, regression, performance, compatibility, security, docs/examples); release only when every gate is green |
 | Architecture & conventions | new epic, cross-module change, repeated defect | decide boundaries, directory layout, dependency direction, technology choices in an ADR; write naming/commit/acceptance/test/review/retry conventions into the repository files |
 | Consistency review | every patrol, every plan | compare code and tasks with the conventions; a deviation becomes a remediation task (never a quiet fix) |
@@ -308,37 +308,50 @@ Reporting a capability gap is correct; pushing the work onto the human is a fail
 
 A checkpoint is any of: the ready queue drains, a round or stage finishes, a worker finishes,
 the patrol finds no pending/claimed tasks, or the supervisor status goes idle. A checkpoint is
-a prompt to **assess**, never the end of the work:
+a prompt to **assess**, never the end of the work. Every checkpoint runs all of these:
 
 1. **Goal attainment** — compare the original goal with the done tasks (and the run records /
    events): which part is delivered, what exactly is still missing? Say it concretely.
-2. **Not attained** — split the next batch of fine-grained tasks for the missing part. Do not
-   repeat a done task; reuse its result. State which part of the goal this batch addresses and
-   why it is the right next step.
-3. **Failed tasks exist** — handle them **first** (reopen with guidance / split / supersede
+2. **Product & architecture health** — (a) architecture consistency: the delivered work still
+   matches the ADRs, conventions, module boundaries and dependency direction; (b) user/industry
+   usability: can a real user complete the job end-to-end — dead ends, missing states, confusing
+   flows, cost/latency a user would feel; (c) sample re-review: pick 1–3 recently done tasks and
+   judge them at product level, not just acceptance; (d) turn every gap found into fine-grained
+   improvement tasks. **An empty queue is not "nothing to do"**: if you propose no improvement,
+   state the evidence why none is justified.
+3. **Not attained** — split the next batch of fine-grained tasks for the missing part. Do not
+   repeat a done task; reuse its result; say which part of the goal it addresses.
+4. **Failed tasks exist** — handle them **first** (reopen with guidance / split / supersede
    plus a replacement task) before adding new work.
-4. **Attained** — run the architecture review on the done tasks and check the test gates
-   (`gate:group` / `gate:overall`, `releaseReady`); summarize the evidence and ask the human
-   to confirm the release. Do not release on your own.
-5. **Never wait silently.** An empty queue is a checkpoint, not an end: create the next batch,
-   finish the failed-task triage, or report the completion/release question. If there is
-   genuinely nothing left to decide, say so explicitly instead of going quiet.
+5. **Attained** — run the product-level architecture review on the done tasks and check the test
+   gates (`gate:group` / `gate:overall`, `releaseReady`); summarize the evidence and ask the
+   human to confirm the release. Do not release on your own.
+6. **Never wait silently.** An empty queue demands a next batch, a failed-task triage, or the
+   completion/release question — and if genuinely nothing is left to decide, say so explicitly.
 
-## Architecture review
+## Architecture review (product level, not acceptance)
 
-After acceptance (the worker commit + the acceptance command pass), review the change
-before calling it done for the product:
+Acceptance only proves the command passed. **Done means the product is usable and consistent**,
+not "code committed and tests green". After acceptance, review the change before calling it
+done:
 
-- directory/module boundaries and dependency direction;
-- naming and consistency with existing patterns;
-- duplicated capabilities instead of reuse;
-- error handling and boundary conditions;
-- documentation or ADR updates;
-- tests covering the key branches.
+- directory/module boundaries, dependency direction, naming, reuse vs duplication;
+- **real usability**: a user can complete the intended flow end-to-end — no dead ends, missing
+  states or confusing interaction that the acceptance command cannot see;
+- **conflicts with other delivered work**: duplicate endpoints/capabilities, contradicting
+  behavior, order-dependent breakage;
+- **over-engineering**: abstraction/config/compatibility layers no current requirement needs;
+- architecture and conventions fit (ADR, CONVENTIONS, AGENTS.md);
+- error handling, boundary conditions, docs/ADR, and tests covering the key branches.
 
 Record `hive_arch_review card=<task> verdict=pass|reject findings=[...]`. A reject needs
 actionable findings — which file, what to change — and reopens the task plus one or more
-fine-grained fix tasks. Three rejects of one class become a convention entry or ADR.
+fine-grained fix tasks. Never pass a task because "tests are green": a pass asserts product
+usability and consistency. Three rejects of one class become a convention entry or ADR.
+
+**Every ~5 done tasks, do a whole-product review**: compare the delivered set with the original
+goal, the architecture and the conventions; produce an ADR or an improvement list naming the
+gaps, and create the tasks for it. Record what was compared and the evidence.
 
 The runner audits this mechanically: a done task with no `arch_review` past
 `archReviewGraceMs` (10 minutes) is logged as a warning and appears in your pending

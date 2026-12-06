@@ -114,10 +114,17 @@ test("init chains the three tools and writes role files", () => {
   // Continuous progress on every checkpoint: assess, split the next batch,
   // triage failures first, review + gates when attained, never wait silently.
   assert.match(queen, /Advance on every checkpoint/);
+  // Product-level proactivity: checkpoint health, done = usable/consistent, per-task and 5-task review.
+  assert.match(queen, /Product & architecture health/);
+  assert.match(queen, /An empty queue is not "nothing to do"/);
+  assert.match(queen, /Done means the product is usable and consistent/);
+  assert.match(queen, /real usability/);
+  assert.match(queen, /Every ~5 done tasks/);
+  assert.match(queen, /Never pass a task because "tests are green"/);
   assert.match(queen, /never wait silently/i);
   assert.match(queen, /Goal attainment/);
   assert.match(queen, /Do not\s+repeat a done task/);
-  assert.match(queen, /ask the human\s+to confirm the release/);
+  assert.match(queen, /ask the\s+human to confirm the release/);
   // Repository scope: only the session's own repository; foreign digests are ignored.
   assert.match(queen, /Repository scope/);
   assert.match(queen, /another repository/);
@@ -170,6 +177,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /`claim` 是 worker 的动作/);
   assert.match(queenZh, /绝不 claim 任务/);
   assert.match(queenZh, /持续推进：每个 checkpoint/);
+  assert.match(queenZh, /产品与架构健康度/);
+  assert.match(queenZh, /产品可用且一致/);
+  assert.match(queenZh, /每完成约 5 个任务/);
+  assert.match(queenZh, /绝不因为/);
   assert.match(queenZh, /目标达成度/);
   assert.match(queenZh, /绝不静默等待/);
   assert.match(queenZh, /仓库范围/);
@@ -210,6 +221,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /`write`/);
   assert.match(skill, /`claim` belongs to workers/);
   assert.match(skill, /Advance on every checkpoint/);
+  assert.match(skill, /Product & architecture health/);
+  assert.match(skill, /Acceptance is not done/);
+  assert.match(skill, /Every ~5 done tasks/);
+  assert.match(skill, /Never pass a task because/);
   assert.match(skill, /An empty queue is not the end/);
   assert.match(skill, /ask the human to confirm the release/);
   assert.match(skill, /Repository scope/);

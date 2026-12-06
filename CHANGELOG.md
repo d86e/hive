@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-06
+
+### Added
+
+- **Product-level proactivity.** The queen's contract now demands product outcomes, not green
+  tests:
+  - every done task gets a **product-level review** — real usability (a user can complete the
+    flow end-to-end), conflicts with other delivered work, over-engineering, architecture and
+    conventions fit — on top of the acceptance command; a fail reopens the task with concrete
+    findings or creates fix tasks, and **"tests are green" never passes a task**;
+  - every checkpoint (queue drained / round finished / idle patrol) additionally runs a
+    **product & architecture health pass**: architecture consistency, user/industry usability,
+    a sample re-review of 1–3 recently done tasks, and the next improvement batch — an empty
+    queue must yield improvement tasks or evidence that none is justified;
+  - **"done" is defined as product-usable and consistent**, not "code committed + tests green";
+  - **every ~5 done tasks** a whole-product review produces an ADR or an improvement list and
+    the tasks for the gaps, with what was compared and the evidence.
+- Added to the English/Chinese contracts (checkpoint section, review section, responsibility
+  matrix rows), the `hive-queen` skill and `docs/QUEEN.md` (§4.1 + §5.6).
+
+### Tests
+
+- `hive init` regression assertions cover the checkpoint health pass, the empty-queue
+  improvement rule, the product-level done definition, the per-task review criteria and the
+  ~5-task whole-product review in both contracts and the skill.
+
 ## [1.4.7] - 2026-12-06
 
 ### Fixed

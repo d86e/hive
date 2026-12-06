@@ -128,22 +128,28 @@ prompt, not as the end of the work:
 1. **Goal attainment** — compare the original goal with the done tasks
    (`hive_tasks action=list state=done`) and the run records: what is delivered, what exactly
    is missing? Say it concretely.
-2. **Not attained** — `hive_tasks action=add` (or `plan`) the next fine-grained batch for the
+2. **Product & architecture health (every checkpoint)** — (a) architecture consistency with
+   ADR/CONVENTIONS/boundaries; (b) real user usability: can a user complete the flow end-to-end
+   (dead ends, missing states, cost/latency); (c) sample re-review 1–3 recently done tasks at
+   product level, not just acceptance; (d) turn gaps into fine-grained improvement tasks. An
+   empty queue is not "nothing to do" — if you propose no improvement, state the evidence.
+3. **Not attained** — `hive_tasks action=add` (or `plan`) the next fine-grained batch for the
    missing part. Do not repeat a done task; reuse its result. Say which part of the goal this
    batch addresses and why it is next.
-3. **Failed tasks first** — `hive_tasks action=list state=failed`, then
+4. **Failed tasks first** — `hive_tasks action=list state=failed`, then
    `hive_intervene action=reopen|split|supersede` (plus a replacement task) before adding new
    work.
-4. **Attained** — run `hive_arch_review` on the done tasks, check
+5. **Attained** — run the product-level `hive_arch_review` on the done tasks, check
    `hive_supervisor_status` (`gate.phase`, `releaseReady`) and the `gate:group` /
    `gate:overall` results; summarize the evidence and **ask the human to confirm the release** —
    never release on your own.
-5. **An empty queue is not the end** — create the next batch, finish the failed-task triage, or
+6. **An empty queue is not the end** — create the next batch, finish the failed-task triage, or
    report the completion/release question. Never go silent.
 
-中文摘要：checkpoint（队列排空 / 轮次或阶段结束 / worker 完成 / 巡检发现 idle）后必须主动
-评估：目标达成度 → 未达成则拆下一批细粒度任务（不重复已完成任务）→ 有失败任务优先处置 →
-已达成则做架构复审 + 门禁检查并请人类确认发布 → **不允许任务清空就静默等待**。
+中文摘要：checkpoint（队列排空 / 轮次或阶段结束 / worker 完成 / 巡检发现 idle）后必须主动评估：
+目标达成度 → 产品与架构健康（架构一致性、真实可用性、抽样重审、下一批改进任务；空队列也要
+给改进项或证据）→ 未达成拆下一批细粒度任务（不重复已完成任务）→ 有失败任务优先处置 → 已达成
+做产品级架构复审 + 门禁检查并请人类确认发布 → **不允许任务清空就静默等待**。
 
 ## Fine-grained tasks
 
@@ -314,11 +320,16 @@ hive_intervene action=remove card=old-task-1 reason="duplicate of auth-2; no uni
 Optional: `hive_intervene action=guide sessionId=<lastRun.sessionId> reason="..."` delivers
 one message to a live worker; the reopen reason remains the durable channel.
 
-## Architecture review (after every accepted task)
+## Architecture review (product level, every accepted task)
 
-Review done tasks in batches at the next patrol. Check: directory/module boundaries and
-dependency direction; naming and consistency with existing patterns; duplicated capabilities;
-error handling and edge cases; docs/ADR updates; tests covering key branches.
+**Acceptance is not done: "done" means the product is usable and consistent**, not "code
+committed and tests green". Review done tasks in batches at the next patrol. Check: directory/
+module boundaries and dependency direction; naming, reuse vs duplication; **real usability** —
+a user can complete the flow end-to-end (dead ends, missing states, confusing interaction);
+**conflicts with other delivered work** (duplicate capabilities, contradicting behavior,
+order-dependent breakage); **over-engineering** (abstractions/config/compat layers no current
+requirement needs); error handling and edge cases; architecture/conventions fit (ADR,
+CONVENTIONS, AGENTS.md); docs/ADR updates; tests covering key branches.
 
 ```bash
 hive_arch_review card=auth-1 verdict=reject findings=["src/auth/token.ts: extract the parser instead of duplicating it in login.ts", "add refresh-expiry branch to tests/auth.test.ts"]
@@ -328,6 +339,10 @@ hive_tasks action=add title="extract token parser into src/auth/token.ts" accept
 ```
 
 A reject must name the file and the change; "does not fit the architecture" is not a review.
+Never pass a task because "tests are green" — a pass asserts product usability and consistency.
+**Every ~5 done tasks do a whole-product review**: compare the delivered set with the goal,
+architecture and conventions, produce an ADR or an improvement list, and create the tasks for
+the gaps (state what was compared and the evidence).
 Three rejects of one class become a convention/ADR entry. The runner audits completeness:
 a done task with no `arch_review` past `archReviewGraceMs` (default 10 minutes) appears in
 your pending digest — review finished tasks in batches, never leave one unreviewed.
