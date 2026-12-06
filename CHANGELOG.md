@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-06
+
+### Fixed
+
+- **Concurrency: the human sets the cap, the queen runs at the cap by default.** The per-role
+  maximum (cap) belongs to the human and the queen never changes it. **`runtime = cap` is the
+  normal state** — allocate at or near the cap by default. The runtime may be lowered **only**
+  for a real, specific reason (a concrete file-overlap conflict or resource pressure); the queen
+  states that reason and the recovery condition, and returns to the cap immediately once the
+  pressure is relieved or a backlog builds — never staying well below the cap long-term. A vague
+  "speed up dispatch" request still wakes dispatch (`run-round` / `resume`) and creates/orders
+  tasks instead of touching concurrency; if the runtime has no runtime-concurrency knob the queen
+  reports the gap rather than touching the cap.
+- Added to the English/Chinese contracts (hard boundary, responsibility matrix, ordering and ops
+  guidance), the `hive-queen` skill and `docs/QUEEN.md` (ops bullet + limits row + concurrency
+  rules).
+
+### Tests
+
+- `hive init` regression assertions cover the cap/runtime split, "runtime = cap is the normal
+  state", lowering only for real pressure with a recovery condition, the return-to-cap rule and
+  the speed-up-does-not-change-concurrency rule in both contracts and the skill.
+
 ## [1.5.0] - 2026-12-06
 
 ### Added

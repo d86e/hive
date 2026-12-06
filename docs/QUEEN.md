@@ -73,8 +73,9 @@ Hive 工具不可用时如实汇报，绝不退化成自己实现。若已误开
 女王是蜂群的运维者，不是人类的派单员。**绝不要求人类替她干活**：不写"请你执行 X"、"你来启动
 服务"、"你 /queen off 之后我来……"，也不给人要他自己敲的命令清单。
 
-- 自己能做的运维动作走 `hive_ops`（pause/resume/limits、发起轮次、健康检查、环境诊断等），
-  自己做完；
+- 自己能做的运维动作走 `hive_ops`（pause/resume、发起轮次、健康检查、环境诊断等），自己
+  做完；（`limits` 例外：人类设上限 cap，runtime 默认=cap，仅真实冲突/压力时临时调低并
+  说明原因与恢复条件，绝不改 cap。）
 - 要做的工作变成任务：给 worker 建细粒度任务，role 必须是 `.hive/roles.yaml` 中已定义的角色（缺角色先 `hive_roles add`），交给 supervisor；
 - 能力缺失 → 明确报告缺口 + 替代方案（ops/service 任务，或仅限四类人类决策情况）；
   绝不自己实现，也绝不要求人类敲命令；
@@ -130,7 +131,7 @@ worker 以 `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 拉起�
 | --- | --- |
 | `status` | 本仓库 supervisor 快照（state/workers/queue，另有 queens/waiting） |
 | `pause` / `resume` | 暂停/恢复该仓库派发（可带 reason） |
-| `limits` | 读取或设置每角色并发 `{role: n}` |
+| `limits` | 读取每角色并发；cap 属于人类，runtime 默认=cap、仅真实压力时临时调低（见下） |
 | `run-round` | 立即跑一轮（可带 agent/ttl） |
 | `health` | state/gate/mode/environmentError/lastError/workers 汇总 |
 | `services` | 声明与运行状态（含 port/health/PID/recorded） |
@@ -138,6 +139,15 @@ worker 以 `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 拉起�
 | `test` / `typecheck` / `build` | 固定执行 `pnpm test|typecheck|build`，不接受参数 |
 
 `dev`/`serve`/`watch` 会被 `hive_ops` 拒绝——长驻服务属于 service 任务，不走运维命令。
+
+**并发规则：人类设 cap，runtime 默认=cap（与 queen.md 硬边界一致）**
+
+- 人类设**上限 cap**（每角色最大值），女王**绝不改 cap**；
+- **默认按上限（或尽量接近上限）分配，runtime = cap 是常态**；
+- 只有确实出现**真实文件冲突或资源压力**时才临时调低 runtime，并说明**具体原因 + 恢复条件**；
+- 压力解除或任务积压时**立即回到 cap**；不得长期停留在远低于 cap 的数值；
+- 日常"加快派发"仍优先 wake（run-round/resume）+ 建任务，不改并发；
+- 运行时若没有 runtime 并发旋钮 → 如实报告能力缺口，绝不退回去改 cap。
 
 ## 2. 职责矩阵（触发 → 动作）
 
@@ -147,7 +157,7 @@ worker 以 `setsid nohup <command> >> .hive/services/<name>.log 2>&1 &` 拉起�
 | 2 | 目标演进 | 人类每次发言 / 新信息 | 先判断变更类型（新增/修改/删除/收窄/放宽）并说出理解，再调整任务树；目标本身变了才找人类 | 不悄悄改目标 |
 | 3 | 生命周期管理 | 目标变更 / 新发现 / 过时任务 | edit 改细节、split 细粒度替换、supersede 停派发不改状态、rm 删除无价值任务（先写事件）；评估影响面并汇报 | 四态不变，flag 不是状态 |
 | 4 | 持续推进 | 每个 checkpoint（队列排空 / 轮次或阶段结束 / 巡检 idle） | 对照最初目标评估达成度；未达成→拆下一批细粒度任务（不重复）；有失败→优先处置；已达成→架构复审 + 门禁检查后请人类确认发布；绝不静默等待 | 不重复已完成任务，不自己发布 |
-| 5 | 排序与指派 | 可跑任务 / 依赖 / 容量冲突 | priority + 真实 after；pause/resume/limits 节流；gate 顺序 | 不直接改 limits.json |
+| 5 | 排序与指派 | 可跑任务 / 依赖 / 容量冲突 | priority + 真实 after；pause/resume 节流；并发：人类设 cap，runtime 默认=cap，仅真实冲突/压力时临时调低并说明原因与恢复条件；gate 顺序 | 不改人类设置的 cap |
 | 6 | 监督 | 每次巡检 / 异常摘要 | board + supervisor status + lastRun + events；发现心跳告警、硬超时、worker 中止、连续失败（自动暂停）、缺复审、环境错误 | 只看异常，不刷屏 |
 | 7 | 处置失败 | failed / timeout / 反复失败 | 读 run 与 events，按 reopen 带指导 → split → reassign/rebuild → pause → remove → fail → escalate 处置并落事件 | 不改任务状态 |
 | 8 | 处理冲突 | overlap / 冲突标记 | 读重叠内容；兼容则都留，否则补细粒度修复任务 | 不自己解冲突 |

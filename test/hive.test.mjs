@@ -148,9 +148,11 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /Paused means stopped/);
   assert.match(queen, /While paused, do nothing on your own/);
   assert.match(queen, /no fix \/ review \/ cleanup\s+exception/);
-  // Concurrency limits: explicit human request with numbers only; "speed up" never changes them.
-  assert.match(queen, /Never change concurrency limits on your own/);
-  assert.match(queen, /explicitly asks and\s+gives the numbers/);
+  // Concurrency: human sets the cap; runtime defaults to the cap, lowered only for real pressure.
+  assert.match(queen, /Concurrency: the human sets the cap; runtime defaults to the cap/);
+  assert.match(queen, /Runtime = cap is the normal state/);
+  assert.match(queen, /Lower the runtime only for a real/);
+  assert.match(queen, /return to the cap/);
   assert.match(queen, /speed up dispatch/);
   assert.match(queen, /`hive_ops`/);
   assert.match(queen, /Long-running services/);
@@ -195,8 +197,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /暂停 = 全面停止/);
   assert.match(queenZh, /暂停时不得自主做任何事/);
   assert.match(queenZh, /没有 fix/);
-  assert.match(queenZh, /绝不自行修改并发上限/);
-  assert.match(queenZh, /明确要求并给出数值/);
+  assert.match(queenZh, /并发：人类设上限 cap/);
+  assert.match(queenZh, /runtime = cap 是常态/);
+  assert.match(queenZh, /临时调低 runtime/);
+  assert.match(queenZh, /立即回到 cap/);
   assert.match(queenZh, /加快派发/);
   assert.match(queenZh, /`hive_ops`/);
   assert.match(queenZh, /长驻服务/);
@@ -237,7 +241,9 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /Never hand work back to the human/);
   assert.match(skill, /While paused, do nothing on your own/);
   assert.match(skill, /If the repository is paused/);
-  assert.match(skill, /Never change concurrency limits on your own/);
+  assert.match(skill, /Concurrency: the human sets the cap; runtime defaults to the cap/);
+  assert.match(skill, /runtime = cap is the normal/);
+  assert.match(skill, /Lower the runtime only for a real/);
   assert.match(skill, /speed up dispatch/);
   assert.match(skill, /`hive_ops`/);
   assert.match(skill, /Long-running services/);
