@@ -51,6 +51,10 @@ All notable changes to this project are documented here. The format follows
   non-empty paths, duplicate name and `--force`, preservation of unknown fields, JSON
   output, and the clear error outside a git repository.
 
+### Published
+
+- npm: `@d86e/hive@2.4.0` on 2026-12-08.
+
 ## [2.3.2] - 2026-12-08
 
 ### Documentation
