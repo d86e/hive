@@ -523,6 +523,25 @@ Running `--stealth` outside a git repository fails with exit 1, because there is
 
 ## Mode D — distributed: one hub, headless workers
 
+### Where one machine tops out
+
+Running one checkout on one machine has real ceilings — where they land depends on the machine
+and the project, so this is a list of kinds, not benchmark numbers:
+
+1. **CPU and memory** — parallel workers compete for the same cores and RAM.
+2. **Live sessions** — every agent session holds memory and model context; one machine has a
+   practical ceiling on how many run at once.
+3. **Token cost** — all agents draw on one budget, and longer context costs more per task.
+4. **One working directory** — several agents edit the same checkout: write collisions, guard
+   announcements, merge-on-commit pressure, and git's `index.lock`/ref CAS serialize writes.
+5. **Tests** — parallel tests on one machine fight over ports, databases and CPU, so results
+   turn flaky and timeouts increase.
+6. **Dependencies** — one `node_modules` and one pnpm store per checkout: installs and
+   upgrades are serial, and tasks that need different versions collide.
+7. **Growing records** — `.hive/events.jsonl` and run records keep growing, and reads amplify.
+
+### Model A: one hub, headless workers
+
 Model A is a hub + worker topology over plain SSH, with git refs as the only transport. No
 server, no daemon and **no heartbeat ref** — nodes are seen through their leases:
 
@@ -543,6 +562,23 @@ hive nodes list [--json]          # nodes derived from leases + board
   count come from the lease/board/task refs. Nothing has to run in the background.
 - Configuration is per repository in `.hive/sync.json`; a node name is refused while
   another node with that name is online. An unreachable remote is reported clearly.
+
+**How it eases each ceiling:** checkouts and node_modules stay per machine, so the
+`index.lock`/ref serialization and dependency-version collisions of item 4 and 6 stay local;
+CPU, memory and test runs (items 1, 2, 5) spread across machines with their own cores, ports
+and databases; the hub is the only writer of task definitions, so the task tree is not
+multi-writer; expired leases let the hub reopen claims left by a dead or unreachable worker.
+Run records (item 7) only grow per node, and nothing prunes them automatically.
+
+### What Model A does not fix
+
+- **Sync latency** — coordination is as fresh as the last `hive sync once` or loop interval,
+  not real time.
+- **The hub is a single point** — when it is unreachable, workers finish the current task and
+  then idle; no new claims are taken.
+- **The token budget stays shared** — one budget and the model's context limits apply across
+  all nodes; more machines do not buy a bigger context window.
+- **Record growth continues** — event and run files still accumulate on each node.
 
 Model B (federated queens) is a future direction only: it needs a multi-writer task tree
 (CRDT or elected leader), cross-node dependencies and a discovery protocol, so it is
