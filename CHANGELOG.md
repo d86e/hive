@@ -32,6 +32,10 @@ All notable changes to this project are documented here. The format follows
   skipped, the local guard hook, a clean `git status`, generated untracked files ignored via
   `git check-ignore`, the `.hive/` skill location, and the non-git exit code.
 
+### Published
+
+- npm: `@d86e/hive@1.6.0` on 2026-12-07.
+
 ## [1.5.1] - 2026-12-06
 
 ### Fixed
