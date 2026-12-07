@@ -158,13 +158,15 @@ The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's card vocabulary is
 - Switch off, value not authorized, or level unsupported: the worker inherits the parent's
   model/strength, the run record records the capability gap (`capabilityGap`,
   `capabilityStatus`, `capabilityGapReason`) and the task never fails; a host rejection is
-  retried once without hints.
+  retried once without hints. After dispatch the child's actual route is checked, and a
+  mismatch with the requested hints is recorded as the same kind of gap.
 - Subagents inherit the parent by default. When the parent thinks, a subagent can still be set
   `off`/`low` through the hints; explicit `none`/`off` never falls back to `low`.
 - The queen adjusts only her own strength with `hive_set_model(provider, model,
-  reasoningEffort)`: it takes effect on the next step — `max` before design/arbitration, `low`
-  for routine scheduling; she never changes a worker's strength and reports honestly when the
-  tool is unavailable.
+  reasoningEffort)`: the route and effort are validated against the live LLM runtime, non-queen
+  callers are rejected, and the change takes effect on the next step — `max` before
+  design/arbitration, `low` for routine scheduling; she never changes a worker's strength and
+  reports honestly when the tool is unavailable.
 
 ### What you can do
 
@@ -303,11 +305,12 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务卡词表是
   授权列表由宿主决定，runner 自己不维护列表。
 - 开关关闭、值未授权或级别不支持：worker 继承父级模型/强度，run record 记录能力缺口
   （`capabilityGap`、`capabilityStatus`、`capabilityGapReason`），任务绝不失败；宿主拒绝时
-  去掉提示重试一次。
+  去掉提示重试一次。派发后还会核对子会话的实际路由，与请求提示不符同样记为能力缺口。
 - 子代理默认继承父级。父级开启思考时，子代理仍可通过提示设成 `off`/`low`；显式
   `none`/`off` 绝不回退到 `low`。
-- 女王只用 `hive_set_model(provider, model, reasoningEffort)` 调自己：下一步生效——设计/仲裁前
-  `max`、日常调度 `low`；她绝不改 worker 的强度，工具不可用时如实报告。
+- 女王只用 `hive_set_model(provider, model, reasoningEffort)` 调自己：provider/模型/强度会先在
+  运行时校验，非女王调用会被拒绝，下一步生效——设计/仲裁前 `max`、日常调度 `low`；她绝不改
+  worker 的强度，工具不可用时如实报告。
 
 ### 用户可以做的
 
