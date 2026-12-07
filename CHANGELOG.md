@@ -8,13 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
-- Stealth mode is documented explicitly: it writes **only `.git/info/exclude`** (a local,
+- Stealth is documented as a feature, not a running mode: the README section is
+  `## Stealth install: use Hive in someone else's repository` (en + zh), states that mode A
+  and mode B both work, and says it writes **only `.git/info/exclude`** (a local,
   never-committed file), **never creates, edits or appends to `.gitignore`** — upstream
   ignore rules stay byte-identical — and **never modifies tracked files** (a tracked
-  `AGENTS.md` / `.claude/settings.json` is skipped and reported as `skipped`). README Mode C
-  (en + zh), SPEC §2 and the CHANGELOG now state this in those words.
-- README (en + zh): the distributed sections use **hub-and-spoke** and **federated mode** instead of plan labels (Mode D, the command table, Limits, SPEC §7 and `docs/DISTRIBUTED.md` are aligned).
-- README (en + zh): Mode D now opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency, hub single point, a still-shared token budget). No performance numbers are claimed.
+  `AGENTS.md` / `.claude/settings.json` is skipped and reported as `skipped`). SPEC §2 and
+  the CHANGELOG state the same.
+- README (en + zh): distributed work is documented as a capability, not a mode, in
+  `## Distributed capability: breaking the single-machine ceiling`. The section states that
+  mode A and mode B can both act as workers, lists the single-machine ceilings first, then
+  covers `### Hub-and-spoke` and `### Federated mode (future)`; the command table, Limits,
+  SPEC §7 and `docs/DISTRIBUTED.md` are aligned.
+- README (en + zh): the distributed capability section opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency, hub single point, a still-shared token budget). No performance numbers are claimed.
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and "Merge train" (`moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
 
 ## [2.0.3] - 2026-12-07

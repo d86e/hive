@@ -503,10 +503,11 @@ hive run --once --agent w1 --adapter claude
 
 **Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one task → `hive tasks ready` → `hive run --once --adapter claude`.
 
-## Stealth: someone else's repository
+## Stealth install: use Hive in someone else's repository
 
-`hive init --stealth` is a feature, not a third mode — it works in both mode A and mode B. It
-gives you the full local setup in a repository you do not own, with zero upstream pollution:
+`hive init --stealth` is a feature, not a running mode — it works the same in mode A (the
+resident swarm inside DSH) and mode B (Claude Code). It gives you the full local setup in a
+repository you do not own, with zero upstream pollution:
 
 - **Only `.git/info/exclude` is written.** It never creates, edits or appends to
   `.gitignore` — the upstream ignore rules stay byte-identical — and `git status` stays
@@ -521,10 +522,11 @@ gives you the full local setup in a repository you do not own, with zero upstrea
 Running `--stealth` outside a git repository fails with exit 1, because there is no
 `.git/info/exclude` to hold the local paths.
 
-## Distributed capability: beyond one machine
+## Distributed capability: breaking the single-machine ceiling
 
-Distributed is a capability, not a mode: it extends either mode past one machine. The current
-implementation is hub-and-spoke; federated mode is a future direction.
+Distributed work is a capability, not a mode: either mode can put workers on other machines —
+the resident swarm inside DSH (mode A) and Claude Code (mode B) can both act as workers. The
+current implementation is hub-and-spoke; federated mode is a future direction.
 
 ### Where one machine tops out
 
@@ -543,7 +545,7 @@ and the project, so this is a list of kinds, not benchmark numbers:
    upgrades are serial, and tasks that need different versions collide.
 7. **Growing records** — `.hive/events.jsonl` and run records keep growing, and reads amplify.
 
-### Hub-and-spoke: one hub, headless workers
+### Hub-and-spoke
 
 The hub-and-spoke model is a hub + worker topology over plain SSH, with git refs as the only
 transport. No
@@ -574,7 +576,7 @@ and databases; the hub is the only writer of task definitions, so the task tree 
 multi-writer; expired leases let the hub reopen claims left by a dead or unreachable worker.
 Run records (item 7) only grow per node, and nothing prunes them automatically.
 
-### What hub-and-spoke does not fix
+**What hub-and-spoke does not fix:**
 
 - **Sync latency** — coordination is as fresh as the last `hive sync once` or loop interval,
   not real time.
@@ -584,10 +586,13 @@ Run records (item 7) only grow per node, and nothing prunes them automatically.
   all nodes; more machines do not buy a bigger context window.
 - **Record growth continues** — event and run files still accumulate on each node.
 
-Federated mode (federated queens) is a future direction only: it needs a multi-writer task tree
-(CRDT or elected leader), cross-node dependencies and a discovery protocol, so it is
-strictly heavier than hub-and-spoke. The full design, including why it stays unimplemented, is in
-[docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
+### Federated mode (future)
+
+The federated mode (federated queens) is a future direction only: every node would run a
+queen, nodes would discover each other and agents would announce a claim before taking it. It
+needs a multi-writer task tree (CRDT or elected leader), cross-node dependencies and a
+discovery protocol, so it is strictly heavier than hub-and-spoke. The full design, including
+why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 
 ## Commands
 
