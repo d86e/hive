@@ -95,22 +95,24 @@ npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 —— 闭环在这里�
 
 写文件之前，`hive guard` 先把要碰的路径公告出去——`hive init` 把它装成
 `.claude/settings.json` 里的 Claude Code `PreToolUse` 钩子，工具调用永远不会被拦。两人各自
-提交时，`merge-on-commit` 在提交时做三方合并；真冲突带着标记和 `Merge-Conflict` id 一起
-提交，由后续提交解决。没有谁等谁，不会悄悄丢改动，并发不会因为排队下降，token 也不会花在
-等别人收工上。
+提交时，`merge-on-commit` 在提交时做三方合并；机械性冲突先自动回收（import 并集 + 仓库自带
+格式化器），只有仍冲突的部分才带着标记和 `Merge-Conflict` id 一起提交，由后续提交解决。没有
+谁等谁，不会悄悄丢改动，并发不会因为排队下降，token 也不会花在等别人收工上。
 
 > 验证：`hive init` 会把 `hive guard --from-stdin` 的 PreToolUse 钩子写进 `.claude/settings.json`。
 
 ### 机械性冲突自动回收
 
-会带着冲突标记落地的提交，只对**真正冲突的路径**做一次自动重试：冲突块两侧只有单行
-`import`、`export ... from` 或 `require` 时，用去重后的并集替换；随后用仓库自己已有的
-格式化器（prettier 或 eslint 配置）规范化两侧、重试三方合并。仍然冲突的部分保留标记，照旧以
-`Merge-Conflict:` 提交。
+底层仍是直接三方合并，变化在兜底：原本会带着冲突标记落地的提交，现在会先对**真正冲突的
+路径**自动重试一次，而不是立刻写标记。冲突块两侧只有单行 `import`、`export ... from` 或
+`require` 时，用去重后的并集替换；随后用仓库自己已有的格式化器（prettier 或 eslint 配置）
+规范化两侧、重试三方合并。完全回收的路径以干净结果提交并记为 `Merged-Stale`；只有仍然冲突
+的片段保留标记，照旧以 `Merge-Conflict:` 提交。
 
-不新增任何依赖——只有仓库自己装了格式化器才会调用；格式化器报错、崩溃或超时都 fail open
-（提交照常落地）。预算是单个冲突文件 5 秒、整轮 15 秒；设 `MOC_RENORMALIZE_DISABLE=1` 可跳过
-重试，没有冲突的路径永远不会被改写。
+限制：import 并集只处理单行语句——多行 import 留给人工；冲突块里只要还有其它代码就逐字节
+原样保留；没有冲突的路径永远不会被格式化或改写。不新增任何依赖——只有仓库自己装了格式化器
+才会调用；格式化器报错、崩溃或超时都 fail open（提交照常落地）。预算是单个冲突文件 5 秒、
+整轮 15 秒；设 `MOC_RENORMALIZE_DISABLE=1` 可跳过重试。
 
 ### 合并列车
 
@@ -160,7 +162,7 @@ reopen/review-of，以及只用自带 `node_modules` 的打包安装（不依赖
 | --- | --- |
 | 还剩什么？ | **hive-tasks** —— 一棵 git 树里的任务，带依赖、优先级和验收 |
 | 谁在做什么？ | **hive-consensus** —— 共享公告板加上集体记忆 |
-| 有没有人丢掉改动？ | **merge-on-commit** —— 提交时三方合并，冲突带着标记提交而不是阻塞 |
+| 有没有人丢掉改动？ | **merge-on-commit** —— 提交时三方合并，机械性冲突自动回收，真冲突带着标记提交而不是阻塞 |
 | 谁来起智能体？ | **hive-runner** —— 一轮：解冲突、领任务、起进程、心跳、验收、记账、退出 |
 | 现在在发生什么？ | **hive-panel** —— 同一批 ref 上的只读看板 |
 
@@ -330,7 +332,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 - **派发** —— `dsh-hive-runner`（常驻）或 `hive run --once`（手动）在有角色空位时取下一个 ready 任务；门禁阶段决定此刻能不能跑基础工作、`gate:group` 或 `gate:overall`。
 - **公告** —— 认领时把任务的 scope 路径与 `resource:` key 公告到 `hive-consensus` 公告板。公告永不阻塞：重叠只是信息。
 - **执行** —— `hive-runner` 拉起该角色的智能体，并按 TTL 的 60% 续约认领与公告；智能体照常提交。
-- **提交合并** —— `merge-on-commit` 钩子把基于旧版本的提交做三方合并；真冲突带着标记和冲突 id 一起提交。
+- **提交合并** —— `merge-on-commit` 钩子把基于旧版本的提交做三方合并，机械性冲突自动回收；只有仍冲突的部分才带着标记和冲突 id 一起提交。
 - **验收** —— 验收命令跑在提交的干净快照上；失败则任务记为 `failed`，附上命令输出。
 - **复审** —— 女王对每个已验收任务做架构与规范复审（`arch_review`）；reject 会 reopen 并补细粒度修复任务。
 - **组测试** —— 基础工作完成后跑 `gate:group` 集成测试任务。
@@ -343,7 +345,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 | --- | --- |
 | **任务** | 标题、角色、目标、范围、依赖、优先级、阶段链、验收命令、尝试次数与结果提交；`add` 必须带验收命令，除非是 `--draft`，而草稿永远不会被派发。ready 和 next 是算出来的，不存储。 |
 | **会过期的路径公告** | 认领时对任务上写明的每个路径——或 `resource:...` key——发一条带过期时间的公告。`hive claim` 和 `hive guard` 永远成功；同一路径上别人的公告以 `overlaps` 返回——是信息，不是红灯。多个智能体可以同时写同一个文件，提交时由 merge-on-commit 合并。公告过期后就不再被报告。 |
-| **合并安全的提交** | 并发提交在提交时三方合并。真冲突带着标记和冲突 id 提交，随后作为 `conflict/<id>` 处置项交给智能体解决。 |
+| **合并安全的提交** | 并发提交在提交时三方合并，机械性冲突自动回收。真冲突带着标记和冲突 id 提交，随后作为 `conflict/<id>` 处置项交给智能体解决。 |
 | **一轮执行** | 解冲突、领任务、起进程、按 TTL 的 60% 续约认领与公告、在 HEAD 快照上验收、记账、退出。 |
 | **会协调的女王** | 把目标拆成细粒度任务（一个任务 = 一个可独立验收的操作，验收命令必填，默认最多 50 个、0 = 不限），**随目标演进调整任务树（edit/split/supersede/rm，在已确认目标内自主决定）**，并负责排序节流、每 5 分钟巡检、卡住处置、架构复审、按门禁编排测试与汇报。她不写代码、不 commit。 |
 | **发版流水线，而不是一堆任务** | `gate:group` 与 `gate:overall` 测试任务按顺序派发：基础工作 → 模块集成测试 → 总体测试（冒烟、端到端、回归、性能、兼容、安全、文档）→ 全部全绿才允许发版。 |
@@ -427,7 +429,7 @@ dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 `hive init` 还会把 Claude Code 接进公告板。
 
 1. **`.claude/settings.json` 里的 PreToolUse 钩子。** 每次 `Write`/`Edit`/`MultiEdit` 之前，Claude Code 都会跑 `hive guard`；它公告这次要碰的路径，永远不阻塞工具调用。路径也被别人公告时，钩子打印一条 overlap 提示，模型照常干活——是信息，不是闸。
-2. **pre-commit 钩子只做公告，链在 merge-on-commit 前面。** hive 把 staged 路径公告到看板（一行输出，永远 exit 0），然后 merge-on-commit 把基于旧版本的改动三方合并进本次提交，而不是静默覆盖别人的修改。**不要用 `--no-verify` 绕过**：那会把两个钩子都跳掉。
+2. **pre-commit 钩子只做公告，链在 merge-on-commit 前面。** hive 把 staged 路径公告到看板（一行输出，永远 exit 0），然后 merge-on-commit 把基于旧版本的改动三方合并进本次提交（机械性 import/格式化冲突会先自动回收），而不是静默覆盖别人的修改。**不要用 `--no-verify` 绕过**：那会把两个钩子都跳掉。
 
 两种用法：
 
@@ -443,10 +445,10 @@ hive run --once --agent w1 --adapter claude
 
 **最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一个任务 → `hive tasks ready` → `hive run --once --adapter claude`。
 
-## 无痕安装：在别人的仓库里使用 Hive
+## 无痕运行：在别人的仓库里使用 Hive
 
-`hive init --stealth` 是一个功能，不是运行模式——模式 A（DSH 内常驻蜂群）和模式 B（Claude Code）
-都能用。它在一个不属于你的仓库里提供完整本地能力，上游零污染：
+`hive init --stealth` 在一个不属于你的仓库里提供完整本地能力，上游零污染。模式 A（DSH 内常驻
+蜂群）和模式 B（Claude Code）都能用：
 
 - **只写 `.git/info/exclude`。** 绝不创建、修改或追加 `.gitignore`——上游忽略规则逐字节
   不变——`git status` 保持干净；`.hive/`、`.claude/settings.local.json` 和本地 `AGENTS.md`
@@ -461,8 +463,8 @@ hive run --once --agent w1 --adapter claude
 
 ## 分布式能力：突破单机瓶颈
 
-分布式是一种能力，不是模式：模式 A（DSH 内常驻蜂群）和模式 B（Claude Code）都可以作为 worker
-在多台机器上运行。当前实现是中心星型模式，联邦模式是未来方向。
+分布式通过 SSH 把 worker 放到其他机器上：模式 A（DSH 内常驻蜂群）和模式 B（Claude Code）都
+可以作为 worker 运行。当前实现是中心星型模式，联邦模式是未来方向。
 
 ### 单机的真实上限
 

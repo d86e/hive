@@ -109,25 +109,31 @@ npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 — the loop closes here
 
 Before a write, `hive guard` announces the paths it is about to touch — `hive init` installs
 it as a Claude Code `PreToolUse` hook in `.claude/settings.json` — and the tool call is never
-blocked. When two writers commit, `merge-on-commit` three-way merges at commit time; a real
-conflict is committed with markers and a `Merge-Conflict` id for a follow-up commit. No agent
-waits for another, nothing is silently lost, and no tokens or parallelism are spent waiting for a turn.
+blocked. When two writers commit, `merge-on-commit` three-way merges at commit time; mechanical
+conflicts are recovered automatically first (import union plus the repository's own formatter),
+and only what still conflicts is committed with markers and a `Merge-Conflict` id for a
+follow-up commit. No agent waits for another, nothing is silently lost, and no tokens or
+parallelism are spent waiting for a turn.
 
 > Check it: `hive init` writes the `hive guard --from-stdin` PreToolUse hook to `.claude/settings.json`.
 
 ### Automatic recovery of mechanical conflicts
 
-A commit that would land with conflict markers gets one automated retry, only on the paths that
-actually conflicted: an import-only conflict hunk (single-line `import`, `export ... from`,
-`require`) is replaced by the deduplicated union of both sides; then the repository's own
-formatter (prettier or eslint config it already has) normalizes both sides and the three-way
-merge is retried. Anything still conflicting keeps its markers and is committed with
+The base is still a direct three-way merge. What changed is the fallback: when that merge would
+commit conflict markers, `merge-on-commit` now retries each conflicted path automatically
+instead of landing them immediately. An import-only conflict hunk (single-line `import`,
+`export ... from`, `require`) is replaced by the deduplicated union of both sides; then the
+repository's own formatter (prettier or eslint config it already has) normalizes both sides and
+the three-way merge is retried. A path that recovers fully commits clean and is recorded as
+`Merged-Stale`; only hunks that still conflict keep their markers and are committed with
 `Merge-Conflict:`.
 
-No dependency is added — a formatter is used only when the repository installed it — and a
-formatter error, crash or timeout fails open: the commit lands exactly as it would without the
-retry. Budgets are 5 s per conflicted file and 15 s for the whole pass; `MOC_RENORMALIZE_DISABLE=1`
-skips the retry, and paths that merged cleanly are never rewritten.
+Limits: only single-line imports are unioned — a multi-line import is left for a human — and a
+conflict hunk containing any other code is left byte for byte; paths that merged cleanly are never
+formatted or rewritten. No dependency is added — a formatter is used only when the repository
+installed it — and a formatter error, crash or timeout fails open: the commit lands exactly as it
+would without the retry. Budgets are 5 s per conflicted file and 15 s for the whole pass;
+`MOC_RENORMALIZE_DISABLE=1` skips the retry.
 
 > Check it: `merge-on-commit`'s README documents the retry under "Automatic recovery of mechanical conflicts".
 
@@ -184,7 +190,7 @@ install). Nothing is stubbed.
 | --- | --- |
 | What is left? | **hive-tasks** — tasks in one git tree, with dependencies, priority and acceptance |
 | Who is doing what? | **hive-consensus** — a shared announcement board plus collective memory |
-| Did anyone lose changes? | **merge-on-commit** — three-way merge at commit time, conflicts committed instead of blocking |
+| Did anyone lose changes? | **merge-on-commit** — three-way merge at commit time, mechanical conflicts recovered automatically, real conflicts committed instead of blocking |
 | Who starts the agents? | **hive-runner** — one round: triage, claim, spawn, heartbeat, verify, record, exit |
 | What is happening now? | **hive-panel** — a read-only board over the same refs |
 
@@ -360,7 +366,7 @@ task → dispatch → announcement → execution → commit merge → acceptance
 - **dispatch** — `dsh-hive-runner` (resident) or `hive run --once` (manual) picks the next ready task when a role slot is free; the gate phase decides whether base work, `gate:group` or `gate:overall` may run at all.
 - **announcement** — the claim announces the task's scope paths and `resource:` keys on the `hive-consensus` board. Announcements never block: an overlap is information.
 - **execution** — `hive-runner` starts the role's agent and renews the claim and the announcements at 60% of the TTL; the agent commits normally.
-- **commit merge** — the `merge-on-commit` hook three-way merges a commit written from an older version; a real conflict is committed with markers and a conflict id.
+- **commit merge** — the `merge-on-commit` hook three-way merges a commit written from an older version, recovers mechanical conflicts automatically, and commits only what still conflicts with markers and a conflict id.
 - **acceptance** — the acceptance command runs on a clean snapshot of the commit; a failure marks the task `failed` with the command output attached.
 - **review** — the queen reviews every accepted task against architecture and conventions (`arch_review`); a reject reopens it with fine-grained fix tasks.
 - **group tests** — `gate:group` integration tasks run once the base work is done.
@@ -373,7 +379,7 @@ task → dispatch → announcement → execution → commit merge → acceptance
 | --- | --- |
 | **Tasks** | title, role, goal, scope, dependencies, priority, stages, acceptance command, attempt count and result commit; `add` requires an acceptance command unless it is a `--draft`, and a draft is never dispatched. Ready and next are computed, never stored. |
 | **Expiring path announcements** | a claim announces every path — or `resource:...` key — the task names, with an expiry. `hive claim` and `hive guard` always succeed; another agent's announcement on the same path comes back as `overlaps` — information, not a stop sign. Several agents may write one file at once; merge-on-commit reconciles at commit time. An expired announcement simply stops being reported. |
-| **Merge-safe commits** | concurrent commits merge three ways at commit time. A real conflict is committed with markers and a conflict id, then picked up as a triage item (`conflict/<id>`) for an agent to resolve. |
+| **Merge-safe commits** | concurrent commits merge three ways at commit time; mechanical conflicts are recovered automatically, and a real conflict is committed with markers and a conflict id, then picked up as a triage item (`conflict/<id>`) for an agent to resolve. |
 | **One round of execution** | triage, take, spawn, renew the claim and announcements at 60% of the TTL, verify on a HEAD snapshot, record, exit. |
 | **A queen that coordinates** | plans fine-grained tasks (one independently verifiable operation each, acceptance mandatory, 50 by default, 0 = unlimited), **evolves the task tree as the goal changes (edit/split/supersede/rm, autonomously inside the confirmed goal)**, orders and throttles the swarm, patrols every 5 minutes, triages stuck tasks, reviews architecture, orchestrates group/overall test gates and reports. She never writes code or commits. |
 | **A release pipeline, not a pile of tasks** | `gate:group` and `gate:overall` test tasks are dispatched in order: base work → module integration → overall tests (smoke, e2e, regression, performance, compatibility, security, docs) → release only when every gate is green. |
@@ -487,7 +493,7 @@ the npm name.
 `hive init` also wires Claude Code into the board.
 
 1. **A PreToolUse hook in `.claude/settings.json`.** Before every `Write`/`Edit`/`MultiEdit`, Claude Code runs `hive guard`; it announces the paths and never blocks the tool call. When someone else has announced one of them, the hook prints an overlap hint and the model keeps working — information, not a gate.
-2. **The pre-commit hook is announce-only and chained in front of merge-on-commit.** hive announces the staged paths on the board (one line, always exit 0), then merge-on-commit three-way merges a stale edit into the commit instead of silently overwriting someone else's change. Never use `--no-verify`: it skips both hooks.
+2. **The pre-commit hook is announce-only and chained in front of merge-on-commit.** hive announces the staged paths on the board (one line, always exit 0), then merge-on-commit three-way merges a stale edit into the commit — recovering mechanical import/formatting conflicts automatically — instead of silently overwriting someone else's change. Never use `--no-verify`: it skips both hooks.
 
 Two ways to work:
 
@@ -503,11 +509,11 @@ hive run --once --agent w1 --adapter claude
 
 **Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one task → `hive tasks ready` → `hive run --once --adapter claude`.
 
-## Stealth install: use Hive in someone else's repository
+## Stealth: use Hive in someone else's repository
 
-`hive init --stealth` is a feature, not a running mode — it works the same in mode A (the
-resident swarm inside DSH) and mode B (Claude Code). It gives you the full local setup in a
-repository you do not own, with zero upstream pollution:
+`hive init --stealth` gives you the full local setup in a repository you do not own, with zero
+upstream pollution. It works in mode A (the resident swarm inside DSH) and mode B (Claude
+Code):
 
 - **Only `.git/info/exclude` is written.** It never creates, edits or appends to
   `.gitignore` — the upstream ignore rules stay byte-identical — and `git status` stays
@@ -524,9 +530,9 @@ Running `--stealth` outside a git repository fails with exit 1, because there is
 
 ## Distributed capability: breaking the single-machine ceiling
 
-Distributed work is a capability, not a mode: either mode can put workers on other machines —
-the resident swarm inside DSH (mode A) and Claude Code (mode B) can both act as workers. The
-current implementation is hub-and-spoke; federated mode is a future direction.
+Distributed work puts workers on other machines over plain SSH: the resident swarm inside DSH
+(mode A) and Claude Code (mode B) can both act as workers. The current implementation is
+hub-and-spoke; federated mode is a future direction.
 
 ### Where one machine tops out
 

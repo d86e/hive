@@ -8,14 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
-- Stealth is documented as a feature, not a running mode: the README section is
-  `## Stealth install: use Hive in someone else's repository` (en + zh), states that mode A
-  and mode B both work, and says it writes **only `.git/info/exclude`** (a local,
-  never-committed file), **never creates, edits or appends to `.gitignore`** — upstream
-  ignore rules stay byte-identical — and **never modifies tracked files** (a tracked
-  `AGENTS.md` / `.claude/settings.json` is skipped and reported as `skipped`). SPEC §2 and
-  the CHANGELOG state the same.
-- README (en + zh): distributed work is documented as a capability, not a mode, in
+- README (en + zh) and `merge-on-commit`'s README: conflict resolution is described as the
+  upgrade from a direct three-way merge to automatic recovery — import union plus the
+  repository's own formatter, then a `git merge-file` retry; a fully recovered commit is
+  recorded as `Merged-Stale`, and only remaining hunks keep `Merge-Conflict` markers. The
+  limits are explicit: single-line imports only, multi-line imports are left for a human, and
+  conflict-free paths are never formatted or rewritten.
+- Stealth is documented in the README section `## Stealth: use Hive in someone else's
+  repository` (en + zh) and SPEC §2: `hive init --stealth` works in mode A and mode B, and
+  writes **only `.git/info/exclude`** (a local, never-committed file), **never creates,
+  edits or appends to `.gitignore`** — upstream ignore rules stay byte-identical — and
+  **never modifies tracked files** (a tracked `AGENTS.md` / `.claude/settings.json` is
+  skipped and reported as `skipped`).
+- README (en + zh): distributed work is documented in
   `## Distributed capability: breaking the single-machine ceiling`. The section states that
   mode A and mode B can both act as workers, lists the single-machine ceilings first, then
   covers `### Hub-and-spoke` and `### Federated mode (future)`; the command table, Limits,
