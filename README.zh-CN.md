@@ -665,15 +665,19 @@ npm run test:e2e
 
 ## Token 纪律
 
-agent 每一轮都会重发不断增长的历史，所以 prompt token 随会话长度近似平方增长；工具输出与重复
-注入还会叠加。压曲线的手段：一个任务一个 worker、每张卡新会话、最多三条 scope 匹配的经验、
-公告只带增量、先定位再读、只输出补丁或结论、worker prompt 有字节上限，女王契约完整注入一次后
-换成 8,192 字符摘要。任务卡可带 `effort`（`none`/`off`/`low`/`medium`/`high`/`max`）与
-`model` 提示：契约让女王按复杂度选，worker 的 effort 默认 `low`，显式 `none`/`off` 会降低，
-只有显式 `high`/`max` 才会提高，不支持的级别降到最近支持的级别，绝不阻塞。用户可以：把任务
-拆小、把 scope 写准、要求定点读取、把长工作切成多张卡。
+agent 每一轮都会重发不断增长的历史，prompt token 随会话长度近似平方增长；工具输出与重复注入
+还会叠加。八条纪律压住曲线：一个任务一个 worker（done = stop）、先定位再读、只输出补丁/结论/
+命令、经验按 scope 取 top-3、公告增量、稳定 prompt 前缀、到阈值压缩、按复杂度选强度。
+DeepSeek 运行时暴露 `off`/`low`/`high`/`max`；Hive 的任务卡词表多出 `none`（读作 `off`）和
+`medium`（读作 `high`）。
 
-细节与剩余上界见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+模型与 effort 提示受能力门控：只有宿主「子智能体可选择自己的模型」开关打开、且值在其授权列表里
+才生效。否则——开关关闭、未授权或级别不支持——worker 继承父级，run record 记能力缺口，任务绝不
+失败。子代理默认继承父级；父级开思考时，子代理仍可设成 `off`/`low`。女王只用
+`hive_set_model(provider, model, reasoningEffort)` 调自己，下一步生效，工具不可用时如实说明。
+
+用户可以：把任务拆小、把 scope 写准、要求定点读取、把长工作切成多张卡。细节见
+[docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ## 刻意不做的事
 

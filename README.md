@@ -767,18 +767,24 @@ standalone checkout.
 
 ## Token discipline
 
-Every agent turn resends the growing conversation, so prompt tokens grow with the square of
-the session length; tool outputs and repeated injections add on top. The swarm keeps the curve
-down: one task per worker and a fresh session per card, at most three scope-matched lessons,
-delta-only announcements, locate-before-read, patch-or-conclusion output, a byte-capped worker
-prompt, and a queen contract injected in full once and replaced by an 8,192-character summary
-afterwards. A card can carry `effort` (`none`/`off`/`low`/`medium`/`high`/`max`) and `model`
-hints: the contracts tell the queen to pick by complexity, worker effort defaults to `low`,
-explicit `none`/`off` lowers it, only explicit `high`/`max` raises it, and an unsupported
-level downgrades to the nearest supported one, never blocking. To help, split tasks small,
-write precise scopes, ask for targeted reads and segment long work into several cards.
+Every agent turn resends the growing conversation, so prompt tokens grow with the square of the
+session length; tool outputs and repeated injections add on top. Eight disciplines keep the
+curve down: one task per worker (done = stop), locate-before-read, output only the patch,
+conclusion or commands, lessons by scope top-3, announcement deltas, a stable prompt prefix,
+compression at the threshold, and reasoning strength chosen by complexity. The DeepSeek runtime
+exposes `off`/`low`/`high`/`max`; Hive's card vocabulary adds `none` (read as `off`) and
+`medium` (read as `high`).
 
-Details and the remaining bounds: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Model and effort hints are capability-gated: they apply only when the host's "subagents may
+choose their own model" switch is on and the value is on its authorized list. Otherwise —
+switch off, unauthorized or unsupported — the worker inherits the parent, the run record carries
+a capability-gap marker, and the task never fails. Subagents inherit the parent by default;
+when the parent thinks, a subagent can still be set `off`/`low`. The queen adjusts only herself
+with `hive_set_model(provider, model, reasoningEffort)`, effective from the next step, and says
+so honestly when the tool is unavailable.
+
+To help: split tasks small, write precise scopes, ask for targeted reads, segment long work.
+Details: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Deliberately not built
 
