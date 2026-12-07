@@ -393,7 +393,7 @@ Five standalone CLIs, a standalone board, and two DSH plugins — eight reposito
 | `hive-consensus` | The shared state: the announcement board of who is writing what, presence, the advisory mode, lessons and verdicts, all in git refs. |
 | `hive-tasks` | The task DAG: tasks in one git tree with dependencies, priority, role, stage chains and acceptance commands; four states — pending, claimed, done, failed. |
 | `hive-runner` | One round of execution: triage, claim, spawn an agent, renew the claim and the announcements while it works, verify the commit snapshot, record, exit. |
-| `merge-on-commit` | Commit-time merging: the pre-commit hook three-way merges concurrent edits, recovers mechanical conflicts automatically, and commits a real conflict with markers and a `Merge-Conflict` id; `moc train --layer module` lands a branch one workspace package at a time. AST merge is deliberately not attempted ([why](https://github.com/d86e/merge-on-commit#why-not-ast-merge-yet)). |
+| `merge-on-commit` | Commit-time merging: a dirty check refuses staged conflict markers/whitespace and untracked junk first, then the pre-commit hook three-way merges concurrent edits, recovers mechanical conflicts automatically, and commits a real conflict with markers and a `Merge-Conflict` id; `moc train --layer module` lands a branch one workspace package at a time. AST merge is deliberately not attempted ([why](https://github.com/d86e/merge-on-commit#why-not-ast-merge-yet)). |
 | `hive-panel` | A standalone browser board over the same refs: four lanes in state-entry order, virtual scrolling, a task drawer with the last run — read-only, on your machine. |
 | `dsh-hive-runner` | The resident supervisor inside DSH: it takes rounds per repository, enforces gate order and per-role concurrency, and delivers one anomaly digest to the queen Session (a pending list when no queen is live). |
 | `dsh-hive-panel` | The Hive tab inside the DSH GUI: the same board, queen status, per-role concurrency settings and a jump to the worker conversation — writable when enabled. |
@@ -758,8 +758,11 @@ standalone checkout.
 - **Read-only cross-repo watches** — `.hive/watch.json` lets the DSH supervisor observe another
   repository's refs and, when a watched change lands behind a green gate, record a
   `cross_repo_change` event or create an adapter task; the watched repository is never written.
+- **Task-scope enforcement** — with `HIVE_TASK_ID` + `HIVE_TASK_SCOPE` exported (the runner does
+  this for workers), the pre-commit hook refuses staged paths outside the task scope (exit 1);
+  `.hive/` and `HIVE_SCOPE_ALLOW` are exempt, and missing/broken/disabled declarations fail open.
 
-`hive gc --list`, `hive lesson record|stale` and the watch format are documented in
+`hive gc --list`, `hive lesson record|stale`, scope enforcement and the watch format are documented in
 [docs/OPERATIONS.md](docs/OPERATIONS.md); the panels expose the archive action in Settings.
 
 ## Deliberately not built

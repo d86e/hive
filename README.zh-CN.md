@@ -349,7 +349,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 | `hive-consensus` | 共享状态：谁在写什么的公告板、在场、建议性 mode、经验与裁决，全部在 git refs 里。 |
 | `hive-tasks` | 任务 DAG：一棵 git 树里的任务，带依赖、优先级、角色、阶段链与验收命令；四个状态 pending / claimed / done / failed。 |
 | `hive-runner` | 执行一轮：解冲突、认领、拉起智能体、执行期间续约认领与公告、对提交快照验收、记账、退出。 |
-| `merge-on-commit` | 提交时合并：pre-commit 钩子对并发改动做三方合并，机械性冲突先自动回收；真冲突带着标记和 `Merge-Conflict` id 提交；`moc train --layer module` 按 workspace 包逐层落分支；AST merge 刻意暂不做（[原因](https://github.com/d86e/merge-on-commit#为什么暂不做-ast-merge)）。 |
+| `merge-on-commit` | 提交时合并：先做脏检查（冲突标记/空白/未跟踪垃圾）拦截，再对并发改动做三方合并，机械性冲突自动回收；真冲突带着标记和 `Merge-Conflict` id 提交；`moc train --layer module` 按 workspace 包逐层落分支；AST merge 刻意暂不做（[原因](https://github.com/d86e/merge-on-commit#为什么暂不做-ast-merge)）。 |
 | `hive-panel` | 同一批 ref 上的独立浏览器看板：四泳道按进入状态时间排序、虚拟滚动、任务详情里是最近一次执行——只读、只在本机。 |
 | `dsh-hive-runner` | DSH 里的常驻 supervisor：按仓库跑轮次、门禁顺序、按角色并发，把异常摘要投递给女王会话（没有活着的女王时进待处理列表）。 |
 | `dsh-hive-panel` | DSH GUI 里的 Hive 标签页：同一块看板、女王状态、按角色并发设置、跳到智能体会话——开启可写时可操作。 |
@@ -656,8 +656,11 @@ npm run test:e2e
   4 MiB）；有任务被 claimed 时拒绝。
 - **跨仓只读订阅** —— `.hive/watch.json` 让 DSH supervisor 观察另一个仓库的 ref；被观察的变更
   在 gate 变绿后落地时，记录 `cross_repo_change` 事件或创建适配任务；被观察仓库永远不会被写入。
+- **任务范围强制** —— 导出 `HIVE_TASK_ID` + `HIVE_TASK_SCOPE` 时（runner 会为 worker 导出），
+  pre-commit 钩子拒绝任务范围外的 staged 路径（exit 1）；`.hive/` 与 `HIVE_SCOPE_ALLOW` 放行，
+  声明缺失/损坏/被禁用时 fail open。
 
-`hive gc --list`、`hive lesson record|stale` 与 watch 格式见
+`hive gc --list`、`hive lesson record|stale`、scope 强制与 watch 格式见
 [docs/OPERATIONS.md](docs/OPERATIONS.md)；面板在设置里提供归档动作。
 
 ## 刻意不做的事

@@ -94,6 +94,26 @@ with the resolution and fills in the *same* conflict automatically the next time
 it complements, rather than replaces, merge-on-commit's mechanical recovery. `hive doctor`
 reports the rerere state.
 
+## Scope enforcement (opt-in)
+
+A worker can be held to its task scope at commit time. The runner exports
+`HIVE_TASK_ID` and `HIVE_TASK_SCOPE` (a JSON array of repository-relative paths or
+patterns); the pre-commit hook matches every staged path and refuses out-of-scope commits
+with exit 1, printing the task id, the offending paths, the declared scope and a suggestion
+(unstage them, or ask the queen to widen the task). See the
+[hive-consensus README](https://github.com/d86e/hive-consensus#readme).
+
+- Patterns are dependency-free: a plain entry is a directory prefix (`src` covers
+  `src/a.ts` and `src/a/b.ts`), `*` stays inside one segment, `**` crosses segments, `?` is
+  one character; `.` means everything, and `./`/absolute prefixes are normalized.
+- `.hive/` is always allowed; `HIVE_SCOPE_ALLOW` adds exceptions (JSON array or comma list,
+  globs allowed).
+- Fail-open by design: no `HIVE_TASK_ID` (humans and the queen), an empty or unparsable
+  scope, a non-array scope, `HIVE_SCOPE_ENFORCE=0`, or any internal error skips the check.
+- It runs in the same pre-commit chain as merge-on-commit's dirty check and three-way
+  merge; the installed shim propagates only the scope refusal (exit 1) and keeps every
+  other failure fail-open.
+
 ---
 
 # 日常运维
@@ -176,3 +196,18 @@ reports the rerere state.
 `rerere.autoupdate` 刻意不设，复用结果不会被悄悄 stage）。rerere 记录每条冲突路径的
 pre-image/post-image 指纹与解法，下次出现**同一处**冲突时自动填回；它补充而非替代
 merge-on-commit 的机械回收。`hive doctor` 会报告 rerere 状态。
+
+## 任务范围强制（opt-in）
+
+worker 可以在提交时被限制在任务范围内：runner 导出 `HIVE_TASK_ID` 与
+`HIVE_TASK_SCOPE`（仓库相对路径/模式的 JSON 数组），pre-commit 钩子对每个 staged 路径做匹配，
+越界就以 exit 1 拒绝提交，并打印任务 id、越界路径、声明的范围与建议（unstage 这些文件，或请
+女王扩大任务范围）。实现见 [hive-consensus README](https://github.com/d86e/hive-consensus#readme)。
+
+- 纯 JS 匹配、零依赖：普通条目是目录前缀（`src` 覆盖 `src/a.ts` 与 `src/a/b.ts`），`*`
+  只在单段内，`**` 跨段，`?` 匹配一个字符；`.` 表示全部，`./` 与绝对前缀会被归一化。
+- `.hive/` 永远放行；`HIVE_SCOPE_ALLOW` 追加例外（JSON 数组或逗号列表，支持 glob）。
+- 设计上 fail open：没有 `HIVE_TASK_ID`（人或女王）、范围为空的/不可解析的/非数组、
+  `HIVE_SCOPE_ENFORCE=0`，或任何内部错误，都会跳过检查。
+- 它与 merge-on-commit 的脏检查、三方合并处在同一条 pre-commit 链上；安装的 shim 只传递
+  scope 拒绝这一个 exit 1，其它失败保持 fail open。
