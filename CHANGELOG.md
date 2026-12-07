@@ -51,6 +51,10 @@ All notable changes to this project are documented here. The format follows
   ejecting only the failing batch, with the recommended workflow.
 - Documents why an AST merge is not attempted yet (semantic-preserving renames and
   formatting would need parser-level equivalence); no code or behavior change.
+### Published
+
+- npm: `@d86e/hive@2.0.5` on 2026-12-07.
+
 ## [2.0.4] - 2026-12-07
 
 ### Documentation
