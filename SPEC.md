@@ -126,7 +126,7 @@ are tried before PATH so a stale global command cannot shadow the versions npx i
 Checks: git repository, HEAD, the four binaries, the task ref, roles.yaml, the pre-commit
 hook and the `hive guard` PreToolUse hook. Exit 1 when any check warns.
 
-## 7. sync (distributed, Model A)
+## 7. sync (distributed, hub-and-spoke)
 
 ```
 hive sync init --role hub|worker --remote <ssh> [--name NAME]
@@ -146,7 +146,7 @@ given interval (no daemon).
 least one of its leases is unexpired; there is no heartbeat ref, and current task / last
 activity / running count are computed from `refs/hive/v1/lease`,
 `refs/hive/v1/board` and `refs/hive/v1/tasks`. Exit 2 for argument errors and push rejection,
-1 outside git, without config, or when the remote is unreachable. Model B (federated
+1 outside git, without config, or when the remote is unreachable. Federated mode (federated
 queens) is not implemented; see docs/DISTRIBUTED.md §11.
 
 ## 8. Non-goals

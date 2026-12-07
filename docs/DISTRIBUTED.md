@@ -1,6 +1,6 @@
 # Distributed Hive (hive sync) — design
 
-Status: draft. Scope: **Model A (hub + headless workers)**. Model B is recorded at the end as a future direction.
+Status: draft. Scope: **hub-and-spoke (one hub + headless workers)**. Federated mode is recorded at the end as a future direction.
 
 ## 1. Goals and non-goals
 
@@ -90,6 +90,6 @@ hive sync once is also what the runner calls before each dispatch round. sync lo
 - The panel shows the same list.
 - Queen contract: workers on other nodes follow the same lease/announcement rules; work is assigned only through the task tree, never by messaging nodes.
 
-## 11. Model B (future, not implemented)
+## 11. Federated mode (future, not implemented)
 
 Federated queens: every node runs a queen, nodes discover each other after connecting to one, agents announce a claim before taking it. Requires a multi-writer task tree (CRDT or elected leader), cross-node dependencies and a discovery protocol. Strictly heavier; recorded as future only.

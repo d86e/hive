@@ -540,9 +540,10 @@ and the project, so this is a list of kinds, not benchmark numbers:
    upgrades are serial, and tasks that need different versions collide.
 7. **Growing records** — `.hive/events.jsonl` and run records keep growing, and reads amplify.
 
-### Model A: one hub, headless workers
+### Hub-and-spoke: one hub, headless workers
 
-Model A is a hub + worker topology over plain SSH, with git refs as the only transport. No
+The hub-and-spoke model is a hub + worker topology over plain SSH, with git refs as the only
+transport. No
 server, no daemon and **no heartbeat ref** — nodes are seen through their leases:
 
 ```bash
@@ -570,7 +571,7 @@ and databases; the hub is the only writer of task definitions, so the task tree 
 multi-writer; expired leases let the hub reopen claims left by a dead or unreachable worker.
 Run records (item 7) only grow per node, and nothing prunes them automatically.
 
-### What Model A does not fix
+### What hub-and-spoke does not fix
 
 - **Sync latency** — coordination is as fresh as the last `hive sync once` or loop interval,
   not real time.
@@ -580,9 +581,9 @@ Run records (item 7) only grow per node, and nothing prunes them automatically.
   all nodes; more machines do not buy a bigger context window.
 - **Record growth continues** — event and run files still accumulate on each node.
 
-Model B (federated queens) is a future direction only: it needs a multi-writer task tree
+Federated mode (federated queens) is a future direction only: it needs a multi-writer task tree
 (CRDT or elected leader), cross-node dependencies and a discovery protocol, so it is
-strictly heavier than Model A. The full design, including why it stays unimplemented, is in
+strictly heavier than hub-and-spoke. The full design, including why it stays unimplemented, is in
 [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 
 ## Commands
@@ -591,7 +592,7 @@ strictly heavier than Model A. The full design, including why it stays unimpleme
 | --- | --- |
 | `hive init [--force] [--stealth]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins; `--stealth` keeps everything untracked (local-only) |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
-| `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (Model A) |
+| `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (hub-and-spoke) |
 | `hive nodes list [--json]` | nodes derived from unexpired leases and the board |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
@@ -694,10 +695,10 @@ standalone checkout.
 
 ## Limits
 
-- Single repository per swarm: Model A adds remote workers over SSH, but the task tree stays
+- Single repository per swarm: hub-and-spoke adds remote workers over SSH, but the task tree stays
   single-writer (the hub); refs are local until you push them.
-- Distributed sync is Model A only: remote claim CAS/retry, run-result sync and the
-  federated Model B (multi-writer task tree, discovery) are documented next phases, not
+- Distributed sync implements hub-and-spoke only: remote claim CAS/retry, run-result sync and
+  federated mode (multi-writer task tree, discovery) are documented next phases, not
   implemented. Presence is lease-derived — there is no heartbeat service.
 - Announcements are advisory: hive-consensus installs no gate at all — only an announce-only pre-commit hook — and hooks can be bypassed (`--no-verify`).
 - The runner is not a scheduler: it never decides *when* to work, only *how* one round proceeds.

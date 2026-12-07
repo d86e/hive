@@ -474,9 +474,9 @@ hive run --once --agent w1 --adapter claude
    版本的任务会互相打架。
 7. **记录持续增长** —— `.hive/events.jsonl` 与运行记录不断变大，读取有放大效应。
 
-### 方案 A：一个 hub + 无头 worker
+### 中心星型模式：一个 hub + 无头 worker
 
-Model A 是「hub + worker」拓扑：只用 SSH 和 git refs 传输，没有服务端、没有守护进程，也
+中心星型模式（hub-and-spoke）是「hub + worker」拓扑：只用 SSH 和 git refs 传输，没有服务端、没有守护进程，也
 **没有心跳 ref**——节点通过租约被看见：
 
 ```bash
@@ -501,7 +501,7 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 定义的唯一写者，任务树不是多写者；租约过期后 hub 会回收死掉或失联 worker 留下的认领。运行记录
 （第 7 条）只在各节点增长，没有任何东西会自动清理。
 
-### 方案 A 不解决什么
+### 中心星型模式不解决什么
 
 - **同步延迟** —— 协调的新鲜度取决于上一次 `hive sync once` 或 loop 间隔，不是实时。
 - **hub 是单点** —— 连不上 hub 时，worker 跑完当前任务就空闲，不会认领新任务。
@@ -509,8 +509,8 @@ hive nodes list [--json]          # 从 lease + board 推导节点
   上下文窗口。
 - **记录仍会增长** —— 每个节点的事件与运行文件继续累积。
 
-Model B（联邦女王）只是远期方向：它需要多写者任务树（CRDT 或选主）、跨节点依赖和节点发现
-协议，严格来说比 Model A 更重。完整设计（包括为何暂不实现）见
+联邦模式（federated queens）只是远期方向：它需要多写者任务树（CRDT 或选主）、跨节点依赖和节点发现
+协议，严格来说比中心星型模式更重。完整设计（包括为何暂不实现）见
 [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md)。
 
 ## 命令
@@ -519,7 +519,7 @@ Model B（联邦女王）只是远期方向：它需要多写者任务树（CRDT
 | --- | --- |
 | `hive init [--force] [--stealth]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色；`--stealth` 无痕本地安装，不污染上游 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
-| `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（Model A） |
+| `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（中心星型模式） |
 | `hive nodes list [--json]` | 从未过期租约与看板推导节点 |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
@@ -611,8 +611,8 @@ npm run test:e2e
 
 ## 限制
 
-- 每个蜂群一个仓库：Model A 通过 SSH 加远端 worker，但任务树仍是单写者（hub）；ref 在你 push 之前都是本地的。
-- 分布式同步只实现 Model A：远端认领 CAS/重试、运行结果同步，以及联邦的 Model B（多写者任务树、节点发现）都只是文档里的下一阶段；在线状态由租约推导，没有心跳服务。
+- 每个蜂群一个仓库：中心星型模式（hub-and-spoke）通过 SSH 加远端 worker，但任务树仍是单写者（hub）；ref 在你 push 之前都是本地的。
+- 分布式同步只实现中心星型模式：远端认领 CAS/重试、运行结果同步，以及联邦模式（federated，多写者任务树、节点发现）都只是文档里的下一阶段；在线状态由租约推导，没有心跳服务。
 - 公告只是提示：hive-consensus 不装任何闸门，只装一个只做公告的 pre-commit 钩子，而钩子可以被绕过（`--no-verify`）。
 - 执行器不是调度器：它不决定"什么时候干"，只决定"这一轮怎么干"。
 - 经验只有文本；检索靠路径和子串。
