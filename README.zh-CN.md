@@ -114,19 +114,33 @@ npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 —— 闭环在这里�
 才会调用；格式化器报错、崩溃或超时都 fail open（提交照常落地）。预算是单个冲突文件 5 秒、
 整轮 15 秒；设 `MOC_RENORMALIZE_DISABLE=1` 可跳过重试。
 
-### 合并列车
+### 分层合并列车（按模块局部验收）
 
-`moc train --onto <ref> --range <a..b>` 在临时 worktree 里逐个提交重放（cherry-pick），每落一个
-就跑受影响的测试，只把通过的部分快进到目标分支：
+`moc train --onto <ref> --range <a..b>` 在临时 worktree 里重放分支，只把通过验收的部分快进
+到目标分支。默认分层是 `module`：仓库是 pnpm workspace（`pnpm-workspace.yaml` + 各包的
+`package.json` name）时，提交在重放前先按 workspace 包分组。
+
+- 连续修改同一个包的提交归为一个 batch：整批先 cherry-pick，然后只跑该包的
+  `pnpm --filter <pkg>... test`（`...` 后缀同时覆盖其 dependents）。整批通过才作为一个整体
+  落地；整批失败则作为整体回滚，**不会拖累其它 batch**，报告会写明 batch 的包名与最后失败的
+  提交。`--test "<command>"` 可覆盖每批测试命令。
+- 同时改动**多个包**的提交按跨包保守处理：单独成为一个 batch，并测试所有涉及的包
+  （`pnpm --filter a... --filter b... test`），绝不会被悄悄归到某一个包。
+- 不属于任何 workspace 包的提交（根 README、共享配置）成为 `(root)` batch：正常重放，但测试
+  明确标注 `skipped: no workspace package`——对它跑任何包测试都没有意义。
+- `--layer auto` 表示"有可用 workspace 就用 module，否则 commit"；`--layer module` 在没有
+  可用 workspace 时回退到 `--layer commit`，报告里会有 `note:`；`--layer commit` 保持原来的
+  逐提交行为。
 
 ```bash
-moc train --onto main --range main..feature --test "pnpm --filter ...[HEAD] test"
+moc train --onto main --range main..feature                  # 默认 layer: module
+moc train --onto main --range main..feature --layer commit   # 退回逐提交
 # 别名：moc merge-train ...
 ```
 
-冲突或测试失败的提交会被 eject——它的内容一个都不落地——列车继续下一个；区间里的 merge 提交
-直接跳过。默认测试命令是 `pnpm --filter "...[<parent>]" test`（pnpm 不存在时测试标记为跳过并
-如实报告）。限制：`--onto` 必须是本地分支；测试前不会尝试安装依赖；列车只做快进，从不 push。
+汇总按 batch 计数（`merged N batches, ejected M batches, ...`），每行都带包名，因此失败只
+归因到某一层，而不是整趟列车。既有限制不变：`--onto` 必须是本地分支；区间里的 merge 提交会
+被跳过；测试前不会尝试安装依赖；列车只做快进，从不 push。
 
 ### 为什么暂不做语义感知合并（AST merge）
 
@@ -137,7 +151,7 @@ moc train --onto main --range main..feature --test "pnpm --filter ...[HEAD] test
 版本维护成本，而钩子刻意保持零依赖。
 
 因此当前只回收「可证明安全」的机械冲突：单行 import/require 并集、用仓库自带 formatter
-重新规范化、按模块分批验收的合并列车，以及作为兜底的冲突标记。钩子从不猜测意图，误合风险
+重新规范化、按模块分批验收的分层合并列车，以及作为兜底的冲突标记。钩子从不猜测意图，误合风险
 接近零。
 
 ### 两种模式，同一仓库

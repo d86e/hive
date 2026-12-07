@@ -9,12 +9,19 @@ All notable changes to this project are documented here. The format follows
 ### Documentation
 
 - README (en + zh): a new "Why not semantic-aware merging (AST merge) yet" subsection after the
-  merge train says why a real AST merge is research-grade (unreliable function-body intent,
-  silent semantic errors, lossless CST + reprinting, per-language coverage, pre-commit latency,
-  parser dependency maintenance), and states the current choice: import union + repository
-  formatter renormalization + the merge train + conflict markers as the fallback, recovering
-  only provably safe mechanical conflicts so mis-merge risk stays near zero. No performance
-  numbers are claimed.
+  layered merge train says why a real AST merge is research-grade (unreliable function-body
+  intent, silent semantic errors, lossless CST + reprinting, per-language coverage, pre-commit
+  latency, parser dependency maintenance), and states the current choice: import union +
+  repository formatter renormalization + the layered merge train + conflict markers as the
+  fallback, recovering only provably safe mechanical conflicts so mis-merge risk stays near
+  zero. No performance numbers are claimed.
+- README (en + zh): the merge train section is upgraded to "Layered merge train": in a pnpm
+  workspace (`pnpm-workspace.yaml` plus package names) `--layer module` is the default, commits
+  are grouped by workspace package, each batch is cherry-picked and only its package is tested
+  with `pnpm --filter <pkg>... test`, and a failing batch is rolled back as a unit without
+  touching the other batches. Cross-package commits are their own conservative batch, root-only
+  commits become a `(root)` batch whose tests are reported as skipped, and `--layer commit`
+  keeps the original per-commit behavior. Existing limits are unchanged.
 - README (en + zh) and `merge-on-commit`'s README: conflict resolution is described as the
   upgrade from a direct three-way merge to automatic recovery — import union plus the
   repository's own formatter, then a `git merge-file` retry; a fully recovered commit is
@@ -33,7 +40,7 @@ All notable changes to this project are documented here. The format follows
   covers `### Hub-and-spoke` and `### Federated mode (future)`; the command table, Limits,
   SPEC §7 and `docs/DISTRIBUTED.md` are aligned.
 - README (en + zh): the distributed capability section opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency and the hub as a single point); worker token cost is per node — each node configures its own model, provider, key and context window — and only the queen's own model context applies to her. No performance numbers are claimed.
-- README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and "Merge train" (`moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
+- README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and the merge train (now the "Layered merge train": `moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
 
 ## [2.0.4] - 2026-12-07
 

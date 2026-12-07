@@ -137,21 +137,39 @@ would without the retry. Budgets are 5 s per conflicted file and 15 s for the wh
 
 > Check it: `merge-on-commit`'s README documents the retry under "Automatic recovery of mechanical conflicts".
 
-### Merge train
+### Layered merge train
 
-`moc train --onto <ref> --range <a..b>` replays a branch commit by commit (cherry-picks) in a
-temporary worktree, runs the affected tests after each one, and fast-forwards only what passes:
+`moc train --onto <ref> --range <a..b>` replays a branch in a temporary worktree and
+fast-forwards only what passes. The default layer is `module`: in a pnpm workspace
+(`pnpm-workspace.yaml` plus each package's `package.json` name), commits are grouped by
+workspace package before they are replayed.
+
+- Consecutive commits that touch the same package form one batch: the whole batch is
+  cherry-picked, then only that package is tested with `pnpm --filter <pkg>... test` (the
+  `...` suffix also covers its dependents). A passing batch lands as a unit; a failing batch is
+  rolled back as a unit without touching the other batches, and the report names the package and
+  the last failing commit. `--test "<command>"` overrides the per-batch command.
+- A commit that touches **several** packages is handled conservatively as its own batch and every
+  touched package is tested (`pnpm --filter a... --filter b... test`); it is never silently folded
+  into one of the packages.
+- A commit outside every workspace package (root README, shared config) becomes a `(root)`
+  batch: it is replayed normally, but its tests are reported as `skipped: no workspace
+  package` — no package test would be meaningful for it.
+- `--layer auto` means "module when a usable workspace exists, commit otherwise";
+  `--layer module` without a usable workspace falls back to `--layer commit` with a `note:` in
+  the report; `--layer commit` is the original per-commit behavior.
 
 ```bash
-moc train --onto main --range main..feature --test "pnpm --filter ...[HEAD] test"
+moc train --onto main --range main..feature                  # layer: module by default
+moc train --onto main --range main..feature --layer commit   # one commit at a time
 # alias: moc merge-train ...
 ```
 
-A commit that conflicts or fails its tests is ejected — nothing from it lands — and the train
-continues with the next one; merge commits in the range are skipped. The default test command is
-`pnpm --filter "...[<parent>]" test` (tests are skipped and reported when pnpm is missing).
-Limits: `--onto` must name a local branch, no dependency install is attempted before the tests,
-and the train only fast-forwards — it never pushes.
+Result summaries are counted in batches (`merged N batches, ejected M batches, ...`) and every
+line names the packages involved, so a failure is attributed to one layer instead of the whole
+train. Existing limits: `--onto` must name a local branch, merge commits in the range are
+skipped, no dependency install is attempted before the tests, and the train only fast-forwards —
+it never pushes.
 
 ### Why not semantic-aware merging (AST merge) yet
 
@@ -164,9 +182,9 @@ staged file would slow down every commit. And a parser stack (tree-sitter or Bab
 dependencies and version maintenance the hook deliberately avoids.
 
 The current design therefore recovers only conflicts that can be proven safe mechanically:
-single-line import/require union, renormalization with the repository's own formatter, the merge
-train that lands branch work in verified batches, and committed conflict markers as the
-fallback. The hook never guesses at intent, so mis-merge risk stays near zero.
+single-line import/require union, renormalization with the repository's own formatter, the
+layered merge train that lands branch work module by module in verified batches, and committed
+conflict markers as the fallback. The hook never guesses at intent, so mis-merge risk stays near zero.
 
 ### Two modes, one repository
 
