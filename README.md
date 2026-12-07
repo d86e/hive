@@ -521,12 +521,42 @@ zero upstream pollution:
 Running `--stealth` outside a git repository fails with exit 1, because there is no
 `.git/info/exclude` to hold the local paths.
 
+## Mode D — distributed: one hub, headless workers
+
+Model A is a hub + worker topology over plain SSH, with git refs as the only transport. No
+server, no daemon and **no heartbeat ref** — nodes are seen through their leases:
+
+```bash
+hive sync init --role hub    --remote git@host:/srv/hive/panel.git --name m1
+hive sync init --role worker --remote git@host:/srv/hive/panel.git --name m2
+hive sync once                    # fetch remote hive refs, push local ones with CAS
+hive sync loop --interval 30      # optional foreground loop; Ctrl-C stops it (no daemon)
+hive nodes list [--json]          # nodes derived from leases + board
+```
+
+- The hub is the only writer of task definitions (`refs/hive/v1/tasks`, `mode`). Workers
+  fetch those and push `lease`, `board` and `runs/*` refs.
+- Every push is a `--force-with-lease` compare-and-swap against the freshly fetched remote
+  value; a rejection exits 2 and tells you to re-read with `hive sync once`.
+- `hive nodes list` derives nodes from `refs/hive/v1/lease` (and `board`): a node is
+  **online while it holds an unexpired lease**. Current task, last activity and the running
+  count come from the lease/board/task refs. Nothing has to run in the background.
+- Configuration is per repository in `.hive/sync.json`; a node name is refused while
+  another node with that name is online. An unreachable remote is reported clearly.
+
+Model B (federated queens) is a future direction only: it needs a multi-writer task tree
+(CRDT or elected leader), cross-node dependencies and a discovery protocol, so it is
+strictly heavier than Model A. The full design, including why it stays unimplemented, is in
+[docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
+
 ## Commands
 
 | Command | Goes to |
 | --- | --- |
 | `hive init [--force] [--stealth]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins; `--stealth` keeps everything untracked (local-only) |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
+| `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (Model A) |
+| `hive nodes list [--json]` | nodes derived from unexpired leases and the board |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
@@ -628,7 +658,11 @@ standalone checkout.
 
 ## Limits
 
-- Single machine, single repository; refs are local until you push them.
+- Single repository per swarm: Model A adds remote workers over SSH, but the task tree stays
+  single-writer (the hub); refs are local until you push them.
+- Distributed sync is Model A only: remote claim CAS/retry, run-result sync and the
+  federated Model B (multi-writer task tree, discovery) are documented next phases, not
+  implemented. Presence is lease-derived — there is no heartbeat service.
 - Announcements are advisory: hive-consensus installs no gate at all — only an announce-only pre-commit hook — and hooks can be bypassed (`--no-verify`).
 - The runner is not a scheduler: it never decides *when* to work, only *how* one round proceeds.
 - Text lessons only; retrieval is by path and substring.

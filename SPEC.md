@@ -126,7 +126,30 @@ are tried before PATH so a stale global command cannot shadow the versions npx i
 Checks: git repository, HEAD, the four binaries, the task ref, roles.yaml, the pre-commit
 hook and the `hive guard` PreToolUse hook. Exit 1 when any check warns.
 
-## 7. Non-goals
+## 7. sync (distributed, Model A)
+
+```
+hive sync init --role hub|worker --remote <ssh> [--name NAME]
+hive sync once
+hive sync loop [--interval SECONDS]
+hive nodes list [--json]
+```
+
+Configuration is `.hive/sync.json` (`v`, `role`, `remote`, `name`). `sync once` fetches
+`refs/hive/v1/*` from the remote into `refs/hive/sync/remote/*`, pushes local refs with
+`--force-with-lease=<ref>:<fetched sha>` (a rejected push exits 2 with a re-read hint), and
+adopts refs it did not push. The hub is the only writer of task definitions (`tasks`,
+`mode`); a worker never pushes those. `sync loop` repeats `once` in the foreground at the
+given interval (no daemon).
+
+`hive nodes list` derives node presence from leases and the board: a node is online while at
+least one of its leases is unexpired; there is no heartbeat ref, and current task / last
+activity / running count are computed from `refs/hive/v1/lease`,
+`refs/hive/v1/board` and `refs/hive/v1/tasks`. Exit 2 for argument errors and push rejection,
+1 outside git, without config, or when the remote is unreachable. Model B (federated
+queens) is not implemented; see docs/DISTRIBUTED.md §11.
+
+## 8. Non-goals
 
 - No state, no database, no daemon.
 - No reimplementation of the underlying commands.

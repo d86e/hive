@@ -22,7 +22,7 @@ export function spawnInherit(command, args, { cwd } = {}) {
   });
 }
 
-export function capture(command, args, { cwd } = {}) {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", env: process.env });
-  return { code: result.status, stdout: result.stdout || "", stderr: result.stderr || "" };
+export function capture(command, args, { cwd, input } = {}) {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", env: process.env, input });
+  return { code: result.status === null ? 1 : result.status, stdout: result.stdout || "", stderr: result.stderr || "" };
 }

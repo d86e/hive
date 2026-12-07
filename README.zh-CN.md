@@ -457,12 +457,40 @@ hive run --once --agent w1 --adapter claude
 
 在非 git 目录里运行 `--stealth` 会以 exit 1 报错，因为没有 `.git/info/exclude` 可写。
 
+## 模式 D —— 分布式：一个 hub + 无头 worker
+
+Model A 是「hub + worker」拓扑：只用 SSH 和 git refs 传输，没有服务端、没有守护进程，也
+**没有心跳 ref**——节点通过租约被看见：
+
+```bash
+hive sync init --role hub    --remote git@host:/srv/hive/panel.git --name m1
+hive sync init --role worker --remote git@host:/srv/hive/panel.git --name m2
+hive sync once                    # 拉取远端 hive refs，把本地 refs 用 CAS 推上去
+hive sync loop --interval 30      # 可选的前台循环；Ctrl-C 停止（不是守护进程）
+hive nodes list [--json]          # 从 lease + board 推导节点
+```
+
+- hub 是任务定义的唯一写者（`refs/hive/v1/tasks`、`mode`）。worker 拉取它们，并推送
+  `lease`、`board`、`runs/*` refs。
+- 每次推送都是针对刚拉取的远端值的 `--force-with-lease` CAS；被拒绝时 exit 2，并提示用
+  `hive sync once` 重新读取。
+- `hive nodes list` 从 `refs/hive/v1/lease`（及 `board`）推导节点：**节点在持有未过期
+  租约时才算 online**。当前任务、最后活动和运行数来自 lease/board/task refs。没有任何后台
+  进程需要常驻。
+- 配置按仓库放在 `.hive/sync.json`；同名节点仍在线时拒绝重复的 name。远端不可达会给出明确错误。
+
+Model B（联邦女王）只是远期方向：它需要多写者任务树（CRDT 或选主）、跨节点依赖和节点发现
+协议，严格来说比 Model A 更重。完整设计（包括为何暂不实现）见
+[docs/DISTRIBUTED.md](docs/DISTRIBUTED.md)。
+
 ## 命令
 
 | 命令 | 去向 |
 | --- | --- |
 | `hive init [--force] [--stealth]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色；`--stealth` 无痕本地安装，不污染上游 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
+| `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（Model A） |
+| `hive nodes list [--json]` | 从未过期租约与看板推导节点 |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | 女王写细粒度 plan.json（默认 50 个任务，`0` = 不限）；`--apply` 才创建任务 |
@@ -553,7 +581,8 @@ npm run test:e2e
 
 ## 限制
 
-- 单机、单仓库；ref 在你 push 之前都是本地的。
+- 每个蜂群一个仓库：Model A 通过 SSH 加远端 worker，但任务树仍是单写者（hub）；ref 在你 push 之前都是本地的。
+- 分布式同步只实现 Model A：远端认领 CAS/重试、运行结果同步，以及联邦的 Model B（多写者任务树、节点发现）都只是文档里的下一阶段；在线状态由租约推导，没有心跳服务。
 - 公告只是提示：hive-consensus 不装任何闸门，只装一个只做公告的 pre-commit 钩子，而钩子可以被绕过（`--no-verify`）。
 - 执行器不是调度器：它不决定"什么时候干"，只决定"这一轮怎么干"。
 - 经验只有文本；检索靠路径和子串。

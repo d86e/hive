@@ -10,6 +10,31 @@ All notable changes to this project are documented here. The format follows
 
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and "Merge train" (`moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
 
+## [1.7.0] - 2026-12-07
+
+### Added
+
+- **`hive sync` — Model A distributed Hive (hub + headless workers) over plain SSH.**
+  `hive sync init --role hub|worker --remote <ssh> [--name NAME]` writes `.hive/sync.json`;
+  `hive sync once` fetches `refs/hive/v1/*` and pushes local refs with
+  `--force-with-lease` CAS (a rejected push exits 2 with a re-read hint); `hive sync loop
+  [--interval SECONDS]` repeats it in the foreground. The hub is the only writer of task
+  definitions (`tasks`, `mode`); workers push lease/board/run refs. There is no node ref
+  and no heartbeat.
+- **`hive nodes list [--json]`** derives nodes from `refs/hive/v1/lease` and `board`:
+  online while the node holds an unexpired lease, plus current task, last activity and the
+  running-task count. Presence is lease-derived by design — no background process.
+- Design notes in `docs/DISTRIBUTED.md` (updated to remove the heartbeat) and English /
+  Chinese distributed sections in the READMEs plus SPEC §7; Model B (federated queens) is
+  recorded as a future direction with its extra requirements.
+
+### Tests
+
+- `test/sync.test.mjs`: config validation and unreachable remote, duplicate online node
+  name, hub push + worker adoption of task definitions, lease/board-derived online and
+  offline nodes with running tasks, force-with-lease push rejection (exit 2 + re-read hint),
+  missing config, and the foreground sync loop.
+
 ## [1.6.0] - 2026-12-07
 
 ### Added
