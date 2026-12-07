@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
+- README (en + zh): a new "Why not semantic-aware merging (AST merge) yet" subsection after the
+  merge train says why a real AST merge is research-grade (unreliable function-body intent,
+  silent semantic errors, lossless CST + reprinting, per-language coverage, pre-commit latency,
+  parser dependency maintenance), and states the current choice: import union + repository
+  formatter renormalization + the merge train + conflict markers as the fallback, recovering
+  only provably safe mechanical conflicts so mis-merge risk stays near zero. No performance
+  numbers are claimed.
 - README (en + zh) and `merge-on-commit`'s README: conflict resolution is described as the
   upgrade from a direct three-way merge to automatic recovery — import union plus the
   repository's own formatter, then a `git merge-file` retry; a fully recovered commit is

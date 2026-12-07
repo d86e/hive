@@ -153,6 +153,21 @@ continues with the next one; merge commits in the range are skipped. The default
 Limits: `--onto` must name a local branch, no dependency install is attempted before the tests,
 and the train only fast-forwards — it never pushes.
 
+### Why not semantic-aware merging (AST merge) yet
+
+A real AST merge is research-grade: function-body intent cannot be inferred reliably, and a
+wrong merge would silently produce a semantic error — more dangerous than a conflict, which is
+at least visible. Preserving comments and formatting needs a lossless CST plus a re-printer, and
+covering the languages a repository actually uses (TS, JS, JSX, Vue, Svelte, JSON) is a large
+per-language effort. A pre-commit hook also has to stay fast: parsing and type-checking every
+staged file would slow down every commit. And a parser stack (tree-sitter or Babel) brings
+dependencies and version maintenance the hook deliberately avoids.
+
+The current design therefore recovers only conflicts that can be proven safe mechanically:
+single-line import/require union, renormalization with the repository's own formatter, the merge
+train that lands branch work in verified batches, and committed conflict markers as the
+fallback. The hook never guesses at intent, so mis-merge risk stays near zero.
+
 ### Two modes, one repository
 
 - **Resident in DSH (mode A):** `dsh-hive-runner` keeps a supervisor ticking (5-minute patrol,

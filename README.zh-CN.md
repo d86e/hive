@@ -128,6 +128,18 @@ moc train --onto main --range main..feature --test "pnpm --filter ...[HEAD] test
 直接跳过。默认测试命令是 `pnpm --filter "...[<parent>]" test`（pnpm 不存在时测试标记为跳过并
 如实报告）。限制：`--onto` 必须是本地分支；测试前不会尝试安装依赖；列车只做快进，从不 push。
 
+### 为什么暂不做语义感知合并（AST merge）
+
+真正的 AST 合并是研究级问题：函数体级的意图无法可靠推断，而合错会静默产生语义错误——这比
+冲突更危险，因为冲突至少看得见。保留注释与格式需要无损 CST 加重打印；覆盖仓库实际用到的
+语言（TS、JS、JSX、Vue、Svelte、JSON）是逐语言的大工程。pre-commit 还必须保持快：对每个
+暂存文件做解析和类型检查会拖慢每一次提交。引入 tree-sitter/Babel 这类解析栈也会带来依赖与
+版本维护成本，而钩子刻意保持零依赖。
+
+因此当前只回收「可证明安全」的机械冲突：单行 import/require 并集、用仓库自带 formatter
+重新规范化、按模块分批验收的合并列车，以及作为兜底的冲突标记。钩子从不猜测意图，误合风险
+接近零。
+
 ### 两种模式，同一仓库
 
 - **DSH 里常驻（模式 A）：** `dsh-hive-runner` 常驻 supervisor 每 5 分钟巡检、按门禁顺序派发、
