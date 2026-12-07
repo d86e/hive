@@ -34,6 +34,10 @@ All notable changes to this project are documented here. The format follows
 
 - Terminology unified on "task": docs, contracts and examples no longer say card
   (historical CHANGELOG entries are untouched). No code or behavior change.
+### Published
+
+- npm: `@d86e/hive@2.4.1` on 2026-12-08.
+
 ## [2.4.0] - 2026-12-08
 
 ### Added
