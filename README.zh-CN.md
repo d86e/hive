@@ -166,8 +166,14 @@ moc train --onto main --range main..feature --layer commit   # 退回逐提交
 
 可以只读地观察另一个仓库的契约文件：`.hive/watch.json` 指定目标仓库、ref 与路径；被观察文件
 变更且目标 gate 为绿时，supervisor 记录 `cross_repo_change` 事件，带 `createTasks` 时再建一张
-适配卡——被观察仓库永远不会被写入。细节见[日常运维](#日常运维)与
-[docs/OPERATIONS.md](docs/OPERATIONS.md)。
+适配卡——被观察仓库永远不会被写入。
+
+为什么重要：多仓库（前端/后端、微服务）各自自治时，一个仓库的契约变更不会自动通知下游，只能靠
+人工传话，联调问题往往到集成时才暴露。订阅让 A 观察 B 的 `openapi`/`proto`，只在 B 的 gate 为
+绿且契约 blob 变化时投递事件（可选建适配卡），把契约漂移在提交后立刻暴露。只读保证不越权写
+对方、不破坏单仓自治，也不需要服务或消息队列——代价只是一条配置加一次 git 读取。
+
+细节见[日常运维](#日常运维)与 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ### 两种模式，同一仓库
 
@@ -572,7 +578,7 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（中心星型模式） |
 | `hive nodes list [--json]` | 从未过期租约与看板推导节点 |
-| `hive watch <list\|add\|rm>` | `.hive/watch.json` 里的跨仓只读订阅（格式见 [docs/OPERATIONS.md](docs/OPERATIONS.md)） |
+| `hive watch <list\|add\|rm>` | `.hive/watch.json` 里的跨仓只读订阅；`add --name --repo --ref --paths [--create-tasks]`（格式见 [docs/OPERATIONS.md](docs/OPERATIONS.md)） |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | 归档或清理本地状态（hive-tasks） |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |

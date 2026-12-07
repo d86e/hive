@@ -202,8 +202,17 @@ conflict markers as the fallback. The hook never guesses at intent, so mis-merge
 Another repository's contract files can be watched without writing to it: `.hive/watch.json` names
 the target repository, ref and paths; when a watched file changes and the target's gate is green,
 the supervisor records a `cross_repo_change` event and, with `createTasks`, creates an adapter
-card — the watched repository is never written. Details: [Day-two operations](#day-two-operations)
-and [docs/OPERATIONS.md](docs/OPERATIONS.md).
+card — the watched repository is never written.
+
+Why it matters: when several repositories (frontend/backend, microservices) stay autonomous, one
+repository's contract change does not reach its downstream consumers — people relay it by hand,
+and the mismatch only surfaces at integration time. A subscription lets A observe B's
+`openapi`/`proto` and delivers an event (or an optional adapter card) only when B's gate is green
+and the contract blob changed, so drift shows up right after the commit that caused it. Read-only
+keeps the watched repository untouched and preserves its autonomy, and needs no service or message
+queue — the cost is one config entry plus one git read.
+
+Details: [Day-two operations](#day-two-operations) and [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ### Two modes, one repository
 
@@ -662,7 +671,7 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (hub-and-spoke) |
 | `hive nodes list [--json]` | nodes derived from unexpired leases and the board |
-| `hive watch <list\|add\|rm>` | read-only cross-repo watches in `.hive/watch.json` (format in [docs/OPERATIONS.md](docs/OPERATIONS.md)) |
+| `hive watch <list\|add\|rm>` | read-only cross-repo watches in `.hive/watch.json`; `add --name --repo --ref --paths [--create-tasks]` (format in [docs/OPERATIONS.md](docs/OPERATIONS.md)) |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | archive or trim local state (hive-tasks) |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
