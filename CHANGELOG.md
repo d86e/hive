@@ -40,6 +40,10 @@ All notable changes to this project are documented here. The format follows
   hook retries with import unions and re-normalization before falling back).
 - Removed meta mode narration from the docs; no code or behavior change in this
   release.
+### Published
+
+- npm: `@d86e/hive@2.0.4` on 2026-12-07.
+
 ## [2.0.3] - 2026-12-07
 
 ### Added
