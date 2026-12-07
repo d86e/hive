@@ -563,6 +563,7 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 | `hive plan --goal ... [--max-cards 50] [--apply]` | 女王写细粒度 plan.json（默认 50 个任务，`0` = 不限）；`--apply` 才创建任务 |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | 协调 |
 | `hive lesson <add\|list\|record\|stale> ...` | 记录或整理共享经验；用 `hive recall` 读回 |
+| `<repo>/.hive/watch.json` | 由 `dsh-hive-runner` 读取的跨仓只读订阅；格式见 [docs/OPERATIONS.md](docs/OPERATIONS.md) |
 | `hive commit ...` | merge-on-commit |
 | `moc train --onto <ref> --range <a..b>` | 逐提交合并列车（别名：`merge-train`） |
 | `hive stats [--since 24h]` | 任务与执行的聚合 |
@@ -637,6 +638,18 @@ npm run test:e2e
 每个场景都在系统临时目录下自己 `git init` 一个仓库，跑完删除；测试不会写它验证的
 那几个 checkout。机器上没有同级 checkout、PATH 上也没有这些 CLI 时，整套 e2e 会带着
 缺失清单跳过，而不是失败——单独 clone 本仓库时 `npm test`（单元测试）就够了。
+
+## 日常运维
+
+- **经验衰减** —— `hive recall` 计一次读取并按 `wins - losses` 排序；`hive lesson record`
+  给任务用过的经验打分，`hive lesson stale` 只读列出已衰减的建议——不会删除任何内容。
+- **归档与事件轮转** —— `hive gc --archive --before <ISO>` 把已终结且无人引用的任务归档进
+  一次性批次 ref，并裁剪 `.hive/events.jsonl`（默认保留最新 4 MiB）；有任务被 claimed 时拒绝。
+- **跨仓只读订阅** —— `.hive/watch.json` 让 DSH supervisor 观察另一个仓库的 ref；被观察的变更
+  在 gate 变绿后落地时，记录 `cross_repo_change` 事件或创建适配任务；被观察仓库永远不会被写入。
+
+`hive gc --list`、`hive lesson record|stale` 与 watch 格式见
+[docs/OPERATIONS.md](docs/OPERATIONS.md)；面板在设置里提供归档动作。
 
 ## 刻意不做的事
 

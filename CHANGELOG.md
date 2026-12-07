@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Documentation
+
+- New `docs/OPERATIONS.md` collects day-two operations: lesson experience counters and `hive lesson record`/`stale` decay (list-only, reviewed, never auto-deleted), `hive gc --archive` (archive conditions, claimed refusal, write-once batch refs, `archive-index`, event rotation, idempotency) and read-only cross-repository watches (`.hive/watch.json`, green-gate trigger, dedupe, read-only boundary). README only gains a short "Day-two operations" section, a `.hive/watch.json` row in the command table and links to the new page.
+
 ## [2.1.0] - 2026-12-07
 
 ### Added

@@ -649,6 +649,7 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 | `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | coordination |
 | `hive lesson <add\|list\|record\|stale> ...` | record or curate shared lessons; read them back with `hive recall` |
+| `<repo>/.hive/watch.json` | read-only cross-repo subscriptions read by `dsh-hive-runner`; format in [docs/OPERATIONS.md](docs/OPERATIONS.md) |
 | `hive commit ...` | merge-on-commit |
 | `moc train --onto <ref> --range <a..b>` | the merge train that lands a branch commit by commit (alias: `merge-train`) |
 | `hive stats [--since 24h]` | tasks and runs, aggregated |
@@ -734,6 +735,21 @@ deletes it afterwards; the suite never writes to the checkouts it tests. On a ma
 without the sibling checkouts and without the CLIs on PATH, the suite skips with the list
 of missing binaries instead of failing — `npm test` (the unit suite) is enough for a
 standalone checkout.
+
+## Day-two operations
+
+- **Lesson decay** — `hive recall` counts a recall and ranks by `wins - losses`;
+  `hive lesson record` scores the lessons a task used, and `hive lesson stale` lists decayed
+  advice read-only — nothing is deleted.
+- **Archive and event rotation** — `hive gc --archive --before <ISO>` archives settled,
+  unreferenced tasks into write-once batch refs and trims `.hive/events.jsonl` (newest 4 MiB
+  kept by default); it refuses while a task is claimed.
+- **Read-only cross-repo watches** — `.hive/watch.json` lets the DSH supervisor observe another
+  repository's refs and, when a watched change lands behind a green gate, record a
+  `cross_repo_change` event or create an adapter task; the watched repository is never written.
+
+`hive gc --list`, `hive lesson record|stale` and the watch format are documented in
+[docs/OPERATIONS.md](docs/OPERATIONS.md); the panels expose the archive action in Settings.
 
 ## Deliberately not built
 

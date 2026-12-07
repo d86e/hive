@@ -1,0 +1,150 @@
+# Day-two operations
+
+This page collects the operating concerns that are not part of the first run: lesson
+experience and decay, archiving settled history, and read-only cross-repository watches.
+Details stay in the owning repository; this is the map plus the commands.
+
+## Lesson experience and decay
+
+Every lesson carries counters in its frontmatter: `recalls`, `wins`, `losses` and
+`lastUsedAt`. `hive recall` counts a recall, appends a `lesson_recalled` event and ranks
+matches by `wins - losses`, then by the most recent use. Lesson files are never deleted by
+these commands.
+
+- Score what a task used: `hive lesson record --lessons <id[,id...]> --outcome pass|fail [--task <id>]`.
+  Every id is validated before anything is written, the batch runs under
+  `.hive/lessons.lock`, each file is replaced atomically and a mid-batch failure rolls the
+  written files back. A pass increments `wins`, a fail increments `losses`, both touch
+  `lastUsedAt`, and one `lesson_outcome` event is appended. With `--task` the same task,
+  outcome and lesson set is a no-op, so retried pipelines cannot double-count.
+- Find decayed advice: `hive lesson stale [--days 90] [--json]` is a read-only list of
+  lessons with `losses >= 2` and `wins == 0` (reason `losses`), or no use for N days
+  (reason `unused`, falling back to the file mtime). Nothing is edited or deleted.
+- Review, do not prune: the queen's knowledge pass reads the stale list and either records a
+  corrected lesson with `hive lesson add` or leaves the old one as context. Deletion is a
+  human decision, never an automatic decay step.
+
+## Archiving settled history: `hive gc`
+
+`hive gc` is routed to hive-tasks
+([hive-tasks README](https://github.com/d86e/hive-tasks#gc-archive--before-iso-keep-events-mb-n-json-gc---list-json)).
+
+- `hive gc --archive --before <ISO-8601> [--keep-events-mb N] [--json]` and
+  `hive gc --list [--json]`.
+- A task is archivable when it is terminal (`done`, `failed` or flagged superseded), its
+  last lane change is older than `--before`, and no remaining task references it in
+  `after`/`reviewOf` — dependency protection is transitive.
+- The command refuses with exit 1 while any task is claimed: pause the runner, release or
+  reopen the claim, then retry. It validates `--before` as a strict ISO-8601 instant and
+  `--keep-events-mb` as a non-negative MiB count.
+- Archived tasks are copied into a write-once batch
+  `refs/hive/v1/archive/<utc-timestamp>` and removed from `refs/hive/v1/tasks`;
+  `refs/hive/v1/archive-index` maps every archived id to `{ ref, path }`.
+- The event log rotates in the same batch: older complete lines are gzipped into
+  `events.jsonl.gz` and the live `.hive/events.jsonl` is rewritten atomically, keeping the
+  newest `--keep-events-mb` MiB (default 4).
+- The command is idempotent and prints `{ archivedTasks, archivedEventsBytes, keptTasks, batch }`.
+- The panels expose the same archive action from Settings → Other (confirmation first,
+  claimed tasks untouched).
+
+## Read-only cross-repository watches
+
+The resident DSH supervisor watches other repositories through `<repo>/.hive/watch.json`
+([dsh-hive-runner README](https://github.com/d86e/dsh-hive-runner#readme)):
+
+```json
+{
+  "watches": [
+    {
+      "name": "contracts",
+      "repo": "/abs/path/to/contracts-repo",
+      "ref": "refs/heads/main",
+      "paths": ["docs/CONVENTIONS.md", "src/api"],
+      "createTasks": false
+    }
+  ]
+}
+```
+
+- Patrol reads the watched ref's blob SHAs for the listed paths plus the target's
+  `refs/hive/v1/gate`. The first successful read is a baseline and never fires.
+- A change fires only when the target's gate ref says green (`green: true`,
+  `releaseReady: true` or `phase: "released"`); while it is absent or not green the change
+  stays silent, and the old baseline is kept so the eventual green state still fires.
+- A fired change appends a local `cross_repo_change` event; with `"createTasks": true` it
+  also creates a coder task titled `适配 <repo> 契约变更：<path>` (tag `cross-repo`,
+  `watch:<name>`).
+- `(repo, path, newSha)` is deduplicated, unreachable targets back off, and the watched
+  repository is never written: the subscription is read-only.
+- Status exposes the watch list (`watches`), including the gate state and the last error.
+
+---
+
+# 日常运维
+
+这一页收集首轮之外的操作事项：经验与衰减、旧历史归档、跨仓只读订阅。细节留在各自的仓库，
+这里只给地图和命令。
+
+## 经验与衰减
+
+每条经验在 frontmatter 里带计数器：`recalls`、`wins`、`losses`、`lastUsedAt`。
+`hive recall` 会记一次读取、追加 `lesson_recalled` 事件，并按 `wins - losses` 再按最近
+使用时间排序。这些命令从不删除经验文件。
+
+- 给任务用过的经验打分：`hive lesson record --lessons <id[,id...]> --outcome pass|fail [--task <id>]`。
+  所有 id 先校验再写入，整批在 `.hive/lessons.lock` 下进行，每个文件原子替换，中途失败会把
+  已写入的文件回滚。pass 增加 `wins`，fail 增加 `losses`，两者都更新 `lastUsedAt`，并追加
+  一条 `lesson_outcome` 事件。带 `--task` 时同一个任务、结果与经验集合重复记录是 no-op，
+  重试的流水线不会重复计数。
+- 找出衰减的经验：`hive lesson stale [--days 90] [--json]` 只读列出 `losses >= 2` 且
+  `wins == 0`（原因 `losses`）、或 N 天未使用（原因 `unused`，回退到文件 mtime）的经验。
+  不修改、不删除任何内容。
+- 只审查、不清理：女王的知识梳理读取 stale 清单，要么用 `hive lesson add` 写一条修正后的
+  经验，要么保留旧经验作为背景。删除是人的决定，不是自动衰减步骤。
+
+## 归档旧历史：`hive gc`
+
+`hive gc` 路由到 hive-tasks
+（[hive-tasks README](https://github.com/d86e/hive-tasks#readme)）。
+
+- `hive gc --archive --before <ISO-8601> [--keep-events-mb N] [--json]` 与
+  `hive gc --list [--json]`。
+- 可归档条件：任务已终结（done、failed 或带 superseded 标记）、最后一次 lane 变更早于
+  `--before`、且没有剩余任务在 `after`/`reviewOf` 里引用它——依赖保护是传递的。
+- 有任何 claimed 任务时命令以 exit 1 拒绝：先暂停 runner、release 或 reopen 认领后再试。
+  `--before` 必须是严格 ISO-8601 时刻，`--keep-events-mb` 必须是非负 MiB 数。
+- 归档任务复制进一次性批次 `refs/hive/v1/archive/<utc-timestamp>`，并从
+  `refs/hive/v1/tasks` 移除；`refs/hive/v1/archive-index` 把每个 id 映射到 `{ ref, path }`。
+- 事件日志在同一批次里轮转：较旧的完整行 gzip 成 `events.jsonl.gz`，活动的
+  `.hive/events.jsonl` 原子重写，只保留最新 `--keep-events-mb` MiB（默认 4）。
+- 命令幂等，输出 `{ archivedTasks, archivedEventsBytes, keptTasks, batch }`。
+- 两个面板在「设置 → 其他」里提供同一个归档动作（先确认，claimed 任务不受影响）。
+
+## 跨仓只读订阅
+
+常驻的 DSH supervisor 通过 `<repo>/.hive/watch.json` 观察其它仓库
+（[dsh-hive-runner README](https://github.com/d86e/dsh-hive-runner#readme)）：
+
+```json
+{
+  "watches": [
+    {
+      "name": "contracts",
+      "repo": "/abs/path/to/contracts-repo",
+      "ref": "refs/heads/main",
+      "paths": ["docs/CONVENTIONS.md", "src/api"],
+      "createTasks": false
+    }
+  ]
+}
+```
+
+- 每次巡检读取被观察 ref 上这些路径的 blob SHA，以及目标仓库的 `refs/hive/v1/gate`。
+  第一次成功读取是基线，不会触发。
+- 只有目标 gate 为 green（`green: true`、`releaseReady: true` 或
+  `phase: "released"`）时才触发变更；gate 缺失或未 green 时保持沉默，并保留旧基线，
+  等它变绿后仍会触发。
+- 触发时在本地追加 `cross_repo_change` 事件；若 `"createTasks": true`，再建一个标题为
+  `适配 <repo> 契约变更：<path>` 的 coder 任务（标签 `cross-repo`、`watch:<name>`）。
+- `(repo, path, newSha)` 去重；目标不可达时退避；被观察仓库永远不会被写入——订阅是只读的。
+- 状态里暴露 watch 列表（`watches`），包括 gate 状态与最近错误。
