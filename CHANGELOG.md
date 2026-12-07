@@ -17,6 +17,26 @@ All notable changes to this project are documented here. The format follows
 - README (en + zh): Mode D now opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency, hub single point, a still-shared token budget). No performance numbers are claimed.
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and "Merge train" (`moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
 
+## [2.0.3] - 2026-12-07
+
+### Added
+
+- **Distributed Hive (hub-and-spoke) over plain SSH.** `hive sync init --role hub|worker
+  --remote <ssh> [--name NAME]`, `hive sync once` (force-with-lease CAS; a rejected
+  push exits 2 with a re-read hint) and `hive sync loop`; the hub is the only writer
+  of task definitions and workers push lease/board/run refs — no heartbeat ref.
+- **`hive nodes list [--json]`** derives nodes from lease/board refs: online while a
+  node holds an unexpired lease, plus current task, last activity and running count.
+- **`hive init --stealth`** installs entirely locally in a repository you do not own:
+  everything is listed in `.git/info/exclude`, `.gitignore` is never touched, tracked
+  files are never modified (skipped and reported), and the guard hook moves to
+  `.claude/settings.local.json`.
+- `docs/DISTRIBUTED.md`, README (en/zh-CN) and SPEC §7 document the model, the
+  single-machine ceilings and the federated mode as a future direction.
+
+### Tests
+
+- `hive sync`/`hive nodes`/stealth init coverage (45 tests) plus the 8-test e2e suite.
 ## [2.0.0] - 2026-12-07
 
 ### Added
