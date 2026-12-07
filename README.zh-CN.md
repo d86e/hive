@@ -443,9 +443,10 @@ hive run --once --agent w1 --adapter claude
 
 **最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一个任务 → `hive tasks ready` → `hive run --once --adapter claude`。
 
-## 模式 C —— stealth：在别人的仓库里无痕运行
+## 无痕模式：在别人的仓库里运行
 
-`hive init --stealth` 在一个不属于你的仓库里提供完整本地能力，上游零污染：
+`hive init --stealth` 是一个功能，不是第三种模式——模式 A 和模式 B 都能用。它在一个不属于你的
+仓库里提供完整本地能力，上游零污染：
 
 - **只写 `.git/info/exclude`。** 绝不创建、修改或追加 `.gitignore`——上游忽略规则逐字节
   不变——`git status` 保持干净；`.hive/`、`.claude/settings.local.json` 和本地 `AGENTS.md`
@@ -458,7 +459,10 @@ hive run --once --agent w1 --adapter claude
 
 在非 git 目录里运行 `--stealth` 会以 exit 1 报错，因为没有 `.git/info/exclude` 可写。
 
-## 模式 D —— 分布式：一个 hub + 无头 worker
+## 分布式能力：突破单机瓶颈
+
+分布式是一种能力，不是模式：它把任一模式延伸到多台机器。当前实现是中心星型模式，联邦模式是
+未来方向。
 
 ### 单机的真实上限
 

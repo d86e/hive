@@ -503,10 +503,10 @@ hive run --once --agent w1 --adapter claude
 
 **Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one task → `hive tasks ready` → `hive run --once --adapter claude`.
 
-## Mode C — stealth: someone else's repository
+## Stealth: someone else's repository
 
-`hive init --stealth` gives you the full local setup in a repository you do not own, with
-zero upstream pollution:
+`hive init --stealth` is a feature, not a third mode — it works in both mode A and mode B. It
+gives you the full local setup in a repository you do not own, with zero upstream pollution:
 
 - **Only `.git/info/exclude` is written.** It never creates, edits or appends to
   `.gitignore` — the upstream ignore rules stay byte-identical — and `git status` stays
@@ -521,7 +521,10 @@ zero upstream pollution:
 Running `--stealth` outside a git repository fails with exit 1, because there is no
 `.git/info/exclude` to hold the local paths.
 
-## Mode D — distributed: one hub, headless workers
+## Distributed capability: beyond one machine
+
+Distributed is a capability, not a mode: it extends either mode past one machine. The current
+implementation is hub-and-spoke; federated mode is a future direction.
 
 ### Where one machine tops out
 
