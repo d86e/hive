@@ -36,6 +36,10 @@ All notable changes to this project are documented here. The format follows
   and picks effort levels **automatically** — the user does not have to ask for it,
   and the user only provides the goal and the acceptance criteria.
 - No code change; the contract/docs wording is updated only.
+### Published
+
+- npm: `@d86e/hive@2.3.2` on 2026-12-08.
+
 ## [2.3.1] - 2026-12-08
 
 ### Documentation
