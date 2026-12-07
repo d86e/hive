@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- **Token discipline (contract, zh reference, worker contract, skill).** Eight executable rules:
+  (1) one task per worker, done = stop; (2) locate with grep/glob/symbol first, then read the
+  matching range only — never whole files; (3) output only the patch, conclusion or commands —
+  no code restating, long explanations or repeated plans; (4) lessons by scope, top-3 only;
+  (5) announcements incremental (`hive_events after=…`) — no full re-read; (6) keep the prompt
+  prefix stable (one task = one role/skill/toolset, no mid-task switching); (7) model/effort by
+  complexity — mechanical work `none`/`off` (no thinking), ordinary implementation `low`,
+  complex non-architecture work `high`, architecture design/arbitration/hard problems `max`
+  (sparingly), `medium` only with provider support and a real middle need, unset = `low` (never
+  default `high`), and the queen also matches her own reasoning to the work (design/arbitration
+  `max`, routine scheduling lower) reporting honestly when unsupported; (8) compact at the
+  threshold (decisions/changes/unfinished first, drop raw tool output). The English contract
+  stays inside the injected-prompt budget: **25,968** rendered characters, no truncation.
+
 ### Documentation
 
 - New `docs/OPERATIONS.md` collects day-two operations: lesson experience counters and `hive lesson record`/`stale` decay (list-only, reviewed, never auto-deleted), `hive gc --archive` (archive conditions, claimed refusal, write-once batch refs, `archive-index`, event rotation, idempotency) and read-only cross-repository watches (`.hive/watch.json`, green-gate trigger, dedupe, read-only boundary). README only gains a short "Day-two operations" section, a `.hive/watch.json` row in the command table and links to the new page. The page also covers the archive ref cleanup (`git update-ref -d` for run/lease/board refs, `git pack-refs --all --prune`, warnings-only), git rerere (enabled by `hive init`, same-conflict reuse, never autoupdate) and opt-in pre-commit task-scope enforcement (`HIVE_TASK_ID`/`HIVE_TASK_SCOPE`, directory/`*/**` patterns, `.hive/` + `HIVE_SCOPE_ALLOW` exemptions, `HIVE_SCOPE_ENFORCE=0`, fail-open, exit 1 on an out-of-scope path). The README overview names merge-on-commit's dirty check (staged conflict markers/whitespace and untracked junk refused before any merge).

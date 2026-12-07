@@ -77,6 +77,14 @@ test("init chains the three tools and writes role files", () => {
   const worker = fs.readFileSync(path.join(dir, ".hive", "roles", "worker.md"), "utf8");
   assert.match(worker, /^# Worker$/m);
   assert.match(worker, /generic executor/);
+  // Token discipline: one task per worker, locate-before-read, terse output, top-3 lessons,
+  // incremental announcements, stable prefix, model/thinking by complexity, compact first.
+  assert.match(worker, /## Token discipline/);
+  assert.match(worker, /One task per worker; done = stop/);
+  assert.match(worker, /Locate before read/);
+  assert.match(worker, /top-3/);
+  assert.match(worker, /prompt prefix stable/);
+  assert.match(worker, /compact/i);
   // The coordinator contract is actually written, with the Chinese reference
   // translation and the DSH skill beside it.
   const queen = fs.readFileSync(path.join(dir, ".hive", "roles", "queen.md"), "utf8");
@@ -127,6 +135,23 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /ask the\s+human to confirm the release/);
   // Repository scope: only the session's own repository; foreign digests are ignored.
   assert.match(queen, /Repository scope/);
+  // Token discipline in the queen contract.
+  assert.match(queen, /## Token discipline/);
+  assert.match(queen, /One task per worker; done = stop/);
+  assert.match(queen, /Locate before read/);
+  assert.match(queen, /top-3/);
+  assert.match(queen, /Stable prompt prefix/);
+  assert.match(queen, /Model\/effort by complexity/);
+  assert.match(queen, /Compact at the threshold/);
+  // Task reasoning effort: effort none|low|medium|high + optional model, unset = default.
+  assert.match(queen, /set task `effort` — `low` for ordinary implementation/);
+  assert.match(queen, /`none`\/`off` for mechanical work/);
+  assert.match(queen, /`medium` only when the\s+provider supports/);
+  assert.match(queen, /`high` for complex non-architecture/);
+  assert.match(queen, /`max` for architecture design/);
+  assert.match(queen, /Match\s+your own reasoning/);
+  assert.match(queen, /[Oo]ptional\s+`model`/);
+  assert.match(queen, /Unset = `low`,\s+never `high`/);
   assert.match(queen, /another repository/);
   assert.match(queen, /Never operate on another repository/);
   // Task naming: result-only title, <=40 chars, verb/deliverable first, no
@@ -187,6 +212,21 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /绝不静默等待/);
   assert.match(queenZh, /仓库范围/);
   assert.match(queenZh, /绝不操作别的仓库/);
+  // Token 纪律（中文契约）
+  assert.match(queenZh, /Token 纪律/);
+  assert.match(queenZh, /一任务一 worker/);
+  assert.match(queenZh, /先定位再读/);
+  assert.match(queenZh, /top-3/);
+  assert.match(queenZh, /提示前缀稳定/);
+  assert.match(queenZh, /到阈值先压缩/);
+  // 任务推理强度（effort + 可选 model）
+  assert.match(queenZh, /模型与 effort 按复杂度选/);
+  assert.match(queenZh, /建\/拆任务时设置 `effort`/);
+  assert.match(queenZh, /普通实现 `low`/);
+  assert.match(queenZh, /非架构实现用 `high`/);
+  assert.match(queenZh, /架构设计\/仲裁\/疑难用 `max`/);
+  assert.match(queenZh, /自身推理强度/);
+  assert.match(queenZh, /绝不默认 high/);
   assert.match(queenZh, /标题只写结果本身/);
   assert.match(queenZh, /≤40 字符/);
   assert.match(queenZh, /编号由 id 承载/);
@@ -221,6 +261,20 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /Standard sequence for a goal/);
   assert.match(skill, /Read the intent first/);
   assert.match(skill, /Uncertain classification = discussion/);
+  // Token discipline in the skill.
+  assert.match(skill, /## Token discipline/);
+  assert.match(skill, /One task per worker; done = stop/);
+  assert.match(skill, /Locate before read/);
+  assert.match(skill, /top-3/);
+  assert.match(skill, /提示前缀稳定/);
+  assert.match(skill, /Compact before the limit/);
+  // Task reasoning effort in the skill.
+  assert.match(skill, /when creating or splitting tasks set `effort`/);
+  assert.match(skill, /`high`\s+for more complex/);
+  assert.match(skill, /`max` for architecture design/);
+  assert.match(skill, /never pretend/);
+  assert.match(skill, /optional\s+`model`/);
+  assert.match(skill, /Unset = `low`, never/);
   assert.match(skill, /Tool boundary \(production-critical\)/);
   assert.match(skill, /`write`/);
   assert.match(skill, /`claim` belongs to workers/);
