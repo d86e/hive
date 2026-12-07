@@ -1,65 +1,63 @@
 # Distributed Hive (hive sync) — design
 
-Status: draft for implementation. Scope: **Model A (hub + headless workers)**.
-Model B (federated queens) is recorded at the end as a future direction.
+Status: draft. Scope: **Model A (hub + headless workers)**. Model B is recorded at the end as a future direction.
 
 ## 1. Goals and non-goals
 
-Goals: many machines run workers against one repository without a server or daemon; state stays in git refs; a queen on the hub sees other nodes; adding a node is configuration only (SSH target), no discovery protocol.
+Goals: many machines run workers against one repository without a server or daemon; state stays in git refs; the queen on the hub sees which nodes are working; adding a node is configuration only (SSH target).
 
-Non-goals: no automatic node discovery, no gossip, no consensus protocol; no multi-writer task tree; no message broker, database or coordinator beyond the hub.
+Non-goals: no discovery protocol; no multi-writer task tree; no message broker or database; **no heartbeat service and no extra node refs** — liveness is derived from leases that already exist.
 
 ## 2. Topology
 
 hub (queen + full hive) owns refs/hive/v1/**; workers are headless (hive-runner) and fetch/push over SSH.
 
 - The hub is the only writer of task definitions (add/edit/split/supersede/rm).
-- Workers only: read tasks, CAS-claim, execute, write lease/run results and push code commits.
+- Workers only: read tasks, CAS-claim, execute, push code commits and results.
 - Workers never run a queen and never reshape the tree.
 
 ## 3. Configuration
 
 Per repository, .hive/sync.json:
 
-    {"v":1,"role":"hub","remote":"git@host:/srv/hive/panel.git","name":"m2","heartbeatSec":30,"claimTtl":"10m","pushRetries":3}
+    {"v":1,"role":"hub","remote":"git@host:/srv/hive/panel.git","name":"m2","claimTtl":"10m","pushRetries":3}
 
 - remote is a plain SSH address; auth is the user's existing passwordless key.
-- name defaults to hostname; must be unique.
+- name defaults to hostname and must be unique.
 - Workers set role worker; a worker without remote refuses to start.
 
 ## 4. Refs to synchronize
 
 | Ref | Direction | Writer |
-| tasks | hub -> workers, worker claims via CAS | hub / claim |
+| tasks | hub -> workers; claim writes via CAS | hub / claim |
 | lease | both | announcement |
 | board | both | presence |
 | mode | hub -> workers | hub |
-| nodes/<name> | node -> hub | each node |
 | runs/<task> | worker -> hub | worker |
 
-hive sync once fetches all and pushes only refs this node owns (nodes/<name>, and task/lease/batch writes performed under CAS).
+hive sync once fetches all of them and pushes the refs this node changed (task CAS, lease, run, code branch). There is no dedicated node ref.
 
-## 5. Node registration and visibility
+## 5. Node liveness (derived, no heartbeat)
 
-nodes/<name> is a blob:
+A node is **online** iff it holds at least one unexpired lease (claim/announcement) in refs/hive/v1/lease.
 
-    {"v":1,"name":"m2","host":"m2.local","role":"worker","startedAt":"...","heartbeatAt":"...","ttlSec":90,"hiveVersion":"1.6.0","labels":["coder"]}
+- node name comes from the owner field of the lease (configured `name`);
+- last activity is the newest lease timestamp for that node;
+- current task is the task named by that lease;
+- offline = all leases expired; the hub reopens claims whose lease expired, exactly as today.
 
-- Each node rewrites its blob every heartbeatSec and pushes.
-- Online when now - heartbeatAt < ttlSec, otherwise offline.
-- hive nodes list shows name, role, online, last beat, running tasks.
-- The hub releases/reopens claims whose node is offline past lease TTL; workers never do this for other nodes.
+hive nodes list reads the lease ref and prints node, online, last activity, current task. No process writes a heartbeat, and nothing needs to run on a node that is idle.
 
 ## 6. Claim protocol (remote CAS)
 
-1. Worker fetches tasks ref; selects a ready task.
+1. Worker fetches the tasks ref; selects a ready task.
 2. Reads current ref value old.
-3. Builds next tree with the task claimed (owner=name, lease expiry).
-4. git push --force-with-lease=refs/hive/v1/tasks:<old> <remote> <new>.
+3. Builds the next tree with the task claimed (owner = <name>, lease expiry) and an announcement.
+4. git push --force-with-lease=refs/hive/v1/tasks:<old> <remote> <new>; same for lease.
 5. On rejection: refetch, re-evaluate, retry up to pushRetries with jitter, then idle.
-6. On success: owns claim until lease expiry; renewals follow the same CAS loop.
+6. On success the worker owns the claim until lease expiry; renewals use the same CAS loop.
 
-The hub uses the same CAS for edits and results; workers never overwrite a tree they did not base on the latest ref.
+The hub uses the same CAS for edits and results; no side ever overwrites a tree it did not base on the latest ref.
 
 ## 7. Execution and results
 
@@ -71,25 +69,25 @@ The hub uses the same CAS for edits and results; workers never overwrite a tree 
 ## 8. Failure modes
 
 | Failure | Behavior |
-| hub unreachable | workers finish current task then idle; no new claims |
-| worker dies | claim until lease TTL; hub reopens; node offline |
-| push rejected | retry with fresh ref; never force-push over newer tree |
-| two hubs | unsupported; config names one hub; workers verify nodes/<hub> |
-| clock skew | leases use absolute writer timestamps; tolerance is lease TTL |
+| hub unreachable | workers finish the current task then idle; no new claims |
+| worker dies | claim until lease TTL; hub reopens; node disappears from the online list |
+| push rejected | retry with a fresh ref; never force-push over a newer tree |
+| two hubs | unsupported; config names one hub |
+| clock skew | leases use absolute writer timestamps; tolerance is the lease TTL |
 
 ## 9. CLI surface
 
     hive sync init --role worker --remote git@host:/srv/hive/panel.git --name m2
     hive sync once
-    hive sync loop
+    hive sync loop --interval 30
     hive nodes list [--json]
 
-hive sync once is also what the runner calls before each dispatch round.
+hive sync once is also what the runner calls before each dispatch round. sync loop is a foreground process; there is no daemon.
 
 ## 10. Queen awareness
 
-- hive board and supervisor status include nodes: name, online, running task count.
-- Panel shows a nodes section (name, state, last heartbeat, current task).
+- hive board and supervisor status include nodes derived from leases (name, online, last activity, current task).
+- The panel shows the same list.
 - Queen contract: workers on other nodes follow the same lease/announcement rules; work is assigned only through the task tree, never by messaging nodes.
 
 ## 11. Model B (future, not implemented)
