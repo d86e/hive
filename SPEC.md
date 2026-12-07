@@ -36,11 +36,13 @@ executor).
 `--stealth` installs the same capability into a repository the caller does not own, without
 writing anything the upstream repository would see:
 
-- every generated path is listed in `.git/info/exclude` inside a marked block
-  (`.hive/`, `.claude/settings.local.json` and a local `AGENTS.md`); `.gitignore` is never
-  touched and re-running rewrites the block instead of duplicating it;
+- it writes exactly one ignore file: `.git/info/exclude` (a local, never committed file)
+  with a marked block listing `.hive/`, `.claude/settings.local.json` and a local
+  `AGENTS.md`; `.gitignore` is never created, edited or appended to — the upstream ignore
+  rules stay byte-identical — and re-running rewrites the block instead of duplicating it;
 - tracked files are never modified: a tracked `AGENTS.md` or `.claude/settings.json` is
-  skipped and printed as `skipped`; a tracked `.claude/settings.local.json` is skipped too;
+  skipped and printed as `skipped`; a tracked `.claude/settings.local.json` is skipped too,
+  and nothing tracked is created or rewritten;
 - the guard hook is written to `.claude/settings.local.json`; git hooks still go to
   `.git/hooks`; roles, the queen skill and lessons stay under `.hive/`;
 - the command prints the `excluded` and `skipped` lists;

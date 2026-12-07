@@ -447,10 +447,11 @@ hive run --once --agent w1 --adapter claude
 
 `hive init --stealth` 在一个不属于你的仓库里提供完整本地能力，上游零污染：
 
-- 它创建的所有东西都通过 `.git/info/exclude` 忽略（`.hive/`、`.claude/settings.local.json`
-  和本地 `AGENTS.md`），不碰 `.gitignore`，`git status` 保持干净；
-- 已跟踪文件一律不改：已跟踪的 `AGENTS.md` 或 `.claude/settings.json` 会被跳过并在
-  `skipped` 里列出；
+- **只写 `.git/info/exclude`。** 绝不创建、修改或追加 `.gitignore`——上游忽略规则逐字节
+  不变——`git status` 保持干净；`.hive/`、`.claude/settings.local.json` 和本地 `AGENTS.md`
+  都列在这个本地文件里；
+- **已跟踪文件一律不改。** 已跟踪的 `AGENTS.md` 或 `.claude/settings.json` 会被跳过并列入
+  `skipped`；不创建、不改写任何已跟踪文件；
 - guard 钩子写 `.claude/settings.local.json`；git hooks 仍写 `.git/hooks`；
 - roles、女王技能与经验都落在 `.hive/`（技能是 `.hive/skills/hive-queen/SKILL.md`）；
 - 输出会打印 `excluded` 和 `skipped` 清单。

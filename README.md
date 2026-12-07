@@ -508,11 +508,11 @@ hive run --once --agent w1 --adapter claude
 `hive init --stealth` gives you the full local setup in a repository you do not own, with
 zero upstream pollution:
 
-- everything it creates is ignored through `.git/info/exclude` — `.hive/`,
-  `.claude/settings.local.json` and a local `AGENTS.md` — so `.gitignore` is never touched
-  and `git status` stays clean;
-- tracked files are never modified: a tracked `AGENTS.md` or `.claude/settings.json` is
-  skipped and listed as `skipped`;
+- **Only `.git/info/exclude` is written.** It never creates, edits or appends to
+  `.gitignore` — the upstream ignore rules stay byte-identical — and `git status` stays
+  clean; `.hive/`, `.claude/settings.local.json` and a local `AGENTS.md` are listed there;
+- **Tracked files are never modified.** A tracked `AGENTS.md` or `.claude/settings.json` is
+  skipped and listed as `skipped`; nothing tracked is created or rewritten;
 - the guard hook goes to `.claude/settings.local.json`; git hooks still go to `.git/hooks`;
 - roles, the queen skill and lessons stay under `.hive/` (the skill is
   `.hive/skills/hive-queen/SKILL.md`);

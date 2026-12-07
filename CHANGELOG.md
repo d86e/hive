@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
+- Stealth mode is documented explicitly: it writes **only `.git/info/exclude`** (a local,
+  never-committed file), **never creates, edits or appends to `.gitignore`** — upstream
+  ignore rules stay byte-identical — and **never modifies tracked files** (a tracked
+  `AGENTS.md` / `.claude/settings.json` is skipped and reported as `skipped`). README Mode C
+  (en + zh), SPEC §2 and the CHANGELOG now state this in those words.
 - README (en + zh): the distributed sections use **hub-and-spoke** and **federated mode** instead of plan labels (Mode D, the command table, Limits, SPEC §7 and `docs/DISTRIBUTED.md` are aligned).
 - README (en + zh): Mode D now opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency, hub single point, a still-shared token budget). No performance numbers are claimed.
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and "Merge train" (`moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
@@ -23,10 +28,10 @@ All notable changes to this project are documented here. The format follows
   definitions; workers push lease/board/run refs. No heartbeat ref by design.
 - **`hive nodes list [--json]`** derives nodes from lease/board refs: online while a
   node holds an unexpired lease, plus current task, last activity and running count.
-- **`hive init --stealth`** installs fully locally in a repository you do not own:
-  everything goes to `.git/info/exclude` (never `.gitignore`), tracked files are never
-  modified and are reported as skipped, and the guard hook moves to
-  `.claude/settings.local.json`.
+- **`hive init --stealth`** installs fully locally in a repository you do not own: the only
+  ignore file it writes is `.git/info/exclude` — it never creates, edits or appends to
+  `.gitignore` — tracked files are never modified and are reported as skipped, and the
+  guard hook moves to `.claude/settings.local.json`.
 - `docs/DISTRIBUTED.md`, README (en/zh-CN) distributed sections and SPEC §7 document the
   model, the single-machine ceilings and the federated mode as a future direction.
 
@@ -69,9 +74,10 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **`hive init --stealth` — full Hive in a repository you do not own, with zero upstream
-  pollution.** Everything the install creates is listed in `.git/info/exclude`
-  (`.hive/`, `.claude/settings.local.json`, a local `AGENTS.md`), so `.gitignore` is never
-  touched and `git status` stays clean. Tracked files are never modified: a tracked
+  pollution.** The only ignore file it writes is `.git/info/exclude` (a local, never
+  committed file listing `.hive/`, `.claude/settings.local.json`, a local `AGENTS.md`); it
+  never creates, edits or appends to `.gitignore`, and `git status` stays clean. Tracked
+  files are never modified: a tracked
   `AGENTS.md` or `.claude/settings.json` is skipped and printed as `skipped`. The guard hook
   moves to `.claude/settings.local.json` (git hooks still go to `.git/hooks`), and roles, the
   queen skill and lessons stay under `.hive/` (`.hive/skills/hive-queen/SKILL.md`). The
