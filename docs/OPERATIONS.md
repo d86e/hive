@@ -168,9 +168,9 @@ The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's card vocabulary is
   design/arbitration, `low` for routine scheduling; she never changes a worker's strength and
   reports honestly when the tool is unavailable.
 
-### What the queen does
+### The queen does this for you automatically
 
-The queen is responsible for the split, and every choice is a token decision:
+The queen does this automatically, with no request needed, and every choice is a token decision:
 
 - **Small cards** — each card carries only its own context, and a failure reruns only that card.
 - **Precise scopes** — workers read fewer unrelated files and do not fight over the same files,
@@ -321,9 +321,9 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务卡词表是
   运行时校验，非女王调用会被拒绝，下一步生效——设计/仲裁前 `max`、日常调度 `low`；她绝不改
   worker 的强度，工具不可用时如实报告。
 
-### 女王为你做什么
+### 女王会自动为你做这些
 
-拆卡是女王的责任，每个选择都是 token 决策：
+女王会自动做这些，无需你要求；每个选择都是 token 决策：
 
 - **小任务卡** —— 每张卡只带自己的上下文，失败只重跑这一张。
 - **写准 scope** —— worker 少读无关文件、少抢同一批文件，冲突和重试更少。
