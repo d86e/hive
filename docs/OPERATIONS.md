@@ -43,7 +43,12 @@ these commands.
 - The event log rotates in the same batch: older complete lines are gzipped into
   `events.jsonl.gz` and the live `.hive/events.jsonl` is rewritten atomically, keeping the
   newest `--keep-events-mb` MiB (default 4).
-- The command is idempotent and prints `{ archivedTasks, archivedEventsBytes, keptTasks, batch }`.
+- Refs the settled task no longer needs are cleaned up: `refs/hive/v1/runs/<id>` is deleted
+  with `git update-ref -d` (plus expired lease announcements and stale board rows for the
+  archived ids), then loose refs are packed with `git pack-refs --all --prune`. Both steps
+  are warnings-only and never abort the archive.
+- The command is idempotent and prints `{ archivedTasks, archivedEventsBytes, keptTasks,
+  removedRunRefs, packedRefs, warnings, batch }`.
 - The panels expose the same archive action from Settings → Other (confirmation first,
   claimed tasks untouched).
 
@@ -77,6 +82,17 @@ The resident DSH supervisor watches other repositories through `<repo>/.hive/wat
 - `(repo, path, newSha)` is deduplicated, unreachable targets back off, and the watched
   repository is never written: the subscription is read-only.
 - Status exposes the watch list (`watches`), including the gate state and the last error.
+- `createTasks` defaults to `false`: a subscription records the event but creates no task
+  unless the file opts in.
+
+## Conflict reuse (git rerere)
+
+`hive init` enables git's rerere in the repository (`git config --local rerere.enabled true`,
+idempotently; `rerere.autoupdate` is deliberately not set, so a reuse never stages files
+silently). rerere records the pre-image and post-image fingerprints of each conflicted path
+with the resolution and fills in the *same* conflict automatically the next time it appears;
+it complements, rather than replaces, merge-on-commit's mechanical recovery. `hive doctor`
+reports the rerere state.
 
 ---
 
@@ -117,7 +133,11 @@ The resident DSH supervisor watches other repositories through `<repo>/.hive/wat
   `refs/hive/v1/tasks` 移除；`refs/hive/v1/archive-index` 把每个 id 映射到 `{ ref, path }`。
 - 事件日志在同一批次里轮转：较旧的完整行 gzip 成 `events.jsonl.gz`，活动的
   `.hive/events.jsonl` 原子重写，只保留最新 `--keep-events-mb` MiB（默认 4）。
-- 命令幂等，输出 `{ archivedTasks, archivedEventsBytes, keptTasks, batch }`。
+- 已终结任务不再需要的 ref 会被清理：`refs/hive/v1/runs/<id>` 用 `git update-ref -d` 删除
+  （连同归档 id 的过期认领公告与陈旧 board 行），随后用 `git pack-refs --all --prune`
+  打包松散 ref；两步都只记警告、绝不中断归档。
+- 命令幂等，输出 `{ archivedTasks, archivedEventsBytes, keptTasks, removedRunRefs,
+  packedRefs, warnings, batch }`。
 - 两个面板在「设置 → 其他」里提供同一个归档动作（先确认，claimed 任务不受影响）。
 
 ## 跨仓只读订阅
@@ -148,3 +168,11 @@ The resident DSH supervisor watches other repositories through `<repo>/.hive/wat
   `适配 <repo> 契约变更：<path>` 的 coder 任务（标签 `cross-repo`、`watch:<name>`）。
 - `(repo, path, newSha)` 去重；目标不可达时退避；被观察仓库永远不会被写入——订阅是只读的。
 - 状态里暴露 watch 列表（`watches`），包括 gate 状态与最近错误。
+- `createTasks` 默认是 `false`：订阅只记事件，除非文件显式开启，不会创建任务。
+
+## 冲突复用（git rerere）
+
+`hive init` 会在仓库里开启 git 的 rerere（`git config --local rerere.enabled true`，幂等；
+`rerere.autoupdate` 刻意不设，复用结果不会被悄悄 stage）。rerere 记录每条冲突路径的
+pre-image/post-image 指纹与解法，下次出现**同一处**冲突时自动填回；它补充而非替代
+merge-on-commit 的机械回收。`hive doctor` 会报告 rerere 状态。

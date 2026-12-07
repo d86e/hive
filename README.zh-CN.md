@@ -652,7 +652,8 @@ npm run test:e2e
 - **经验衰减** —— `hive recall` 计一次读取并按 `wins - losses` 排序；`hive lesson record`
   给任务用过的经验打分，`hive lesson stale` 只读列出已衰减的建议——不会删除任何内容。
 - **归档与事件轮转** —— `hive gc --archive --before <ISO>` 把已终结且无人引用的任务归档进
-  一次性批次 ref，并裁剪 `.hive/events.jsonl`（默认保留最新 4 MiB）；有任务被 claimed 时拒绝。
+  一次性批次 ref，删除它们的 run ref、打包 ref，并裁剪 `.hive/events.jsonl`（默认保留最新
+  4 MiB）；有任务被 claimed 时拒绝。
 - **跨仓只读订阅** —— `.hive/watch.json` 让 DSH supervisor 观察另一个仓库的 ref；被观察的变更
   在 gate 变绿后落地时，记录 `cross_repo_change` 事件或创建适配任务；被观察仓库永远不会被写入。
 

@@ -753,8 +753,8 @@ standalone checkout.
   `hive lesson record` scores the lessons a task used, and `hive lesson stale` lists decayed
   advice read-only — nothing is deleted.
 - **Archive and event rotation** — `hive gc --archive --before <ISO>` archives settled,
-  unreferenced tasks into write-once batch refs and trims `.hive/events.jsonl` (newest 4 MiB
-  kept by default); it refuses while a task is claimed.
+  unreferenced tasks into write-once batch refs, deletes their run refs, packs refs and
+  trims `.hive/events.jsonl` (newest 4 MiB kept by default); it refuses while a task is claimed.
 - **Read-only cross-repo watches** — `.hive/watch.json` lets the DSH supervisor observe another
   repository's refs and, when a watched change lands behind a green gate, record a
   `cross_repo_change` event or create an adapter task; the watched repository is never written.
