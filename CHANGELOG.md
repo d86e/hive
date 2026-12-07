@@ -92,6 +92,10 @@ All notable changes to this project are documented here. The format follows
   argument pass-through; a missing `HIVE_TASKS_BIN` exits 127 with the install hint; the
   top-level help lists the new routes.
 
+### Published
+
+- npm: `@d86e/hive@2.2.0` on 2026-12-08.
+
 ## [2.0.5] - 2026-12-07
 
 ### Documentation
