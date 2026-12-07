@@ -28,6 +28,18 @@ All notable changes to this project are documented here. The format follows
 - README (en + zh): the distributed capability section opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency and the hub as a single point); worker token cost is per node — each node configures its own model, provider, key and context window — and only the queen's own model context applies to her. No performance numbers are claimed.
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and "Merge train" (`moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
 
+## [2.0.4] - 2026-12-07
+
+### Documentation
+
+- README/SPEC/contracts: `init --stealth` is documented as writing only
+  `.git/info/exclude`; the upstream `.gitignore` is never modified.
+- Distributed work is described as a capability (hub-and-spoke over SSH), and worker
+  token cost is per node, not a shared budget — the shared-budget wording is gone.
+- Conflict recovery is documented as an upgrade from a direct three-way merge (the
+  hook retries with import unions and re-normalization before falling back).
+- Removed meta mode narration from the docs; no code or behavior change in this
+  release.
 ## [2.0.3] - 2026-12-07
 
 ### Added
