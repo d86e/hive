@@ -778,7 +778,8 @@ exposes `off`/`low`/`high`/`max`; Hive's card vocabulary adds `none` (read as `o
 Model and effort hints are capability-gated: they apply only when the host's "subagents may
 choose their own model" switch is on and the value is on its authorized list. Otherwise —
 switch off, unauthorized or unsupported — the worker inherits the parent, the run record carries
-a capability-gap marker, and the task never fails. Subagents inherit the parent by default;
+a capability-gap marker, and the task never fails; after dispatch the child Session's actual
+model/effort is verified and a mismatch is recorded as the same gap. Subagents inherit the parent by default;
 when the parent thinks, a subagent can still be set `off`/`low`. The queen adjusts only herself
 with `hive_set_model(provider, model, reasoningEffort)`, effective from the next step, and says
 so honestly when the tool is unavailable.
