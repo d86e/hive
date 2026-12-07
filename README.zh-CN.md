@@ -677,7 +677,8 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`；Hive 的任务卡词表多�
 父级开思考时，子代理仍可设成 `off`/`low`。女王只用
 `hive_set_model(provider, model, reasoningEffort)` 调自己，下一步生效，工具不可用时如实说明。
 
-用户可以：把任务拆小、把 scope 写准、要求定点读取、把长工作切成多张卡。细节见
+女王为你做这些：把目标拆成小任务卡、把 scope 写准、要求 worker 定点读取、把长工作切成多张卡，
+并按复杂度设置 `effort`。你只给目标和验收——指定任务卡或 scope 可以，但不是要求。细节见
 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ## 刻意不做的事

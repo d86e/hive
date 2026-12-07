@@ -168,11 +168,13 @@ The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's card vocabulary is
   design/arbitration, `low` for routine scheduling; she never changes a worker's strength and
   reports honestly when the tool is unavailable.
 
-### What you can do
+### What the queen does
 
-Split tasks small (a card is one outcome), write the scope precisely, ask for targeted reads
-instead of a full-repository sweep, and segment long work into several cards instead of one card
-with a hundred turns.
+The queen is responsible for the split: she turns the goal into small cards (a card is one
+outcome), writes the scope precisely, asks workers for targeted reads instead of a
+full-repository sweep, segments long work into several cards instead of one card with a hundred
+turns, and sets `effort` by complexity. The user provides the goal and the acceptance — naming
+cards or scopes is optional, not required.
 
 # 日常运维
 
@@ -312,7 +314,8 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务卡词表是
   运行时校验，非女王调用会被拒绝，下一步生效——设计/仲裁前 `max`、日常调度 `low`；她绝不改
   worker 的强度，工具不可用时如实报告。
 
-### 用户可以做的
+### 女王为你做什么
 
-把任务拆小（一张卡只交付一个结果）、把 scope 写准、要求定点读取而不是扫全仓、把长工作切成
-多张卡而不是一张卡跑上百轮。
+拆卡是女王的责任：她把目标拆成小任务卡（一张卡只交付一个结果）、把 scope 写准、要求 worker
+定点读取而不是扫全仓、把长工作切成多张卡而不是一张卡跑上百轮，并按复杂度设置 `effort`。用户
+只需给出目标和验收——点名任务卡或 scope 可以，但不是要求。

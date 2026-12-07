@@ -785,7 +785,9 @@ only herself
 with `hive_set_model(provider, model, reasoningEffort)`, effective from the next step, and says
 so honestly when the tool is unavailable.
 
-To help: split tasks small, write precise scopes, ask for targeted reads, segment long work.
+What the queen does for you: she splits the goal into small cards, writes precise scopes, asks workers
+for targeted reads, segments long work into several cards and sets `effort` by complexity. You
+only provide the goal and the acceptance — specifying cards or scopes is optional, never required.
 Details: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Deliberately not built
