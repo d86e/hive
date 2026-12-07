@@ -542,7 +542,7 @@ and the project, so this is a list of kinds, not benchmark numbers:
 1. **CPU and memory** — parallel workers compete for the same cores and RAM.
 2. **Live sessions** — every agent session holds memory and model context; one machine has a
    practical ceiling on how many run at once.
-3. **Token cost** — all agents draw on one budget, and longer context costs more per task.
+3. **Token cost** — longer context costs more per task, and running many agents multiplies it.
 4. **One working directory** — several agents edit the same checkout: write collisions, guard
    announcements, merge-on-commit pressure, and git's `index.lock`/ref CAS serialize writes.
 5. **Tests** — parallel tests on one machine fight over ports, databases and CPU, so results
@@ -588,8 +588,10 @@ Run records (item 7) only grow per node, and nothing prunes them automatically.
   not real time.
 - **The hub is a single point** — when it is unreachable, workers finish the current task and
   then idle; no new claims are taken.
-- **The token budget stays shared** — one budget and the model's context limits apply across
-  all nodes; more machines do not buy a bigger context window.
+- **Worker token cost is per node** — each node configures its own model, provider, key and
+  context window, so workers' token cost and context are independent of one another. Only the
+  queen on the hub stays bounded by the context and budget of the model she runs; sharing cost
+  across nodes happens only if you manage keys/quota centrally.
 - **Record growth continues** — event and run files still accumulate on each node.
 
 ### Federated mode (future)
