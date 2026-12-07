@@ -115,6 +115,38 @@ waits for another, nothing is silently lost, and no tokens or parallelism are sp
 
 > Check it: `hive init` writes the `hive guard --from-stdin` PreToolUse hook to `.claude/settings.json`.
 
+### Automatic recovery of mechanical conflicts
+
+A commit that would land with conflict markers gets one automated retry, only on the paths that
+actually conflicted: an import-only conflict hunk (single-line `import`, `export ... from`,
+`require`) is replaced by the deduplicated union of both sides; then the repository's own
+formatter (prettier or eslint config it already has) normalizes both sides and the three-way
+merge is retried. Anything still conflicting keeps its markers and is committed with
+`Merge-Conflict:`.
+
+No dependency is added — a formatter is used only when the repository installed it — and a
+formatter error, crash or timeout fails open: the commit lands exactly as it would without the
+retry. Budgets are 5 s per conflicted file and 15 s for the whole pass; `MOC_RENORMALIZE_DISABLE=1`
+skips the retry, and paths that merged cleanly are never rewritten.
+
+> Check it: `merge-on-commit`'s README documents the retry under "Automatic recovery of mechanical conflicts".
+
+### Merge train
+
+`moc train --onto <ref> --range <a..b>` replays a branch commit by commit (cherry-picks) in a
+temporary worktree, runs the affected tests after each one, and fast-forwards only what passes:
+
+```bash
+moc train --onto main --range main..feature --test "pnpm --filter ...[HEAD] test"
+# alias: moc merge-train ...
+```
+
+A commit that conflicts or fails its tests is ejected — nothing from it lands — and the train
+continues with the next one; merge commits in the range are skipped. The default test command is
+`pnpm --filter "...[<parent>]" test` (tests are skipped and reported when pnpm is missing).
+Limits: `--onto` must name a local branch, no dependency install is attempted before the tests,
+and the train only fast-forwards — it never pushes.
+
 ### Two modes, one repository
 
 - **Resident in DSH (mode A):** `dsh-hive-runner` keeps a supervisor ticking (5-minute patrol,
@@ -311,7 +343,7 @@ Five standalone CLIs, a standalone board, and two DSH plugins — eight reposito
 | `hive-consensus` | The shared state: the announcement board of who is writing what, presence, the advisory mode, lessons and verdicts, all in git refs. |
 | `hive-tasks` | The task DAG: tasks in one git tree with dependencies, priority, role, stage chains and acceptance commands; four states — pending, claimed, done, failed. |
 | `hive-runner` | One round of execution: triage, claim, spawn an agent, renew the claim and the announcements while it works, verify the commit snapshot, record, exit. |
-| `merge-on-commit` | Commit-time merging: the pre-commit hook three-way merges concurrent edits; a real conflict is committed with markers and a `Merge-Conflict` id. |
+| `merge-on-commit` | Commit-time merging: the pre-commit hook three-way merges concurrent edits, recovers mechanical conflicts automatically, and commits a real conflict with markers and a `Merge-Conflict` id; `moc train` lands a branch commit by commit. |
 | `hive-panel` | A standalone browser board over the same refs: four lanes in state-entry order, virtual scrolling, a task drawer with the last run — read-only, on your machine. |
 | `dsh-hive-runner` | The resident supervisor inside DSH: it takes rounds per repository, enforces gate order and per-role concurrency, and delivers one anomaly digest to the queen Session (a pending list when no queen is live). |
 | `dsh-hive-panel` | The Hive tab inside the DSH GUI: the same board, queen status, per-role concurrency settings and a jump to the worker conversation — writable when enabled. |
@@ -501,6 +533,7 @@ Running `--stealth` outside a git repository fails with exit 1, because there is
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | coordination |
 | `hive lesson add --scope ...` | record a lesson; read it back with `hive recall` |
 | `hive commit ...` | merge-on-commit |
+| `moc train --onto <ref> --range <a..b>` | the merge train that lands a branch commit by commit (alias: `merge-train`) |
 | `hive stats [--since 24h]` | tasks and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |
 | `hive doctor` | git, HEAD, binaries, the task ref, roles, the hook |

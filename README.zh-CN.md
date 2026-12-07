@@ -101,6 +101,31 @@ npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 —— 闭环在这里�
 
 > 验证：`hive init` 会把 `hive guard --from-stdin` 的 PreToolUse 钩子写进 `.claude/settings.json`。
 
+### 机械性冲突自动回收
+
+会带着冲突标记落地的提交，只对**真正冲突的路径**做一次自动重试：冲突块两侧只有单行
+`import`、`export ... from` 或 `require` 时，用去重后的并集替换；随后用仓库自己已有的
+格式化器（prettier 或 eslint 配置）规范化两侧、重试三方合并。仍然冲突的部分保留标记，照旧以
+`Merge-Conflict:` 提交。
+
+不新增任何依赖——只有仓库自己装了格式化器才会调用；格式化器报错、崩溃或超时都 fail open
+（提交照常落地）。预算是单个冲突文件 5 秒、整轮 15 秒；设 `MOC_RENORMALIZE_DISABLE=1` 可跳过
+重试，没有冲突的路径永远不会被改写。
+
+### 合并列车
+
+`moc train --onto <ref> --range <a..b>` 在临时 worktree 里逐个提交重放（cherry-pick），每落一个
+就跑受影响的测试，只把通过的部分快进到目标分支：
+
+```bash
+moc train --onto main --range main..feature --test "pnpm --filter ...[HEAD] test"
+# 别名：moc merge-train ...
+```
+
+冲突或测试失败的提交会被 eject——它的内容一个都不落地——列车继续下一个；区间里的 merge 提交
+直接跳过。默认测试命令是 `pnpm --filter "...[<parent>]" test`（pnpm 不存在时测试标记为跳过并
+如实报告）。限制：`--onto` 必须是本地分支；测试前不会尝试安装依赖；列车只做快进，从不 push。
+
 ### 两种模式，同一仓库
 
 - **DSH 里常驻（模式 A）：** `dsh-hive-runner` 常驻 supervisor 每 5 分钟巡检、按门禁顺序派发、
@@ -288,7 +313,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 | `hive-consensus` | 共享状态：谁在写什么的公告板、在场、建议性 mode、经验与裁决，全部在 git refs 里。 |
 | `hive-tasks` | 任务 DAG：一棵 git 树里的任务，带依赖、优先级、角色、阶段链与验收命令；四个状态 pending / claimed / done / failed。 |
 | `hive-runner` | 执行一轮：解冲突、认领、拉起智能体、执行期间续约认领与公告、对提交快照验收、记账、退出。 |
-| `merge-on-commit` | 提交时合并：pre-commit 钩子对并发改动做三方合并；真冲突带着标记和 `Merge-Conflict` id 提交。 |
+| `merge-on-commit` | 提交时合并：pre-commit 钩子对并发改动做三方合并，机械性冲突先自动回收；真冲突带着标记和 `Merge-Conflict` id 提交；`moc train` 逐提交合并列车。 |
 | `hive-panel` | 同一批 ref 上的独立浏览器看板：四泳道按进入状态时间排序、虚拟滚动、任务详情里是最近一次执行——只读、只在本机。 |
 | `dsh-hive-runner` | DSH 里的常驻 supervisor：按仓库跑轮次、门禁顺序、按角色并发，把异常摘要投递给女王会话（没有活着的女王时进待处理列表）。 |
 | `dsh-hive-panel` | DSH GUI 里的 Hive 标签页：同一块看板、女王状态、按角色并发设置、跳到智能体会话——开启可写时可操作。 |
@@ -444,6 +469,7 @@ hive run --once --agent w1 --adapter claude
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | 协调 |
 | `hive lesson add --scope ...` | 记录经验；用 `hive recall` 读回 |
 | `hive commit ...` | merge-on-commit |
+| `moc train --onto <ref> --range <a..b>` | 逐提交合并列车（别名：`merge-train`） |
 | `hive stats [--since 24h]` | 任务与执行的聚合 |
 | `hive panel [--port 7717]` | 只读看板 |
 | `hive doctor` | git、HEAD、二进制、task ref、角色、钩子 |
