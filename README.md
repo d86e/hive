@@ -644,10 +644,11 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 | `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (hub-and-spoke) |
 | `hive nodes list [--json]` | nodes derived from unexpired leases and the board |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
+| `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | archive or trim local state (hive-tasks) |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | coordination |
-| `hive lesson add --scope ...` | record a lesson; read it back with `hive recall` |
+| `hive lesson <add\|list\|record\|stale> ...` | record or curate shared lessons; read them back with `hive recall` |
 | `hive commit ...` | merge-on-commit |
 | `moc train --onto <ref> --range <a..b>` | the merge train that lands a branch commit by commit (alias: `merge-train`) |
 | `hive stats [--since 24h]` | tasks and runs, aggregated |

@@ -4,7 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [2.1.0] - 2026-12-07
+
+### Added
+
+- **`hive gc`** routes to hive-tasks: `hive gc --archive [--before ISO]` /
+  `--keep-events-mb N` and `hive gc --list` are forwarded unchanged, so the umbrella only
+  routes and hive-tasks owns archiving or trimming local state.
+- **`hive lesson record|stale`** route to hive-consensus alongside `add`/`list`, so the
+  shared lesson memory can be curated from the umbrella CLI.
+- **Human-readable missing-binary errors.** When a routed core cannot be spawned, `hive`
+  now prints that the package is not installed or not on PATH, names the
+  `npm i -g <package>` install and the matching `HIVE_*_BIN` override, and exits 127
+  instead of surfacing a raw spawn error.
 
 ### Documentation
 
@@ -41,6 +53,12 @@ All notable changes to this project are documented here. The format follows
   SPEC §7 and `docs/DISTRIBUTED.md` are aligned.
 - README (en + zh): the distributed capability section opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency and the hub as a single point); worker token cost is per node — each node configures its own model, provider, key and context window — and only the queen's own model context applies to her. No performance numbers are claimed.
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and the merge train (now the "Layered merge train": `moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
+
+### Tests
+
+- Routing tests cover `hive gc --archive` / `--list` and `hive lesson record` / `stale`
+  argument pass-through; a missing `HIVE_TASKS_BIN` exits 127 with the install hint; the
+  top-level help lists the new routes.
 
 ## [2.0.5] - 2026-12-07
 

@@ -100,6 +100,7 @@ interventions/escalation/abort/supersede, lifecycle tools) lives in `dsh-hive-ru
 | Subcommand | Core |
 | --- | --- |
 | tasks | hive-tasks |
+| gc | hive-tasks gc (--archive [--before ISO] [--keep-events-mb N] / --list) |
 | run, plan | hive-runner |
 | board, mode, claim, guard, release, renew, verdict, lesson, recall | hive-consensus |
 | hook | hive-consensus (internal: invoked by the installed git hook) |
@@ -109,7 +110,10 @@ interventions/escalation/abort/supersede, lifecycle tools) lives in `dsh-hive-ru
 
 Arguments and the exit code are passed through unchanged. Only the names listed above are
 routed; anything else is rejected with `hive: unknown command` (exit 2). Lessons are
-recorded with `hive lesson add --scope <glob> <text>` and read back with `hive recall`.
+recorded with `hive lesson add --scope <glob> <text>`, curated with
+`hive lesson record|stale`, and read back with `hive recall`. When a routed core binary is
+missing, the router prints the package name, its `npm i -g <package>` install and the
+matching `HIVE_*_BIN` override, and exits 127.
 
 ## 5. Binary resolution
 

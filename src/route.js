@@ -50,11 +50,21 @@ export function resolveCore(name, root = process.cwd()) {
   return { command: bare, args: [] };
 }
 
+/** Package/env metadata for a core, used for human-readable "not installed" errors. */
+export function coreInfo(name) {
+  const entry = CORE[name];
+  if (!entry) throw new Error("unknown core: " + name);
+  return { pkg: entry.pkg, env: entry.env };
+}
+
 export function route(argv) {
   const [first, ...rest] = argv;
   if (!first) return null;
 
   if (first === "tasks") return { core: "tasks", args: rest };
+  // "gc" belongs to hive-tasks; the umbrella owns the word so its flags are never
+  // mistaken for a hive-tasks subcommand. --archive/--list/--before are forwarded as-is.
+  if (first === "gc") return { core: "tasks", args: ["gc", ...rest] };
   if (first === "run") return { core: "run", args: rest };
   if (first === "plan") return { core: "run", args: ["plan", ...rest] };
   // moc is invoked as `moc commit ...`; the router owns the word "commit", so it
@@ -63,11 +73,14 @@ export function route(argv) {
   if (first === "panel") return { core: "panel", args: rest };
   if (first === "stats") return { core: "tasks", args: ["stats", ...rest] };
 
+  // Lessons are hive-consensus's shared memory: add/list plus record/stale.
+  if (first === "lesson") return { core: "board", args: ["lesson", ...rest] };
+
   // `hook` is the entry point git calls: the installed pre-commit hook may point
   // at a `hive` on PATH, which can be this router, so it must reach hive-consensus.
   // Only commands hive-consensus actually implements. "learn" used to be
   // advertised here but the tool has always spelled it `lesson add`.
-  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "lesson", "recall", "hook", "events"];
+  const consensus = ["board", "mode", "claim", "guard", "release", "renew", "verdict", "recall", "hook", "events"];
   if (consensus.includes(first)) return { core: "board", args: [first, ...rest] };
   return null;
 }

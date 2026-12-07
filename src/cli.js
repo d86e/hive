@@ -1,7 +1,7 @@
 import { spawnInherit } from "./exec.js";
 import { doctor } from "./doctor.js";
 import { init } from "./init.js";
-import { resolveCore, route } from "./route.js";
+import { coreInfo, resolveCore, route } from "./route.js";
 import { roles } from "./roles.js";
 import { nodes, sync } from "./sync.js";
 
@@ -19,7 +19,10 @@ const USAGE = [
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
   "  hive run [--once] ...            one round of agent work",
   "  hive plan --goal \"...\" [--apply]  the queen writes plan.json",
-  "  hive board | mode | claim | guard | release | renew | verdict | learn | recall | events",
+  "  hive gc --archive | --list      archive or trim local state (hive-tasks);",
+  "                                   --before ISO, --keep-events-mb N",
+  "  hive lesson <add|list|record|stale> ...  lessons in hive-consensus",
+  "  hive board | mode | claim | guard | release | renew | verdict | recall | events",
   "  hive commit ...                  merge-on-commit",
   "  hive stats [--since 24h] [--json]",
   "  hive panel [--port 7717]         the read-only board",
@@ -59,7 +62,10 @@ export async function main(argv) {
 
   const binary = resolveCore(routed.core, repo);
   try {
-    return await spawnInherit(binary.command, [...binary.args, ...routed.args], { cwd: repo });
+    return await spawnInherit(binary.command, [...binary.args, ...routed.args], {
+      cwd: repo,
+      missing: coreInfo(routed.core),
+    });
   } catch (error) {
     process.stderr.write("hive: cannot run " + routed.core + " (" + binary.command + "): " + error.message + "\n");
     return 127;

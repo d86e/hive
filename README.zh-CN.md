@@ -558,10 +558,11 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 | `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（中心星型模式） |
 | `hive nodes list [--json]` | 从未过期租约与看板推导节点 |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
+| `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | 归档或清理本地状态（hive-tasks） |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | 女王写细粒度 plan.json（默认 50 个任务，`0` = 不限）；`--apply` 才创建任务 |
 | `hive board / mode / claim / guard / release / renew / verdict / recall` | 协调 |
-| `hive lesson add --scope ...` | 记录经验；用 `hive recall` 读回 |
+| `hive lesson <add\|list\|record\|stale> ...` | 记录或整理共享经验；用 `hive recall` 读回 |
 | `hive commit ...` | merge-on-commit |
 | `moc train --onto <ref> --range <a..b>` | 逐提交合并列车（别名：`merge-train`） |
 | `hive stats [--since 24h]` | 任务与执行的聚合 |

@@ -325,6 +325,10 @@ test("subcommands route to the right core binary", () => {
   hive(dir, env, ["plan", "--goal", "g"]);
   hive(dir, env, ["commit", "-m", "m"]);
   hive(dir, env, ["stats", "--json"]);
+  hive(dir, env, ["gc", "--archive", "--before", "2026-01-01T00:00:00Z", "--keep-events-mb", "20"]);
+  hive(dir, env, ["gc", "--list"]);
+  hive(dir, env, ["lesson", "record", "--scope", "src/a.ts", "--status", "confirmed", "text"]);
+  hive(dir, env, ["lesson", "stale", "--scope", "src/a.ts"]);
 
   const calls = fs.readFileSync(log, "utf8").trim().split("\n");
   assert.equal(calls[0], "hive-tasks add --title x");
@@ -332,6 +336,29 @@ test("subcommands route to the right core binary", () => {
   assert.equal(calls[2], "hive-run plan --goal g");
   assert.equal(calls[3], "moc commit -m m");
   assert.equal(calls[4], "hive-tasks stats --json");
+  assert.equal(calls[5], "hive-tasks gc --archive --before 2026-01-01T00:00:00Z --keep-events-mb 20");
+  assert.equal(calls[6], "hive-tasks gc --list");
+  assert.equal(calls[7], "hive-core lesson record --scope src/a.ts --status confirmed text");
+  assert.equal(calls[8], "hive-core lesson stale --scope src/a.ts");
+});
+
+test("a missing core binary gets a human error instead of a raw spawn failure", () => {
+  const { dir, env } = fixture();
+  const broken = { ...env, HIVE_TASKS_BIN: path.join(dir, "missing", "hive-tasks") };
+  const result = hive(dir, broken, ["tasks", "list"]);
+  assert.equal(result.status, 127);
+  assert.match(result.stderr, /hive-tasks is not installed or not on PATH/);
+  assert.match(result.stderr, /npm i -g hive-tasks/);
+  assert.match(result.stderr, /HIVE_TASKS_BIN/);
+});
+
+test("help lists the gc and lesson routes", () => {
+  const { dir, env } = fixture();
+  const result = hive(dir, env, ["--help"]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /hive gc --archive/);
+  assert.match(result.stdout, /keep-events-mb/);
+  assert.match(result.stdout, /hive lesson <add\|list\|record\|stale>/);
 });
 
 test("doctor reports the wiring", () => {
