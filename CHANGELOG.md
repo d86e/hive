@@ -35,6 +35,10 @@ All notable changes to this project are documented here. The format follows
 - `hive sync` config/unreachable remote, hub task-definition push and worker adoption,
   lease-derived online/offline nodes, force-with-lease rejection (exit 2 + re-read hint),
   sync loop, and stealth init; 38 tests + 8 e2e pass.
+### Published
+
+- npm: `@d86e/hive@2.0.0` on 2026-12-07.
+
 ## [1.7.0] - 2026-12-07
 
 ### Added
