@@ -42,6 +42,15 @@ All notable changes to this project are documented here. The format follows
 - README (en + zh): the distributed capability section opens with "Where one machine tops out" — CPU/memory, live sessions, token cost, one working directory (write collisions, guard, merge pressure, `index.lock`/ref CAS), shared test ports/databases, one `node_modules`/pnpm store, and growing event/run records — then shows how hub-and-spoke eases each item (per-machine checkout and dependencies, spread CPU/tests, hub-only task writes, lease recovery) and what it does not fix (sync latency and the hub as a single point); worker token cost is per node — each node configures its own model, provider, key and context window — and only the queen's own model context applies to her. No performance numbers are claimed.
 - README (en + zh): new capability subsections for merge-on-commit 1.1 — "Automatic recovery of mechanical conflicts" (import union, the repository's own formatter, merge retry, markers on failure, zero new dependencies, fail open) and the merge train (now the "Layered merge train": `moc train --onto <ref> --range <a..b>`, temporary worktree, eject-and-continue, fast-forward, limits); the command table gains `moc train` / `merge-train` and the ecosystem row names both capabilities.
 
+## [2.0.5] - 2026-12-07
+
+### Documentation
+
+- README (en/zh-CN) upgrades the merge-train guidance to the layered merge train: it
+  explains `--layer module` batching by pnpm workspace package, batch acceptance and
+  ejecting only the failing batch, with the recommended workflow.
+- Documents why an AST merge is not attempted yet (semantic-preserving renames and
+  formatting would need parser-level equivalence); no code or behavior change.
 ## [2.0.4] - 2026-12-07
 
 ### Documentation
