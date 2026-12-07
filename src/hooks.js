@@ -9,6 +9,11 @@ function settingsPath(repo) {
   return path.join(repo, ".claude", "settings.json");
 }
 
+/** Local-only settings file: untracked in normal repos and excluded by --stealth. */
+function localSettingsPath(repo) {
+  return path.join(repo, ".claude", "settings.local.json");
+}
+
 function readSettings(file) {
   if (!fs.existsSync(file)) return { ok: true, value: {} };
   try {
@@ -27,12 +32,12 @@ function carriesGuard(entry) {
 
 /**
  * Teach a coding host to run hive guard before it writes a file.
- * Merges into .claude/settings.json: other keys, other hook kinds and other
- * tools' entries are left exactly as they were. Unreadable JSON is never
- * overwritten; the caller reports it instead.
+ * Merges into .claude/settings.json (or .claude/settings.local.json with local: true):
+ * other keys, other hook kinds and other tools' entries are left exactly as they were.
+ * Unreadable JSON is never overwritten; the caller reports it instead.
  */
-export function installClaudeHook(repo) {
-  const file = settingsPath(repo);
+export function installClaudeHook(repo, { local = false } = {}) {
+  const file = local ? localSettingsPath(repo) : settingsPath(repo);
   const current = readSettings(file);
   if (!current.ok) return { changed: false, file, note: "unreadable, left alone" };
 
@@ -49,13 +54,14 @@ export function installClaudeHook(repo) {
   return { changed: true, file, note: "installed" };
 }
 
-/** Doctor view: is a hive guard command registered for write tools? */
+/** Doctor view: is a hive guard command registered for write tools (normal or local settings)? */
 export function checkClaudeHook(repo) {
-  const file = settingsPath(repo);
-  const current = readSettings(file);
-  if (!current.ok) return { ok: false, file, detail: "unreadable JSON" };
-  const list = Array.isArray(current.value.hooks?.PreToolUse) ? current.value.hooks.PreToolUse : [];
-  const hit = list.find(carriesGuard);
-  if (!hit) return { ok: false, file, detail: "missing (run hive init)" };
-  return { ok: true, file, detail: file + " (" + hit.matcher + ")" };
+  for (const file of [settingsPath(repo), localSettingsPath(repo)]) {
+    const current = readSettings(file);
+    if (!current.ok) return { ok: false, file, detail: "unreadable JSON" };
+    const list = Array.isArray(current.value.hooks?.PreToolUse) ? current.value.hooks.PreToolUse : [];
+    const hit = list.find(carriesGuard);
+    if (hit) return { ok: true, file, detail: file + " (" + hit.matcher + ")" };
+  }
+  return { ok: false, file: settingsPath(repo), detail: "missing (run hive init)" };
 }

@@ -418,11 +418,25 @@ hive run --once --agent w1 --adapter claude
 
 **最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一个任务 → `hive tasks ready` → `hive run --once --adapter claude`。
 
+## 模式 C —— stealth：在别人的仓库里无痕运行
+
+`hive init --stealth` 在一个不属于你的仓库里提供完整本地能力，上游零污染：
+
+- 它创建的所有东西都通过 `.git/info/exclude` 忽略（`.hive/`、`.claude/settings.local.json`
+  和本地 `AGENTS.md`），不碰 `.gitignore`，`git status` 保持干净；
+- 已跟踪文件一律不改：已跟踪的 `AGENTS.md` 或 `.claude/settings.json` 会被跳过并在
+  `skipped` 里列出；
+- guard 钩子写 `.claude/settings.local.json`；git hooks 仍写 `.git/hooks`；
+- roles、女王技能与经验都落在 `.hive/`（技能是 `.hive/skills/hive-queen/SKILL.md`）；
+- 输出会打印 `excluded` 和 `skipped` 清单。
+
+在非 git 目录里运行 `--stealth` 会以 exit 1 报错，因为没有 `.git/info/exclude` 可写。
+
 ## 命令
 
 | 命令 | 去向 |
 | --- | --- |
-| `hive init [--force]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色 |
+| `hive init [--force] [--stealth]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色；`--stealth` 无痕本地安装，不污染上游 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |

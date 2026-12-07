@@ -471,11 +471,29 @@ hive run --once --agent w1 --adapter claude
 
 **Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one task → `hive tasks ready` → `hive run --once --adapter claude`.
 
+## Mode C — stealth: someone else's repository
+
+`hive init --stealth` gives you the full local setup in a repository you do not own, with
+zero upstream pollution:
+
+- everything it creates is ignored through `.git/info/exclude` — `.hive/`,
+  `.claude/settings.local.json` and a local `AGENTS.md` — so `.gitignore` is never touched
+  and `git status` stays clean;
+- tracked files are never modified: a tracked `AGENTS.md` or `.claude/settings.json` is
+  skipped and listed as `skipped`;
+- the guard hook goes to `.claude/settings.local.json`; git hooks still go to `.git/hooks`;
+- roles, the queen skill and lessons stay under `.hive/` (the skill is
+  `.hive/skills/hive-queen/SKILL.md`);
+- the output prints the `excluded` and `skipped` lists.
+
+Running `--stealth` outside a git repository fails with exit 1, because there is no
+`.git/info/exclude` to hold the local paths.
+
 ## Commands
 
 | Command | Goes to |
 | --- | --- |
-| `hive init [--force]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins |
+| `hive init [--force] [--stealth]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins; `--stealth` keeps everything untracked (local-only) |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |

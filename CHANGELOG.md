@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-07
+
+### Added
+
+- **`hive init --stealth` — full Hive in a repository you do not own, with zero upstream
+  pollution.** Everything the install creates is listed in `.git/info/exclude`
+  (`.hive/`, `.claude/settings.local.json`, a local `AGENTS.md`), so `.gitignore` is never
+  touched and `git status` stays clean. Tracked files are never modified: a tracked
+  `AGENTS.md` or `.claude/settings.json` is skipped and printed as `skipped`. The guard hook
+  moves to `.claude/settings.local.json` (git hooks still go to `.git/hooks`), and roles, the
+  queen skill and lessons stay under `.hive/` (`.hive/skills/hive-queen/SKILL.md`). The
+  install shares one code path with the normal init; `--stealth` only changes the write
+  locations and the tracked-file skip rules. The output prints the `excluded` and
+  `skipped` lists, and `--stealth` outside a git repository exits 1.
+
+### Tests
+
+- Stealth init: `.git/info/exclude` contents with user lines preserved and a single
+  idempotent block, tracked `AGENTS.md` / `.claude/settings.json` untouched and reported as
+  skipped, the local guard hook, a clean `git status`, generated untracked files ignored via
+  `git check-ignore`, the `.hive/` skill location, and the non-git exit code.
+
 ## [1.5.1] - 2026-12-06
 
 ### Fixed

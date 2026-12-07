@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { runInherit } from "./exec.js";
+import { capture, runInherit } from "./exec.js";
 import { resolveCore } from "./route.js";
 import { syncAgentsMd } from "./agents-md.js";
 import { installClaudeHook } from "./hooks.js";
 import { BUILTIN_ROLES, backfillBuiltinRoles } from "./roles.js";
+import { addGitExcludes, displayPath, isTracked } from "./stealth.js";
 
 const ROLE_FILES = BUILTIN_ROLES;
 
@@ -19,9 +20,21 @@ function writeIfMissing(target, content, force) {
   return true;
 }
 
-export function init(repo, { force = false, quiet = false } = {}) {
+export function init(repo, { force = false, quiet = false, stealth = false } = {}) {
   const steps = [];
   const stateDir = path.join(repo, ".hive");
+  const excluded = [];
+  const skipped = [];
+
+  // Stealth mode needs git twice: .git/info/exclude is where the local-only paths land,
+  // and tracked-ness decides what init is allowed to touch.
+  if (stealth) {
+    const git = capture("git", ["rev-parse", "--show-toplevel"], { cwd: repo });
+    if (git.code !== 0) {
+      process.stderr.write("hive init: --stealth needs a git repository (it writes .git/info/exclude)\n");
+      return 1;
+    }
+  }
 
   // merge-on-commit installs last: it chains whatever hook is already there, so
   // running it before hive-consensus would let consensus overwrite the merge hook.
@@ -37,7 +50,7 @@ export function init(repo, { force = false, quiet = false } = {}) {
   // write and refreshes their contracts below, but never rewrites roles.yaml entries.
   const backfilled = !wroteRoles && force ? backfillBuiltinRoles(rolesPath).added : [];
   steps.push({
-    label: ".hive/roles.yaml",
+    label: displayPath(repo, rolesPath),
     code: 0,
     note: wroteRoles ? "created" : backfilled.length > 0 ? "added " + backfilled.join(", ") : "kept",
   });
@@ -50,7 +63,7 @@ export function init(repo, { force = false, quiet = false } = {}) {
     const fresh = fs.readFileSync(template(path.join("roles", role + ".md")), "utf8");
     const existed = fs.existsSync(target);
     writeIfMissing(target, fresh, force);
-    steps.push({ label: ".hive/roles/" + role + ".md", code: 0, note: existed ? (force ? "rewritten" : "kept") : "created" });
+    steps.push({ label: displayPath(repo, target), code: 0, note: existed ? (force ? "rewritten" : "kept") : "created" });
   }
 
   // The Chinese queen contract ships as a reference translation next to the
@@ -59,24 +72,60 @@ export function init(repo, { force = false, quiet = false } = {}) {
   const zhFresh = fs.readFileSync(template(path.join("roles", "queen.zh-CN.md")), "utf8");
   const zhExisted = fs.existsSync(queenZh);
   writeIfMissing(queenZh, zhFresh, force);
-  steps.push({ label: ".hive/roles/queen.zh-CN.md", code: 0, note: zhExisted ? (force ? "rewritten" : "kept") : "created" });
+  steps.push({ label: displayPath(repo, queenZh), code: 0, note: zhExisted ? (force ? "rewritten" : "kept") : "created" });
 
-  // DSH project skill: discovered from <repo>/.dsh/skills/<name>/SKILL.md, so the
-  // queen can load the responsibility checklist and command examples on demand.
-  const skillTarget = path.join(repo, ".dsh", "skills", "hive-queen", "SKILL.md");
+  // DSH project skill: normally <repo>/.dsh/skills/<name>/SKILL.md. Stealth keeps every
+  // generated artifact under .hive/, which is excluded as a whole.
+  const skillTarget = stealth
+    ? path.join(stateDir, "skills", "hive-queen", "SKILL.md")
+    : path.join(repo, ".dsh", "skills", "hive-queen", "SKILL.md");
   const wroteSkill = writeIfMissing(skillTarget, fs.readFileSync(template(path.join("skills", "hive-queen", "SKILL.md")), "utf8"), force);
-  steps.push({ label: ".dsh/skills/hive-queen/SKILL.md", code: 0, note: wroteSkill ? "created" : "kept" });
+  steps.push({ label: displayPath(repo, skillTarget), code: 0, note: wroteSkill ? "created" : "kept" });
 
-  const claude = installClaudeHook(repo);
-  steps.push({ label: ".claude/settings.json (hive guard)", code: 0, note: claude.note });
+  if (stealth) {
+    // Guard hook: the local settings file is untracked and excluded below, so the host
+    // still runs hive guard without a tracked .claude/settings.json change.
+    if (isTracked(repo, ".claude/settings.json")) skipped.push(".claude/settings.json (tracked)");
+    if (isTracked(repo, ".claude/settings.local.json")) {
+      skipped.push(".claude/settings.local.json (tracked)");
+      steps.push({ label: ".claude/settings.local.json (hive guard)", code: 0, note: "skipped (tracked)" });
+    } else {
+      const local = installClaudeHook(repo, { local: true });
+      steps.push({ label: ".claude/settings.local.json (hive guard)", code: 0, note: local.note });
+    }
+  } else {
+    const claude = installClaudeHook(repo);
+    steps.push({ label: ".claude/settings.json (hive guard)", code: 0, note: claude.note });
+  }
 
   const agentsBlock = fs.readFileSync(template("AGENTS.md"), "utf8");
-  const agents = syncAgentsMd(repo, agentsBlock);
-  steps.push({ label: "AGENTS.md", code: 0, note: agents.changed ? "synced" : "kept" });
+  if (stealth && isTracked(repo, "AGENTS.md")) {
+    skipped.push("AGENTS.md (tracked)");
+    steps.push({ label: "AGENTS.md", code: 0, note: "skipped (tracked)" });
+  } else {
+    const agents = syncAgentsMd(repo, agentsBlock);
+    steps.push({ label: "AGENTS.md", code: 0, note: agents.changed ? "synced" : "kept" });
+    if (stealth) excluded.push("AGENTS.md");
+  }
+
+  if (stealth) {
+    excluded.unshift(".hive/", ".claude/settings.local.json");
+    const excludeResult = addGitExcludes(repo, excluded);
+    steps.push({
+      label: ".git/info/exclude",
+      code: excludeResult.file ? 0 : 1,
+      note: excludeResult.file ? "excluded " + excluded.length + " path(s)" : "could not resolve .git/info/exclude",
+    });
+  }
 
   if (!quiet) {
     for (const step of steps) {
       process.stdout.write((step.code === 0 ? "ok   " : "fail ") + step.label + (step.note ? " (" + step.note + ")" : "") + "\n");
+    }
+    if (stealth) {
+      process.stdout.write("\nstealth: local-only install, nothing tracked was modified\n");
+      for (const entry of excluded) process.stdout.write("excluded  " + entry + "\n");
+      for (const entry of skipped) process.stdout.write("skipped   " + entry + "\n");
     }
     process.stdout.write("\nnext: hive-tasks add --title \"first task\" --role coder --scope <path>\n");
     process.stdout.write("      hive board\n");

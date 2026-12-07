@@ -9,7 +9,7 @@ The umbrella owns no state beyond the role configuration it scaffolds. It writes
 ## 2. init
 
 ```
-hive init [--force]
+hive init [--force] [--stealth]
 ```
 
 1. hive-consensus init
@@ -18,10 +18,13 @@ hive init [--force]
 4. write .hive/roles.yaml and .hive/roles/{queen,coder,tester,worker}.md when missing
 5. write .hive/roles/queen.zh-CN.md (reference translation of the queen contract)
 6. write .dsh/skills/hive-queen/SKILL.md (project skill discovered by DSH from
-   <repo>/.dsh/skills/<name>/SKILL.md; frontmatter requires name + description)
+   <repo>/.dsh/skills/<name>/SKILL.md; frontmatter requires name + description);
+   with `--stealth` the skill stays in .hive/skills/hive-queen/SKILL.md
 7. install the `hive guard` PreToolUse hook in .claude/settings.json (write tools
-   Write/Edit/MultiEdit; unreadable JSON is left alone and reported)
-8. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`)
+   Write/Edit/MultiEdit; unreadable JSON is left alone and reported); with `--stealth`
+   the hook goes to .claude/settings.local.json instead
+8. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`);
+   with `--stealth` a tracked AGENTS.md is skipped and reported instead
 
 Existing files are kept. `--force` refreshes the template-managed scaffolding: it rewrites
 the built-in contracts (queen, coder, tester, worker and the `queen.zh-CN.md` reference
@@ -29,6 +32,19 @@ translation) from the templates and appends a missing built-in role to `.hive/ro
 custom role files and existing roles.yaml entries are never rewritten. Exit 1 if any init
 step fails. The built-in roles are `queen`, `coder`, `tester` and `worker` (the generic
 executor).
+
+`--stealth` installs the same capability into a repository the caller does not own, without
+writing anything the upstream repository would see:
+
+- every generated path is listed in `.git/info/exclude` inside a marked block
+  (`.hive/`, `.claude/settings.local.json` and a local `AGENTS.md`); `.gitignore` is never
+  touched and re-running rewrites the block instead of duplicating it;
+- tracked files are never modified: a tracked `AGENTS.md` or `.claude/settings.json` is
+  skipped and printed as `skipped`; a tracked `.claude/settings.local.json` is skipped too;
+- the guard hook is written to `.claude/settings.local.json`; git hooks still go to
+  `.git/hooks`; roles, the queen skill and lessons stay under `.hive/`;
+- the command prints the `excluded` and `skipped` lists;
+- `--stealth` outside a git repository exits 1 (there is no `.git/info/exclude`).
 
 ## 3. roles
 

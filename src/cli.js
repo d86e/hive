@@ -10,7 +10,8 @@ const USAGE = [
   "hive " + VERSION,
   "",
   "USAGE",
-  "  hive init [--force]              wire the three tools and write .hive/roles",
+  "  hive init [--force] [--stealth]  wire the three tools and write .hive/roles;",
+  "                                   --stealth keeps the repository untracked (local-only)",
   "  hive roles <list|add|rm> ...     inspect or change roles in .hive/roles.yaml",
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
   "  hive run [--once] ...            one round of agent work",
@@ -39,7 +40,9 @@ export async function main(argv) {
 
   const repo = process.cwd();
 
-  if (first === "init") return init(repo, { force: rest.includes("--force") });
+  if (first === "init") {
+    return init(repo, { force: rest.includes("--force"), stealth: rest.includes("--stealth") });
+  }
   if (first === "doctor") return doctor(repo);
   if (first === "roles") return roles(rest, repo);
 
