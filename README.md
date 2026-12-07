@@ -202,12 +202,12 @@ conflict markers as the fallback. The hook never guesses at intent, so mis-merge
 Another repository's contract files can be watched without writing to it: `.hive/watch.json` names
 the target repository, ref and paths; when a watched file changes and the target's gate is green,
 the supervisor records a `cross_repo_change` event and, with `createTasks`, creates an adapter
-card — the watched repository is never written.
+task — the watched repository is never written.
 
 Why it matters: when several repositories (frontend/backend, microservices) stay autonomous, one
 repository's contract change does not reach its downstream consumers — people relay it by hand,
 and the mismatch only surfaces at integration time. A subscription lets A observe B's
-`openapi`/`proto` and delivers an event (or an optional adapter card) only when B's gate is green
+`openapi`/`proto` and delivers an event (or an optional adapter task) only when B's gate is green
 and the contract blob changed, so drift shows up right after the commit that caused it. Read-only
 keeps the watched repository untouched and preserves its autonomy, and needs no service or message
 queue — the cost is one config entry plus one git read.
@@ -790,7 +790,7 @@ session length; tool outputs and repeated injections add on top. Eight disciplin
 curve down: one task per worker (done = stop), locate-before-read, output only the patch,
 conclusion or commands, lessons by scope top-3, announcement deltas, a stable prompt prefix,
 compression at the threshold, and reasoning strength chosen by complexity. The DeepSeek runtime
-exposes `off`/`low`/`high`/`max`; Hive's card vocabulary adds `none` (read as `off`) and
+exposes `off`/`low`/`high`/`max`; Hive's task vocabulary adds `none` (read as `off`) and
 `medium` (read as `high`).
 
 Model and effort hints are capability-gated: they apply only when the host's "subagents may
@@ -804,13 +804,13 @@ with `hive_set_model(provider, model, reasoningEffort)`, effective from the next
 so honestly when the tool is unavailable.
 
 The queen does this for you automatically, no request needed: she splits the goal into small
-cards (each card carries only its own context, and a failure reruns just that card), writes
+tasks (each task carries only its own context, and a failure reruns just that task), writes
 precise scopes (workers read fewer unrelated files and fight over fewer files, so conflicts and
 retries drop), asks workers for targeted reads (only the relevant snippets enter context),
-segments long work into several cards (short sessions keep history from growing with the square
+segments long work into several tasks (short sessions keep history from growing with the square
 of its length, and done = stop), and sets `effort` by complexity (mechanical work does not
 think, only architecture gets `max`, and a simple change never pays for high thinking). You only
-provide the goal and the acceptance — specifying cards or scopes is optional, never required.
+provide the goal and the acceptance — specifying tasks or scopes is optional, never required.
 Details: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Deliberately not built

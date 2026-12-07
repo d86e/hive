@@ -164,13 +164,13 @@ moc train --onto main --range main..feature --layer commit   # 退回逐提交
 
 ### 跨仓只读订阅
 
-可以只读地观察另一个仓库的契约文件：`.hive/watch.json` 指定目标仓库、ref 与路径；被观察文件
+可以只读地观察另一个仓库的契约文件：`.hive/watch.json` 指定目标仓库、分支与路径；被观察文件
 变更且目标 gate 为绿时，supervisor 记录 `cross_repo_change` 事件，带 `createTasks` 时再建一张
-适配卡——被观察仓库永远不会被写入。
+适配任务——被观察仓库永远不会被写入。
 
 为什么重要：多仓库（前端/后端、微服务）各自自治时，一个仓库的契约变更不会自动通知下游，只能靠
 人工传话，联调问题往往到集成时才暴露。订阅让 A 观察 B 的 `openapi`/`proto`，只在 B 的 gate 为
-绿且契约 blob 变化时投递事件（可选建适配卡），把契约漂移在提交后立刻暴露。只读保证不越权写
+绿且契约 blob 变化时投递事件（可选建适配任务），把契约漂移在提交后立刻暴露。只读保证不越权写
 对方、不破坏单仓自治，也不需要服务或消息队列——代价只是一条配置加一次 git 读取。
 
 细节见[日常运维](#日常运维)与 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
@@ -406,7 +406,7 @@ git cat-file -p refs/hive/v1/mode   # 执行过 `hive mode freeze` / `hive mode 
 
 **女王绝不自己实现。** 目标只转成 Hive 任务：禁止调用 `subagent`/`subagent_fork`/`subagent_claude_code` 或任何直接执行工具，也不许用 shell/文件工具自己干活。正确序列：读看板/任务/经验 → 用 `hive_tasks action=add` / `plan` 建细粒度任务（每张都带验收）→ 返回任务列表 → 停，由 supervisor 派发。违反即生产故障：看板为空、蜂群无任务可派。
 
-女王每轮先判断对话意图：闲聊、进度询问、目标变更、方向讨论、澄清提问、明确执行请求。闲聊/进度/提问不建任务；讨论只有在对方明确要执行时才拆卡（不确定按讨论处理）。意图判断本身不必宣告，只有判断会改变对方预期时才用一句短话说明（例如把听起来像执行的请求按讨论处理）。
+女王每轮先判断对话意图：闲聊、进度询问、目标变更、方向讨论、澄清提问、明确执行请求。闲聊/进度/提问不建任务；讨论只有在对方明确要执行时才拆任务（不确定按讨论处理）。意图判断本身不必宣告，只有判断会改变对方预期时才用一句短话说明（例如把听起来像执行的请求按讨论处理）。
 
 女王的工具边界是硬性的：读取只用 `read`/`grep`/`glob`/`web_*`；任务与状态只用 `hive_*` 工具。禁止使用 `write`/`edit`/`apply_patch`/`bash`/`cua` 或任何修改文件/执行命令的工具；也禁止 `claim`/`done`/`fail`——认领与收尾是 worker/supervisor 的动作。实现工作一律由 supervisor 派发的 worker 完成。每个 checkpoint（队列排空 / 轮次或阶段结束 / 巡检 idle）都要主动评估目标达成度：还差就拆下一批细粒度任务（不重复已完成任务），有失败任务先处置，已达成则做架构复审 + 门禁检查并请人类确认发布——任务清空绝不静默等待。
 
@@ -668,7 +668,7 @@ npm run test:e2e
 - **归档与事件轮转** —— `hive gc --archive --before <ISO>` 把已终结且无人引用的任务归档进
   一次性批次 ref，删除它们的 run ref、打包 ref，并裁剪 `.hive/events.jsonl`（默认保留最新
   4 MiB）；有任务被 claimed 时拒绝。
-- **跨仓只读订阅** —— `.hive/watch.json` 让 DSH supervisor 观察另一个仓库的 ref；被观察的变更
+- **跨仓只读订阅** —— `.hive/watch.json` 让 DSH supervisor 观察另一个仓库的分支；被观察的变更
   在 gate 变绿后落地时，记录 `cross_repo_change` 事件或创建适配任务；被观察仓库永远不会被写入。
 - **任务范围强制** —— 导出 `HIVE_TASK_ID` + `HIVE_TASK_SCOPE` 时（runner 会为 worker 导出），
   pre-commit 钩子拒绝任务范围外的 staged 路径（exit 1）；`.hive/` 与 `HIVE_SCOPE_ALLOW` 放行，
@@ -682,7 +682,7 @@ npm run test:e2e
 agent 每一轮都会重发不断增长的历史，prompt token 随会话长度近似平方增长；工具输出与重复注入
 还会叠加。八条纪律压住曲线：一个任务一个 worker（done = stop）、先定位再读、只输出补丁/结论/
 命令、经验按 scope 取 top-3、公告增量、稳定 prompt 前缀、到阈值压缩、按复杂度选强度。
-DeepSeek 运行时暴露 `off`/`low`/`high`/`max`；Hive 的任务卡词表多出 `none`（读作 `off`）和
+DeepSeek 运行时暴露 `off`/`low`/`high`/`max`；Hive 的任务词表多出 `none`（读作 `off`）和
 `medium`（读作 `high`）。
 
 模型与 effort 提示受能力门控：只有宿主「子智能体可选择自己的模型」开关打开、且值在其授权列表里
@@ -691,11 +691,11 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`；Hive 的任务卡词表多�
 父级开思考时，子代理仍可设成 `off`/`low`。女王只用
 `hive_set_model(provider, model, reasoningEffort)` 调自己，下一步生效，工具不可用时如实说明。
 
-女王会自动为你做这些，无需你要求：把目标拆成小任务卡（每张卡只带自己的上下文，失败只重跑
+女王会自动为你做这些，无需你要求：把目标拆成小任务（每个任务只带自己的上下文，失败只重跑
 这一张）、把 scope 写准（worker 少读无关文件、少抢文件，冲突和重试更少）、要求 worker 定点读取
-（只有相关片段进入上下文）、把长工作切成多张卡（会话短，历史不会按平方膨胀，完成即结束）、按
+（只有相关片段进入上下文）、把长工作切成多个任务（会话短，历史不会按平方膨胀，完成即结束）、按
 复杂度设置 `effort`（机械工作不思考，只有架构才用 `max`，简单改动不付高思考成本）。你只给目标
-和验收——指定任务卡或 scope 可以，但不是要求。细节见
+和验收——指定任务或 scope 可以，但不是要求。细节见
 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ## 刻意不做的事

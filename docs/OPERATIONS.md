@@ -139,8 +139,8 @@ on top. No savings percentage is claimed — these are bounds, not a benchmark.
 
 ### Eight disciplines
 
-1. **One task per worker** — a fresh DSH worker Session per card; done = stop, never a second
-   card.
+1. **One task per worker** — a fresh DSH worker Session per task; done = stop, never a second
+   task.
 2. **Locate before read** — grep/glob/symbol first, then read only the matching range.
 3. **Patch/conclusion/commands only** — no code restating or repeated plans; run records keep a
    short output tail and prompts truncate the previous attempt instead of replaying it.
@@ -160,7 +160,7 @@ on top. No savings percentage is claimed — these are bounds, not a benchmark.
 
 ### Runtime vocabulary
 
-The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's card vocabulary is
+The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's task vocabulary is
 `none`/`off`/`low`/`medium`/`high`/`max`: `none` is read as `off` and `medium` as `high`.
 
 ### Who may choose model and strength
@@ -185,16 +185,16 @@ The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's card vocabulary is
 
 The queen does this automatically, with no request needed, and every choice is a token decision:
 
-- **Small cards** — each card carries only its own context, and a failure reruns only that card.
+- **Small tasks** — each task carries only its own context, and a failure reruns only that task.
 - **Precise scopes** — workers read fewer unrelated files and do not fight over the same files,
   so conflicts and retries drop.
 - **Targeted reads** — only the relevant snippets enter the context.
-- **Several cards for long work** — sessions stay short, so history does not grow with the square
+- **Several tasks for long work** — sessions stay short, so history does not grow with the square
   of its length, and done = stop.
 - **Effort by complexity** — mechanical work does not think, only architecture gets `max`, and a
   simple change never pays high-thinking cost.
 
-The user provides the goal and the acceptance — naming cards or scopes is optional, not required.
+The user provides the goal and the acceptance — naming tasks or scopes is optional, not required.
 
 # 日常运维
 
@@ -271,7 +271,7 @@ hive watch rm --name contracts
 `add` 会校验 `--repo` 是 git 仓库、`--paths` 至少有一个路径（逗号分隔）、`--name` 不重复
 （`--force` 覆盖）；被观察仓库只读，永远不会被写入。
 
-- 每次巡检读取被观察 ref 上这些路径的 blob SHA，以及目标仓库的 `refs/hive/v1/gate`。
+- 每次巡检读取被观察分支上这些路径的 blob SHA，以及目标仓库的 `refs/hive/v1/gate`。
   第一次成功读取是基线，不会触发。
 - 只有目标 gate 为 green（`green: true`、`releaseReady: true` 或
   `phase: "released"`）时才触发变更；gate 缺失或未 green 时保持沉默，并保留旧基线，
@@ -313,7 +313,7 @@ agent 会话每一轮都会重发不断增长的历史，prompt token 随轮数�
 
 ### 八条纪律
 
-1. **一个任务一个 worker** —— 每张卡新起一个 DSH worker 会话；done = stop，绝不接第二张卡。
+1. **一个任务一个 worker** —— 每个任务新起一个 DSH worker 会话；done = stop，绝不接第二个任务。
 2. **先定位再读** —— 先 grep/glob/符号搜索，再只读命中的范围。
 3. **只给补丁/结论/命令** —— 不重述代码、不重复计划；run record 只留短输出尾部，prompt 截断
    上次尝试而不是重放。
@@ -330,7 +330,7 @@ agent 会话每一轮都会重发不断增长的历史，prompt token 随轮数�
 
 ### 运行时词表
 
-DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务卡词表是
+DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务词表是
 `none`/`off`/`low`/`medium`/`high`/`max`：`none` 读作 `off`，`medium` 读作 `high`。
 
 ### 谁能选模型与强度
@@ -350,10 +350,10 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务卡词表是
 
 女王会自动做这些，无需你要求；每个选择都是 token 决策：
 
-- **小任务卡** —— 每张卡只带自己的上下文，失败只重跑这一张。
+- **小任务** —— 每个任务只带自己的上下文，失败只重跑这一张。
 - **写准 scope** —— worker 少读无关文件、少抢同一批文件，冲突和重试更少。
 - **定点读取** —— 只有相关片段进入上下文。
-- **长工作切多张卡** —— 会话短，历史不会按长度平方膨胀，完成即结束。
+- **长工作切多个任务** —— 会话短，历史不会按长度平方膨胀，完成即结束。
 - **按复杂度设 effort** —— 机械工作不思考，只有架构才用 `max`，简单改动不付高思考成本。
 
-用户只给目标和验收——点名任务卡或 scope 可以，但不是要求。
+用户只给目标和验收——点名任务或 scope 可以，但不是要求。
