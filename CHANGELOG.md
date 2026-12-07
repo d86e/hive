@@ -36,6 +36,10 @@ All notable changes to this project are documented here. The format follows
   work, deciding scope, reading only the needed files, and choosing effort levels;
   the user only provides the goal and the acceptance criteria.
 - No code change; the contract wording is updated only.
+### Published
+
+- npm: `@d86e/hive@2.3.1` on 2026-12-08.
+
 ## [2.3.0] - 2026-12-08
 
 ### Added
@@ -57,6 +61,10 @@ All notable changes to this project are documented here. The format follows
 ### Tests
 
 - All hive tests (50) and the 8-test e2e suite pass.
+### Published
+
+- npm: `@d86e/hive@2.3.0` on 2026-12-08.
+
 ## [2.2.0] - 2026-12-07
 
 ### Added
