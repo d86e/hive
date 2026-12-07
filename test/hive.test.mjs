@@ -149,7 +149,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queen, /`medium` only when the\s+provider supports/);
   assert.match(queen, /`high` for complex non-architecture/);
   assert.match(queen, /`max` for architecture design/);
-  assert.match(queen, /Match\s+your own reasoning/);
+  assert.match(queen, /hive_set_model\(provider, model, reasoningEffort\)/);
+  assert.match(queen, /takes effect next step/);
+  assert.match(queen, /only yourself, never a worker/);
+  assert.match(queen, /tool\s+unavailable → report honestly/);
   assert.match(queen, /[Oo]ptional\s+`model`/);
   assert.match(queen, /Unset = `low`,\s+never `high`/);
   assert.match(queen, /another repository/);
@@ -225,7 +228,10 @@ test("init chains the three tools and writes role files", () => {
   assert.match(queenZh, /普通实现 `low`/);
   assert.match(queenZh, /非架构实现用 `high`/);
   assert.match(queenZh, /架构设计\/仲裁\/疑难用 `max`/);
-  assert.match(queenZh, /自身推理强度/);
+  assert.match(queenZh, /女王自身推理也匹配/);
+  assert.match(queenZh, /hive_set_model/);
+  assert.match(queenZh, /只能改自己、不能改 worker/);
+  assert.match(queenZh, /工具不可用就如实报告/);
   assert.match(queenZh, /绝不默认 high/);
   assert.match(queenZh, /标题只写结果本身/);
   assert.match(queenZh, /≤40 字符/);
@@ -273,6 +279,8 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /`high`\s+for more complex/);
   assert.match(skill, /`max` for architecture design/);
   assert.match(skill, /never pretend/);
+  assert.match(skill, /hive_set_model/);
+  assert.match(skill, /only yourself, never a worker/);
   assert.match(skill, /optional\s+`model`/);
   assert.match(skill, /Unset = `low`, never/);
   assert.match(skill, /Tool boundary \(production-critical\)/);

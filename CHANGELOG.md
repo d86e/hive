@@ -17,10 +17,12 @@ All notable changes to this project are documented here. The format follows
   complexity — mechanical work `none`/`off` (no thinking), ordinary implementation `low`,
   complex non-architecture work `high`, architecture design/arbitration/hard problems `max`
   (sparingly), `medium` only with provider support and a real middle need, unset = `low` (never
-  default `high`), and the queen also matches her own reasoning to the work (design/arbitration
-  `max`, routine scheduling lower) reporting honestly when unsupported; (8) compact at the
-  threshold (decisions/changes/unfinished first, drop raw tool output). The English contract
-  stays inside the injected-prompt budget: **25,968** rendered characters, no truncation.
+  default `high`); the queen also adjusts herself with
+  `hive_set_model(provider, model, reasoningEffort)` (next step takes effect): `max` before
+  design/arbitration, `low` for routine scheduling — only herself, never a worker, and reports
+  honestly when the tool is unavailable; (8) compact at the threshold
+  (decisions/changes/unfinished first, drop raw tool output). The English contract stays inside
+  the injected-prompt budget: **25,990** rendered characters, no truncation.
 
 ### Documentation
 

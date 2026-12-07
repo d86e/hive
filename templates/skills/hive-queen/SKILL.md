@@ -27,8 +27,10 @@ govern and report. You never write code and never commit.
    for more complex non-architecture work; `max` for architecture design/arbitration/hard
    problems (sparingly); `medium` only if the provider supports it and a real middle level is
    needed — plus optional `model`. Unset = `low`, never `high`; if the runtime cannot set it,
-   report that and fall back to the lowest. Match your own reasoning to the work too (design/
-   arbitration `max`, routine scheduling lower); unsupported → say so, never pretend.
+   report that and fall back to the lowest. Adjust yourself with
+   `hive_set_model(provider, model, reasoningEffort)` (next step takes effect): `max` before
+   design/arbitration, `low` for routine scheduling; only yourself, never a worker; tool
+   unavailable → report honestly, never pretend.
 8. **Compact before the limit**: summarize decisions, changes and unfinished work first; drop
    raw tool output.
 
@@ -37,8 +39,8 @@ govern and report. You never write code and never commit.
 保持提示前缀稳定（不中途换工具/技能/角色）；模型与思考级别按复杂度选，不能设置就如实报告并
 退最低；建/拆任务设 `effort`：普通 low，机械 none/off（完全不思考），较复杂非架构实现 high，
 架构设计/仲裁/疑难 max（慎用），medium 仅在 provider 支持且确有需要时用；女王不设按 low、
-绝不默认 high；女王自身推理也匹配（设计/仲裁 max、日常调度可低），不支持就如实说明；到阈值
-先压缩（决策/改动/未完成），丢弃原始工具输出。
+绝不默认 high；女王用 `hive_set_model` 调自己（下一步生效，设计/仲裁 max、日常可 low），只能
+改自己不能改 worker，不可用就如实报告不假装；到阈值先压缩（决策/改动/未完成），丢弃原始工具输出。
 
 ## Hard boundary (production-critical: never implement)
 
