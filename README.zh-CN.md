@@ -663,6 +663,18 @@ npm run test:e2e
 `hive gc --list`、`hive lesson record|stale`、scope 强制与 watch 格式见
 [docs/OPERATIONS.md](docs/OPERATIONS.md)；面板在设置里提供归档动作。
 
+## Token 纪律
+
+agent 每一轮都会重发不断增长的历史，所以 prompt token 随会话长度近似平方增长；工具输出与重复
+注入还会叠加。压曲线的手段：一个任务一个 worker、每张卡新会话、最多三条 scope 匹配的经验、
+公告只带增量、先定位再读、只输出补丁或结论、worker prompt 有字节上限，女王契约完整注入一次后
+换成 8,192 字符摘要。任务卡可带 `effort`（`none`/`off`/`low`/`medium`/`high`/`max`）与
+`model` 提示：契约让女王按复杂度选，worker 的 effort 默认 `low`，显式 `none`/`off` 会降低，
+只有显式 `high`/`max` 才会提高，不支持的级别降到最近支持的级别，绝不阻塞。用户可以：把任务
+拆小、把 scope 写准、要求定点读取、把长工作切成多张卡。
+
+细节与剩余上界见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
+
 ## 刻意不做的事
 
 - 不做拓扑（mesh、ring、层级）：公告板已经说明谁在做什么，拓扑只是记账。

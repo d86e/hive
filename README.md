@@ -765,6 +765,21 @@ standalone checkout.
 `hive gc --list`, `hive lesson record|stale`, scope enforcement and the watch format are documented in
 [docs/OPERATIONS.md](docs/OPERATIONS.md); the panels expose the archive action in Settings.
 
+## Token discipline
+
+Every agent turn resends the growing conversation, so prompt tokens grow with the square of
+the session length; tool outputs and repeated injections add on top. The swarm keeps the curve
+down: one task per worker and a fresh session per card, at most three scope-matched lessons,
+delta-only announcements, locate-before-read, patch-or-conclusion output, a byte-capped worker
+prompt, and a queen contract injected in full once and replaced by an 8,192-character summary
+afterwards. A card can carry `effort` (`none`/`off`/`low`/`medium`/`high`/`max`) and `model`
+hints: the contracts tell the queen to pick by complexity, worker effort defaults to `low`,
+explicit `none`/`off` lowers it, only explicit `high`/`max` raises it, and an unsupported
+level downgrades to the nearest supported one, never blocking. To help, split tasks small,
+write precise scopes, ask for targeted reads and segment long work into several cards.
+
+Details and the remaining bounds: [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ## Deliberately not built
 
 - No topology (mesh, ring, hierarchical): the board already shows who is doing what; a topology is accounting.

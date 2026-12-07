@@ -116,6 +116,49 @@ with exit 1, printing the task id, the offending paths, the declared scope and a
 
 ---
 
+## Token discipline
+
+An agent session resends its growing conversation on every turn, so prompt tokens grow with
+the *square* of the turn count — tool outputs and repeated injections (rules, lessons,
+summaries) add on top. The swarm is built around keeping that curve down, but no savings
+percentage is claimed: these are bounds, not a benchmark.
+
+What the loop does:
+
+- **One task per worker, fresh session per card.** A worker is a DSH subagent started for one
+  card and stopped when it is done; it never picks up a second card.
+- **Lessons: scope-matched top-3.** `lessonPromptLimit` (default 3) caps the injected
+  lessons, weighted and scope-filtered; the whole memory is never dumped.
+- **Announcements: only the delta.** The worker prompt gets events appended since its previous
+  run (durable cursor); with no delta the section is omitted, and each entry is compacted.
+  Announcements live in per-path refs, so sync transfers only changed refs.
+- **Locate before read.** The worker contract is grep/glob/symbol first, then read only the
+  matching range — never the whole repository.
+- **Output only the patch, conclusion or commands.** Run records keep at most a short output
+  tail; prompts cap the previous attempt's text instead of replaying it.
+- **Bounded prompts and compression.** The worker prompt is byte-capped (16 KB) and the
+  supervisor checkpoint is a bounded digest; in a queen Session the full role contract is
+  injected once, later assemblies get an 8,192-character summary plus the stable invariants —
+  a stable prefix that also keeps prompt caching effective.
+- **Effort by complexity.** A card can carry `effort` (`none`/`off`/`low`/`medium`/`high`/
+  `max`) and a `model` hint. The contracts tell the queen to pick by complexity: `none`/`off`
+  for mechanical work (no thinking), `low` for ordinary implementation, `high` for complex
+  non-architecture work, `max` for architecture/arbitration sparingly, and `medium` only when
+  the provider supports a real middle level; unset means `low`, never `high`. The worker
+  policy resolves it the same way: default `low` (`workerEffort`), explicit `none`/`off`
+  lowers it, only explicit `high`/`max` raises it, and an unsupported provider level
+  downgrades to the nearest supported one (logged once, never blocking). The resolved value is
+  recorded on the run record; provider activation wiring is pending. If the runtime cannot set
+  it, the worker reports that and uses the lowest available level. The queen also matches her
+  own reasoning to the work (design/arbitration `max`, routine scheduling lower) and says so
+  when unsupported.
+- **Compact at the threshold.** Summarize decisions, changes and unfinished work first, then
+  drop raw tool output.
+
+What you can do: split tasks small (a card is one outcome), write the scope precisely, ask for
+targeted reads instead of a full-repository sweep, and segment long work into several cards
+instead of one card with a hundred turns.
+
 # 日常运维
 
 这一页收集首轮之外的操作事项：经验与衰减、旧历史归档、跨仓只读订阅。细节留在各自的仓库，
@@ -211,3 +254,36 @@ worker 可以在提交时被限制在任务范围内：runner 导出 `HIVE_TASK_
   `HIVE_SCOPE_ENFORCE=0`，或任何内部错误，都会跳过检查。
 - 它与 merge-on-commit 的脏检查、三方合并处在同一条 pre-commit 链上；安装的 shim 只传递
   scope 拒绝这一个 exit 1，其它失败保持 fail open。
+
+## Token 纪律
+
+agent 会话每一轮都会重发不断增长的历史，所以 prompt token 随轮数近似**平方**增长——工具输出与
+重复注入（规则、经验、摘要）还会叠加。整套循环就是围绕压这条曲线设计的；这里不声称任何省钱
+百分比：这些是上界，不是 benchmark。
+
+循环做了什么：
+
+- **一个任务一个 worker，每个任务新会话。** worker 是为单张任务卡启动的 DSH 子智能体，完成即
+  停止，不会接第二张卡。
+- **经验按 scope 取 top-3。** `lessonPromptLimit`（默认 3）限制注入条数，按权重并做 scope
+  过滤；绝不倾倒整份记忆。
+- **公告只带增量。** worker prompt 只拿上次运行以来追加的事件（持久游标）；没有增量时整节省略，
+  每条还会压缩。公告本身按路径存在独立 ref 上，同步只传变动的 ref。
+- **先定位再读。** worker 契约要求先 grep/glob/符号搜索，再只读命中的范围——不读整仓。
+- **输出只给补丁、结论或命令。** run record 只保留很短的输出尾部；prompt 对上次尝试的文本做
+  截断，而不是重放。
+- **prompt 有界、上下文压缩。** worker prompt 有 16 KB 上限，supervisor checkpoint 是有界摘要；
+  女王会话里完整角色契约只注入一次，之后的装配用 8,192 字符摘要加稳定不变量——稳定前缀也让
+  prompt 缓存继续有效。
+- **按复杂度选 effort。** 任务卡可带 `effort`（`none`/`off`/`low`/`medium`/`high`/`max`）
+  和 `model` 提示。契约让女王按复杂度选：机械工作用 `none`/`off`（不思考）、普通实现用 `low`、
+  复杂非架构工作用 `high`、架构设计/仲裁用 `max`（节制）、只有 provider 支持真正中间级别时才用
+  `medium`；不设等于 `low`，绝不默认 `high`。worker 策略同样解析：默认 `low`（`workerEffort`），
+  显式 `none`/`off` 会降低，只有显式 `high`/`max` 才会提高；provider 不支持的级别会降到最近支持
+  的级别（只记一次日志，绝不阻塞）。解析结果写进 run record；provider 激活接线尚待落地。运行时
+  无法设置时，worker 会如实报告并采用可用的最低级别。女王也会把自己的推理级别匹配到工作
+  （设计/仲裁 `max`，例行调度更低），不支持时如实说明。
+- **到阈值就压缩。** 先总结决定、改动与未完成项，再丢弃原始工具输出。
+
+用户可以做的：把任务拆小（一张卡只交付一个结果）、把 scope 写准、要求定点读取而不是扫全仓、
+把长工作切成多张卡而不是一张卡跑上百轮。
