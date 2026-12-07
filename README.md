@@ -393,7 +393,7 @@ Five standalone CLIs, a standalone board, and two DSH plugins — eight reposito
 | `hive-consensus` | The shared state: the announcement board of who is writing what, presence, the advisory mode, lessons and verdicts, all in git refs. |
 | `hive-tasks` | The task DAG: tasks in one git tree with dependencies, priority, role, stage chains and acceptance commands; four states — pending, claimed, done, failed. |
 | `hive-runner` | One round of execution: triage, claim, spawn an agent, renew the claim and the announcements while it works, verify the commit snapshot, record, exit. |
-| `merge-on-commit` | Commit-time merging: the pre-commit hook three-way merges concurrent edits, recovers mechanical conflicts automatically, and commits a real conflict with markers and a `Merge-Conflict` id; `moc train` lands a branch commit by commit. |
+| `merge-on-commit` | Commit-time merging: the pre-commit hook three-way merges concurrent edits, recovers mechanical conflicts automatically, and commits a real conflict with markers and a `Merge-Conflict` id; `moc train --layer module` lands a branch one workspace package at a time. AST merge is deliberately not attempted ([why](https://github.com/d86e/merge-on-commit#why-not-ast-merge-yet)). |
 | `hive-panel` | A standalone browser board over the same refs: four lanes in state-entry order, virtual scrolling, a task drawer with the last run — read-only, on your machine. |
 | `dsh-hive-runner` | The resident supervisor inside DSH: it takes rounds per repository, enforces gate order and per-role concurrency, and delivers one anomaly digest to the queen Session (a pending list when no queen is live). |
 | `dsh-hive-panel` | The Hive tab inside the DSH GUI: the same board, queen status, per-role concurrency settings and a jump to the worker conversation — writable when enabled. |
@@ -662,7 +662,7 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 | `hive lesson <add\|list\|record\|stale> ...` | record or curate shared lessons; read them back with `hive recall` |
 | `<repo>/.hive/watch.json` | read-only cross-repo subscriptions read by `dsh-hive-runner`; format in [docs/OPERATIONS.md](docs/OPERATIONS.md) |
 | `hive commit ...` | merge-on-commit |
-| `moc train --onto <ref> --range <a..b>` | the merge train that lands a branch commit by commit (alias: `merge-train`) |
+| `moc train --onto <ref> --range <a..b> [--layer module\|commit\|auto]` | the merge train that lands a branch (default: one pnpm workspace package at a time; alias: `merge-train`) |
 | `hive stats [--since 24h]` | tasks and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |
 | `hive doctor` | git, HEAD, binaries, the task ref, roles, the hook |
