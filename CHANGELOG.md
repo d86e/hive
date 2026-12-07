@@ -28,6 +28,29 @@ All notable changes to this project are documented here. The format follows
 
 - New `docs/OPERATIONS.md` collects day-two operations: lesson experience counters and `hive lesson record`/`stale` decay (list-only, reviewed, never auto-deleted), `hive gc --archive` (archive conditions, claimed refusal, write-once batch refs, `archive-index`, event rotation, idempotency) and read-only cross-repository watches (`.hive/watch.json`, green-gate trigger, dedupe, read-only boundary). README only gains a short "Day-two operations" section, a `.hive/watch.json` row in the command table and links to the new page. The page also covers the archive ref cleanup (`git update-ref -d` for run/lease/board refs, `git pack-refs --all --prune`, warnings-only), git rerere (enabled by `hive init`, same-conflict reuse, never autoupdate) and opt-in pre-commit task-scope enforcement (`HIVE_TASK_ID`/`HIVE_TASK_SCOPE`, directory/`*/**` patterns, `.hive/` + `HIVE_SCOPE_ALLOW` exemptions, `HIVE_SCOPE_ENFORCE=0`, fail-open, exit 1 on an out-of-scope path). The README overview names merge-on-commit's dirty check (staged conflict markers/whitespace and untracked junk refused before any merge). The README's **Token discipline** section and OPERATIONS describe the honest cost (history resend grows with the square of the turn count; tool output and repeated injection add on top; no savings numbers), the eight disciplines, and the runtime vocabulary: DeepSeek exposes `off`/`low`/`high`/`max`, and Hive's `none` reads as `off` while `medium` reads as `high`. Model/effort hints are capability-gated by the host's subagent model-selection switch and its authorized list; switch off, unauthorized or unsupported → the worker inherits the parent, the run record records the capability gap, and the task never fails. Subagents inherit the parent by default (a thinking parent can still have `off`/`low` workers), and the queen adjusts only herself with `hive_set_model(provider, model, reasoningEffort)` (next step, self-only, honest when unavailable). No savings percentages are claimed.
 
+## [2.4.0] - 2026-12-08
+
+### Added
+
+- **`hive watch`** manages the read-only cross-repository subscriptions in
+  `.hive/watch.json`: `hive watch list [--json]`, `hive watch add --name NAME --repo /path
+  --ref REF --paths a,b [--create-tasks] [--force]` and `hive watch rm --name NAME`. `add`
+  validates that `--repo` is a git repository, requires at least one `--paths` entry and
+  refuses a duplicate `--name` unless `--force` replaces the entry; unknown fields in the
+  file (top level and per watch) are preserved. Watches stay read-only: the watched
+  repository is never written.
+
+### Documentation
+
+- README (en + zh) command table gains `hive watch`; `docs/OPERATIONS.md` documents the CLI
+  next to the existing watch format and green-gate trigger.
+
+### Tests
+
+- `test/watch.test.mjs`: add/list/rm round trip, validation of the target git repo and
+  non-empty paths, duplicate name and `--force`, preservation of unknown fields, JSON
+  output, and the clear error outside a git repository.
+
 ## [2.3.2] - 2026-12-08
 
 ### Documentation

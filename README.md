@@ -197,6 +197,14 @@ single-line import/require union, renormalization with the repository's own form
 layered merge train that lands branch work module by module in verified batches, and committed
 conflict markers as the fallback. The hook never guesses at intent, so mis-merge risk stays near zero.
 
+### Read-only cross-repo watches
+
+Another repository's contract files can be watched without writing to it: `.hive/watch.json` names
+the target repository, ref and paths; when a watched file changes and the target's gate is green,
+the supervisor records a `cross_repo_change` event and, with `createTasks`, creates an adapter
+card — the watched repository is never written. Details: [Day-two operations](#day-two-operations)
+and [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ### Two modes, one repository
 
 - **Resident in DSH (mode A):** `dsh-hive-runner` keeps a supervisor ticking (5-minute patrol,
@@ -654,6 +662,7 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (hub-and-spoke) |
 | `hive nodes list [--json]` | nodes derived from unexpired leases and the board |
+| `hive watch <list\|add\|rm>` | read-only cross-repo watches in `.hive/watch.json` (format in [docs/OPERATIONS.md](docs/OPERATIONS.md)) |
 | `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
 | `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | archive or trim local state (hive-tasks) |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |

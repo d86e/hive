@@ -71,6 +71,19 @@ The resident DSH supervisor watches other repositories through `<repo>/.hive/wat
 }
 ```
 
+Manage the file with the umbrella CLI (unknown fields written by hand are preserved):
+
+```bash
+hive watch list [--json]
+hive watch add --name contracts --repo /abs/path/to/contracts-repo --ref refs/heads/main \
+  --paths docs/CONVENTIONS.md,src/api [--create-tasks] [--force]
+hive watch rm --name contracts
+```
+
+`add` checks that `--repo` is a git repository, requires at least one path in `--paths`
+(comma separated) and refuses a duplicate `--name` unless `--force` replaces it. The target
+repository is only read, never written.
+
 - Patrol reads the watched ref's blob SHAs for the listed paths plus the target's
   `refs/hive/v1/gate`. The first successful read is a baseline and never fires.
 - A change fires only when the target's gate ref says green (`green: true`,
@@ -245,6 +258,18 @@ The user provides the goal and the acceptance — naming cards or scopes is opti
   ]
 }
 ```
+
+用 umbrella CLI 管理这个文件（手写的未知字段会保留）：
+
+```bash
+hive watch list [--json]
+hive watch add --name contracts --repo /abs/path/to/contracts-repo --ref refs/heads/main \
+  --paths docs/CONVENTIONS.md,src/api [--create-tasks] [--force]
+hive watch rm --name contracts
+```
+
+`add` 会校验 `--repo` 是 git 仓库、`--paths` 至少有一个路径（逗号分隔）、`--name` 不重复
+（`--force` 覆盖）；被观察仓库只读，永远不会被写入。
 
 - 每次巡检读取被观察 ref 上这些路径的 blob SHA，以及目标仓库的 `refs/hive/v1/gate`。
   第一次成功读取是基线，不会触发。

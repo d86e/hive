@@ -4,6 +4,7 @@ import { init } from "./init.js";
 import { coreInfo, resolveCore, route } from "./route.js";
 import { roles } from "./roles.js";
 import { nodes, sync } from "./sync.js";
+import { watch } from "./watch.js";
 
 const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -16,6 +17,7 @@ const USAGE = [
   "  hive roles <list|add|rm> ...     inspect or change roles in .hive/roles.yaml",
   "  hive sync <init|once|loop> ...   distributed hub/worker ref sync",
   "  hive nodes list [--json]         nodes derived from leases and the board",
+  "  hive watch <list|add|rm> ...     read-only cross-repo watches in .hive/watch.json",
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
   "  hive run [--once] ...            one round of agent work",
   "  hive plan --goal \"...\" [--apply]  the queen writes plan.json",
@@ -53,6 +55,7 @@ export async function main(argv) {
   if (first === "roles") return roles(rest, repo);
   if (first === "sync") return sync(rest, repo);
   if (first === "nodes") return nodes(rest, repo);
+  if (first === "watch") return watch(rest, repo);
 
   const routed = route(argv);
   if (!routed) {

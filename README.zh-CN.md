@@ -162,6 +162,13 @@ moc train --onto main --range main..feature --layer commit   # 退回逐提交
 重新规范化、按模块分批验收的分层合并列车，以及作为兜底的冲突标记。钩子从不猜测意图，误合风险
 接近零。
 
+### 跨仓只读订阅
+
+可以只读地观察另一个仓库的契约文件：`.hive/watch.json` 指定目标仓库、ref 与路径；被观察文件
+变更且目标 gate 为绿时，supervisor 记录 `cross_repo_change` 事件，带 `createTasks` 时再建一张
+适配卡——被观察仓库永远不会被写入。细节见[日常运维](#日常运维)与
+[docs/OPERATIONS.md](docs/OPERATIONS.md)。
+
 ### 两种模式，同一仓库
 
 - **DSH 里常驻（模式 A）：** `dsh-hive-runner` 常驻 supervisor 每 5 分钟巡检、按门禁顺序派发、
@@ -565,6 +572,7 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（中心星型模式） |
 | `hive nodes list [--json]` | 从未过期租约与看板推导节点 |
+| `hive watch <list\|add\|rm>` | `.hive/watch.json` 里的跨仓只读订阅（格式见 [docs/OPERATIONS.md](docs/OPERATIONS.md)） |
 | `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
 | `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | 归档或清理本地状态（hive-tasks） |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
