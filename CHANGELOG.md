@@ -10,6 +10,32 @@ All notable changes to this project are documented here. The format follows
 
 - New `docs/OPERATIONS.md` collects day-two operations: lesson experience counters and `hive lesson record`/`stale` decay (list-only, reviewed, never auto-deleted), `hive gc --archive` (archive conditions, claimed refusal, write-once batch refs, `archive-index`, event rotation, idempotency) and read-only cross-repository watches (`.hive/watch.json`, green-gate trigger, dedupe, read-only boundary). README only gains a short "Day-two operations" section, a `.hive/watch.json` row in the command table and links to the new page.
 
+## [2.2.0] - 2026-12-07
+
+### Added
+
+- **`hive init` enables git rerere** (plain, `--stealth` and `--force`): it sets
+  `git config --local rerere.enabled true` idempotently. `rerere.autoupdate` is never set,
+  so a reused resolution is never staged silently. rerere records each conflict's pre-image
+  and post-image fingerprints with its resolution and fills the same conflict in
+  automatically next time.
+- **`hive doctor` reports the rerere state** next to the existing checks.
+- **`hive init` fails clearly outside a git repository**: it exits 1 with
+  "not inside a git repository; run git init first" before writing anything.
+
+### Documentation
+
+- README (en + zh): new "Conflict reuse (git rerere)" / "冲突复用（git rerere）" subsection
+  after mechanical conflict recovery — it records conflict pre/post fingerprints and the
+  resolution, fills repeated conflicts in automatically, and complements rather than
+  replaces merge-on-commit's mechanical recovery. SPEC §2 init and §6 doctor are aligned.
+
+### Tests
+
+- `hive init` sets `rerere.enabled=true`, never sets `rerere.autoupdate`, and leaves every
+  other local git config untouched across plain, repeated and `--force` init; a non-git
+  directory exits 1 before writing anything; `hive doctor` shows warn/ok for rerere.
+
 ## [2.1.0] - 2026-12-07
 
 ### Added

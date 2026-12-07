@@ -318,6 +318,57 @@ test("init --force keeps roles.yaml custom entries while appending built-ins", (
   assert.equal(fs.readFileSync(worker, "utf8"), roleTemplateText("worker"), "the missing contract is created from the template");
 });
 
+test("init enables git rerere once and leaves other config alone", () => {
+  const { dir, env } = fixture();
+  const config = (...args) => spawnSync("git", ["config", "--local", ...args], { cwd: dir, encoding: "utf8" });
+  config("hive.keepme", "do-not-touch");
+  const before = config("--list").stdout.trim().split("\n");
+
+  assert.equal(hive(dir, env, ["init"]).status, 0);
+  assert.equal(config("--get", "rerere.enabled").stdout.trim(), "true");
+  assert.notEqual(config("--get", "rerere.autoupdate").status, 0, "autoupdate is never set");
+
+  assert.equal(hive(dir, env, ["init"]).status, 0);
+  assert.equal(hive(dir, env, ["init", "--force"]).status, 0);
+  assert.equal(config("--get", "rerere.enabled").stdout.trim(), "true");
+
+  const after = config("--list").stdout.trim().split("\n");
+  for (const line of before) assert.ok(after.includes(line), "preserved " + line);
+  assert.deepEqual(after.filter((line) => !before.includes(line)), ["rerere.enabled=true"]);
+  assert.equal(config("--get", "hive.keepme").stdout.trim(), "do-not-touch");
+});
+
+test("init fails clearly outside a git repository", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-nogit-"));
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "hive-nogit-bin-"));
+  const env = { ...process.env };
+  for (const [name, variable] of [
+    ["hive-tasks", "HIVE_TASKS_BIN"],
+    ["hive-core", "HIVE_BIN"],
+    ["moc", "MOC_BIN"],
+    ["hive-run", "HIVE_RUN_BIN"],
+  ]) {
+    const file = path.join(bin, name);
+    fs.writeFileSync(file, "#!/bin/sh\nexit 0\n");
+    fs.chmodSync(file, 0o755);
+    env[variable] = file;
+  }
+
+  const result = hive(dir, env, ["init"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /not inside a git repository/);
+  assert.ok(!fs.existsSync(path.join(dir, ".hive")), "nothing is written before the git check");
+});
+
+test("doctor reports the rerere state", () => {
+  const { dir, env } = fixture();
+  const before = hive(dir, env, ["doctor"]);
+  assert.match(before.stdout, /warn\s+git rerere\s+disabled \(run hive init\)/);
+  assert.equal(hive(dir, env, ["init"]).status, 0);
+  const after = hive(dir, env, ["doctor"]);
+  assert.match(after.stdout, /ok\s+git rerere\s+enabled/);
+});
+
 test("subcommands route to the right core binary", () => {
   const { dir, env, log } = fixture();
   hive(dir, env, ["tasks", "add", "--title", "x"]);

@@ -15,15 +15,17 @@ hive init [--force] [--stealth]
 1. hive-consensus init
 2. hive-tasks init
 3. merge-on-commit init — last, so its commit hook chains the consensus hook
-4. write .hive/roles.yaml and .hive/roles/{queen,coder,tester,worker}.md when missing
-5. write .hive/roles/queen.zh-CN.md (reference translation of the queen contract)
-6. write .dsh/skills/hive-queen/SKILL.md (project skill discovered by DSH from
+4. enable git rerere locally (`git config --local rerere.enabled true`, idempotent;
+   `rerere.autoupdate` is never set, so a reused resolution is never staged silently)
+5. write .hive/roles.yaml and .hive/roles/{queen,coder,tester,worker}.md when missing
+6. write .hive/roles/queen.zh-CN.md (reference translation of the queen contract)
+7. write .dsh/skills/hive-queen/SKILL.md (project skill discovered by DSH from
    <repo>/.dsh/skills/<name>/SKILL.md; frontmatter requires name + description);
    with `--stealth` the skill stays in .hive/skills/hive-queen/SKILL.md
-7. install the `hive guard` PreToolUse hook in .claude/settings.json (write tools
+8. install the `hive guard` PreToolUse hook in .claude/settings.json (write tools
    Write/Edit/MultiEdit; unreadable JSON is left alone and reported); with `--stealth`
    the hook goes to .claude/settings.local.json instead
-8. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`);
+9. sync the marked block in AGENTS.md (`<!-- hive:start -->` … `<!-- hive:end -->`);
    with `--stealth` a tracked AGENTS.md is skipped and reported instead
 
 Existing files are kept. `--force` refreshes the template-managed scaffolding: it rewrites
@@ -129,8 +131,8 @@ are tried before PATH so a stale global command cannot shadow the versions npx i
 
 ## 6. doctor
 
-Checks: git repository, HEAD, the four binaries, the task ref, roles.yaml, the pre-commit
-hook and the `hive guard` PreToolUse hook. Exit 1 when any check warns.
+Checks: git repository, HEAD, the four binaries, git rerere, the task ref, roles.yaml, the
+pre-commit hook and the `hive guard` PreToolUse hook. Exit 1 when any check warns.
 
 ## 7. sync (distributed, hub-and-spoke)
 

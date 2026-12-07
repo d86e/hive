@@ -20,6 +20,10 @@ export function doctor(repo) {
     add(name + " binary", version.code === 0, version.code === 0 ? version.stdout.trim() : "not found: " + binary.command);
   }
 
+  const rerere = capture("git", ["config", "--local", "--get", "rerere.enabled"], { cwd: repo });
+  const rerereEnabled = rerere.code === 0 && rerere.stdout.trim() === "true";
+  add("git rerere", rerereEnabled, rerereEnabled ? "enabled (conflict reuse)" : "disabled (run hive init)");
+
   const tasksRef = capture("git", ["rev-parse", "--verify", "--quiet", "refs/hive/v1/tasks"], { cwd: repo });
   add("task ref", tasksRef.code === 0, tasksRef.code === 0 ? "refs/hive/v1/tasks" : "empty (run hive-tasks add)");
 

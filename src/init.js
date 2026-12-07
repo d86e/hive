@@ -26,15 +26,27 @@ export function init(repo, { force = false, quiet = false, stealth = false } = {
   const excluded = [];
   const skipped = [];
 
-  // Stealth mode needs git twice: .git/info/exclude is where the local-only paths land,
-  // and tracked-ness decides what init is allowed to touch.
-  if (stealth) {
-    const git = capture("git", ["rev-parse", "--show-toplevel"], { cwd: repo });
-    if (git.code !== 0) {
-      process.stderr.write("hive init: --stealth needs a git repository (it writes .git/info/exclude)\n");
-      return 1;
-    }
+  // Every init path needs git: rerere is a local git config, and stealth additionally
+  // writes .git/info/exclude and checks tracked-ness.
+  const git = capture("git", ["rev-parse", "--show-toplevel"], { cwd: repo });
+  if (git.code !== 0) {
+    process.stderr.write(stealth
+      ? "hive init: --stealth needs a git repository (it writes .git/info/exclude)\n"
+      : "hive init: not inside a git repository; run git init first\n");
+    return 1;
   }
+
+  // Conflict reuse: record each conflict's pre/post images and the resolution so the
+  // same conflict is filled in automatically next time. Only rerere.enabled is set —
+  // rerere.autoupdate stays unset so a reuse never stages files silently. Idempotent.
+  const rerereBefore = capture("git", ["config", "--local", "--get", "rerere.enabled"], { cwd: repo });
+  const rerereWas = rerereBefore.code === 0 && rerereBefore.stdout.trim() === "true";
+  const rerereSet = rerereWas ? { code: 0 } : capture("git", ["config", "--local", "rerere.enabled", "true"], { cwd: repo });
+  steps.push({
+    label: "git rerere",
+    code: rerereSet.code === 0 ? 0 : 1,
+    note: rerereSet.code !== 0 ? "could not enable rerere" : rerereWas ? "already enabled" : "enabled (conflict reuse)",
+  });
 
   // merge-on-commit installs last: it chains whatever hook is already there, so
   // running it before hive-consensus would let consensus overwrite the merge hook.

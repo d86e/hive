@@ -114,6 +114,14 @@ npx @d86e/hive-panel --repo .   # http://127.0.0.1:7717 —— 闭环在这里�
 才会调用；格式化器报错、崩溃或超时都 fail open（提交照常落地）。预算是单个冲突文件 5 秒、
 整轮 15 秒；设 `MOC_RENORMALIZE_DISABLE=1` 可跳过重试。
 
+### 冲突复用（git rerere）
+
+`hive init` 会在仓库里开启 git rerere（`git config --local rerere.enabled true`，幂等；
+刻意不设 `rerere.autoupdate`，避免复用解法时静默暂存文件）。rerere 记录冲突前后两侧的
+指纹与最终解法，同一冲突再次出现时会自动填充——之前怎么解，现在就怎么解。它与
+merge-on-commit 的机械回收互补而不是替代：rerere 重放的是人（或 agent）上一次的解法，
+而 import 并集 / formatter 重规范化在冲突被记录之前就先尝试回收。
+
 ### 分层合并列车（按模块局部验收）
 
 `moc train --onto <ref> --range <a..b>` 在临时 worktree 里重放分支，只把通过验收的部分快进

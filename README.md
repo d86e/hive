@@ -137,6 +137,17 @@ would without the retry. Budgets are 5 s per conflicted file and 15 s for the wh
 
 > Check it: `merge-on-commit`'s README documents the retry under "Automatic recovery of mechanical conflicts".
 
+### Conflict reuse (git rerere)
+
+`hive init` enables git's rerere in the repository (`git config --local rerere.enabled true`,
+idempotently; `rerere.autoupdate` is deliberately not set, so a reuse never stages files
+silently). rerere records the pre-image and post-image fingerprints of a conflicted path
+together with its resolution, so the next time the same conflict appears it is filled in
+automatically — the conflict is resolved the way it was resolved before. It complements
+rather than replaces merge-on-commit's mechanical recovery: rerere replays a previous human
+resolution, while import union and formatter renormalization recover conflicts before they
+are recorded.
+
 ### Layered merge train
 
 `moc train --onto <ref> --range <a..b>` replays a branch in a temporary worktree and
