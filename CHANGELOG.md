@@ -37,6 +37,10 @@ All notable changes to this project are documented here. The format follows
 ### Tests
 
 - `hive sync`/`hive nodes`/stealth init coverage (45 tests) plus the 8-test e2e suite.
+### Published
+
+- npm: `@d86e/hive@2.0.3` on 2026-12-07.
+
 ## [2.0.0] - 2026-12-07
 
 ### Added
