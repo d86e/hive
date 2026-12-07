@@ -170,11 +170,18 @@ The DeepSeek runtime exposes `off`/`low`/`high`/`max`. Hive's card vocabulary is
 
 ### What the queen does
 
-The queen is responsible for the split: she turns the goal into small cards (a card is one
-outcome), writes the scope precisely, asks workers for targeted reads instead of a
-full-repository sweep, segments long work into several cards instead of one card with a hundred
-turns, and sets `effort` by complexity. The user provides the goal and the acceptance — naming
-cards or scopes is optional, not required.
+The queen is responsible for the split, and every choice is a token decision:
+
+- **Small cards** — each card carries only its own context, and a failure reruns only that card.
+- **Precise scopes** — workers read fewer unrelated files and do not fight over the same files,
+  so conflicts and retries drop.
+- **Targeted reads** — only the relevant snippets enter the context.
+- **Several cards for long work** — sessions stay short, so history does not grow with the square
+  of its length, and done = stop.
+- **Effort by complexity** — mechanical work does not think, only architecture gets `max`, and a
+  simple change never pays high-thinking cost.
+
+The user provides the goal and the acceptance — naming cards or scopes is optional, not required.
 
 # 日常运维
 
@@ -316,6 +323,12 @@ DeepSeek 运行时暴露 `off`/`low`/`high`/`max`。Hive 任务卡词表是
 
 ### 女王为你做什么
 
-拆卡是女王的责任：她把目标拆成小任务卡（一张卡只交付一个结果）、把 scope 写准、要求 worker
-定点读取而不是扫全仓、把长工作切成多张卡而不是一张卡跑上百轮，并按复杂度设置 `effort`。用户
-只需给出目标和验收——点名任务卡或 scope 可以，但不是要求。
+拆卡是女王的责任，每个选择都是 token 决策：
+
+- **小任务卡** —— 每张卡只带自己的上下文，失败只重跑这一张。
+- **写准 scope** —— worker 少读无关文件、少抢同一批文件，冲突和重试更少。
+- **定点读取** —— 只有相关片段进入上下文。
+- **长工作切多张卡** —— 会话短，历史不会按长度平方膨胀，完成即结束。
+- **按复杂度设 effort** —— 机械工作不思考，只有架构才用 `max`，简单改动不付高思考成本。
+
+用户只给目标和验收——点名任务卡或 scope 可以，但不是要求。

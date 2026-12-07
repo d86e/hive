@@ -785,9 +785,14 @@ only herself
 with `hive_set_model(provider, model, reasoningEffort)`, effective from the next step, and says
 so honestly when the tool is unavailable.
 
-What the queen does for you: she splits the goal into small cards, writes precise scopes, asks workers
-for targeted reads, segments long work into several cards and sets `effort` by complexity. You
-only provide the goal and the acceptance — specifying cards or scopes is optional, never required.
+What the queen does for you: she splits the goal into small cards (each card carries only its
+own context, and a failure reruns just that card), writes precise scopes (workers read fewer
+unrelated files and fight over fewer files, so conflicts and retries drop), asks workers for
+targeted reads (only the relevant snippets enter context), segments long work into several cards
+(short sessions keep history from growing with the square of its length, and done = stop), and
+sets `effort` by complexity (mechanical work does not think, only architecture gets `max`, and a
+simple change never pays for high thinking). You only provide the goal and the acceptance —
+specifying cards or scopes is optional, never required.
 Details: [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Deliberately not built
