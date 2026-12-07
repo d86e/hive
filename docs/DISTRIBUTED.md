@@ -1,6 +1,6 @@
 # Distributed Hive (hive sync) — design
 
-Status: draft. Scope: **hub-and-spoke (one hub + headless workers)**. Federated mode is recorded at the end as a future direction.
+Status: draft. Scope: **hub-and-spoke mode (one hub + headless workers)**. The federated mode is recorded at the end as a future direction.
 
 ## 1. Goals and non-goals
 
@@ -92,4 +92,4 @@ hive sync once is also what the runner calls before each dispatch round. sync lo
 
 ## 11. Federated mode (future, not implemented)
 
-Federated queens: every node runs a queen, nodes discover each other after connecting to one, agents announce a claim before taking it. Requires a multi-writer task tree (CRDT or elected leader), cross-node dependencies and a discovery protocol. Strictly heavier; recorded as future only.
+The federated mode (federated queens): every node runs a queen, nodes discover each other after connecting to one, agents announce a claim before taking it. Requires a multi-writer task tree (CRDT or elected leader), cross-node dependencies and a discovery protocol. Strictly heavier than hub-and-spoke; recorded as future only.
