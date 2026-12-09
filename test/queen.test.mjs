@@ -237,3 +237,21 @@ test("timeoutMs kills a sleeping adapter", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("codex JSON streams are unwrapped to the agent message, never shown raw", () => {
+  const stream = [
+    '{"type":"thread.started","thread_id":"01a25a2a-ea05-7ec1-a901-58840216d103"}',
+    '{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Codex is ignoring 1 unrecognized configuration setting."}}',
+    '{"type":"item.completed","item":{"id":"item_1","type":"error","message":"preferred_auth_method is ignored."}}',
+    '{"type":"turn.started"}',
+    '{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"我是这个仓库的 Hive queen。"}}',
+    '{"type":"turn.completed","usage":{"input_tokens":16993,"output_tokens":169}}',
+  ].join("\n");
+  assert.equal(extractSessionId(stream), "01a25a2a-ea05-7ec1-a901-58840216d103");
+  const answer = extractAnswer(stream, "codex");
+  assert.equal(answer, "我是这个仓库的 Hive queen。");
+  assert.ok(!answer.includes('"type"'), "raw protocol JSON must never reach the chat");
+  // An error-only stream degrades to one readable line instead of raw JSON.
+  const errorsOnly = '{"type":"item.completed","item":{"type":"error","message":"boom"}}\n{"type":"turn.completed"}';
+  assert.match(extractAnswer(errorsOnly, "codex"), /executor error: boom/);
+});

@@ -137,10 +137,12 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   // terminals that wrap eagerly and scrolls the whole screen up.
   const ttyCols = process.stdout.columns || 0;
   const ttyRows = process.stdout.rows || 0;
-  // Leave two columns unused on the right: macOS terminals draw overlay
-  // scrollbars over the last cells, and a status/footer label placed on the
-  // final column gets visibly clipped ("执行器 cla").
-  const frameCols = () => (ttyCols ? Math.max(40, ttyCols - 2) : 80);
+  // Leave four columns unused on the right: macOS Terminal draws an overlay
+  // scrollbar over the last cells and reports columns for the full width, so a
+  // label placed on the final columns is clipped ("执行器 cla"). The margin also
+  // absorbs fonts where ambiguous glyphs render one cell wider than measured.
+  const rightMargin = 6;
+  const frameCols = () => (ttyCols ? Math.max(40, ttyCols - rightMargin) : 80);
   const size = {
     cols: clampSize(Math.min(options.width ?? frameCols(), frameCols()), frameCols(), 40),
     rows: clampSize(Math.min(options.height ?? (ttyRows || 24), ttyRows || 24), ttyRows || 24, 12),
@@ -162,7 +164,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     const nowCols = process.stdout.columns || 0;
     const nowRows = process.stdout.rows || 0;
     if (nowCols) {
-      const usable = Math.max(40, nowCols - 2);
+      const usable = Math.max(40, nowCols - rightMargin);
       size.cols = clampSize(Math.min(options.width ?? usable, usable), size.cols, 40);
     }
     if (nowRows) size.rows = clampSize(Math.min(options.height ?? nowRows, nowRows), size.rows, 12);

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.17] - 2026-12-09
+
+### Fixed
+
+- Long repository names no longer push the status/footer labels under the terminal scrollbar: the
+  interactive frame reserves six right-hand columns (was two), so "执行器 claude" and
+  queen-sandbox stay fully visible on a wide window.
+- codex --json streams are unwrapped: the queen shows the agent_message text instead of the raw
+  protocol events (thread.started, item.completed, turn.completed). Configuration warnings and
+  error items are swallowed; an error-only stream degrades to one readable "executor error" line.
+  Session continuity still uses thread.started/thread_id.
+
 ## [2.9.16] - 2026-12-09
 
 ### Fixed

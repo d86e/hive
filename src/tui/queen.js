@@ -128,12 +128,20 @@ export function extractAnswer(stdout, adapter) {
   if (lines.length === 0) return text.trim();
   let answer = "";
   const texts = [];
+  const codexMessages = [];
+  const errors = [];
   let lastMessage = "";
   for (const line of lines) {
     try {
       const event = JSON.parse(line);
       if (event && event.type === "final" && typeof event.text === "string") answer = event.text;
       else if (event && event.type === "text" && typeof event.text === "string") texts.push(event.text);
+      // codex --json: {"type":"item.completed","item":{"type":"agent_message","text":"..."}}.
+      else if (event && event.type === "item.completed" && event.item && typeof event.item === "object") {
+        const item = event.item;
+        if (item.type === "agent_message" && typeof item.text === "string" && item.text !== "") codexMessages.push(item.text);
+        if (item.type === "error" && typeof item.message === "string") errors.push(item.message);
+      }
       // codex-style streams: the agent message lives in a nested text field.
       else if (event && typeof event === "object") {
         const message = event.msg?.text || event.message || event.last_message || event.agent_message;
@@ -144,8 +152,11 @@ export function extractAnswer(stdout, adapter) {
     }
   }
   if (answer !== "") return answer;
+  if (codexMessages.length > 0) return codexMessages[codexMessages.length - 1];
   if (texts.length > 0) return texts.join("");
   if (lastMessage !== "") return lastMessage;
+  // JSON stream with no answer event: never show the raw protocol to the user.
+  if (lines.length > 0) return errors.length > 0 ? "executor error: " + errors[0] : "";
   return text.trim();
 }
 
