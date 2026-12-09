@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stripAnsi, truncate, width, wrap } from "../src/tui/text.js";
+import { configureWidth, stripAnsi, truncate, width, wrap } from "../src/tui/text.js";
 import { BOARD_MAX_ROWS, CHAT_MIN_ROWS, computeLayout } from "../src/tui/layout.js";
 import { createTheme } from "../src/tui/theme.js";
 import { renderFrame } from "../src/tui/panes.js";
@@ -12,6 +12,15 @@ import { mapTask, readChat, readEvents, relativeAge } from "../src/tui/live.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+test("ambiguous-width glyphs double only on CJK terminals", () => {
+  configureWidth({ cjk: false });
+  assert.equal(width("·✔"), 2);
+  configureWidth({ cjk: true });
+  assert.equal(width("·✔"), 4);
+  assert.equal(width("中文"), 4);
+  configureWidth({ cjk: false });
+});
 
 test("CJK and latin measure in cells", () => {
   assert.equal(width("中文"), 4);

@@ -18,6 +18,34 @@ const WIDE = [
   [0x1fa70, 0x1faff], [0x20000, 0x2fffd], [0x30000, 0x3fffd],
 ];
 
+/**
+ * East Asian Ambiguous characters are one cell on a Western terminal and two
+ * on a CJK-configured one (box drawing, ·, …, ○, ●, ✔, ✖, ▸, arrows). The
+ * terminal in front of a zh/ja/ko user renders them double, so they must be
+ * measured double or every rule and hint line overflows and wraps.
+ */
+let ambiguousWide = false;
+
+export function configureWidth({ cjk = false } = {}) {
+  ambiguousWide = cjk === true;
+}
+
+export function isCjkWidth() {
+  return ambiguousWide;
+}
+
+const AMBIGUOUS = [
+  [0x00a1, 0x00ff], [0x2000, 0x206f], [0x2100, 0x21ff], [0x2300, 0x23ff],
+  [0x2500, 0x259f], [0x25a0, 0x27bf], [0x2b00, 0x2bff], [0x3000, 0x303e],
+];
+
+function isAmbiguous(code) {
+  for (const [start, end] of AMBIGUOUS) {
+    if (code >= start && code <= end) return true;
+  }
+  return false;
+}
+
 /** Control characters (and DEL) contribute no cell. */
 function isZeroWidth(code) {
   return code < 0x20 || (code >= 0x7f && code < 0xa0);
@@ -34,7 +62,9 @@ function isWide(code) {
 export function charWidth(ch) {
   const code = ch.codePointAt(0);
   if (code === undefined || isZeroWidth(code)) return 0;
-  return isWide(code) ? 2 : 1;
+  if (isWide(code)) return 2;
+  if (ambiguousWide && isAmbiguous(code)) return 2;
+  return 1;
 }
 
 /** Display width of a string in terminal cells. */

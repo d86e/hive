@@ -5,6 +5,7 @@ import { adapterStatus, findAdapter } from "./adapters.js";
 import { loadLiveState } from "./live.js";
 import { renderFrame } from "./panes.js";
 import { createInput, handleKey } from "./input.js";
+import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
 
 const ALT_ON = "\u001b[?1049h";
@@ -49,6 +50,10 @@ export function pickBox({ env = process.env, override } = {}) {
 export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   const options = parseArgs(argv);
   const lang = pickLanguage({ override: options.lang });
+  // Same locale signal as the border choice: CJK terminals render ambiguous
+  // width characters double, so measure them double as well.
+  const cjkLocale = /^(zh|ja|ko)/i.test(process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "");
+  configureWidth({ cjk: cjkLocale });
   const t = messages(lang);
   const theme = createTheme(options.color ?? detectColor());
   let state;
