@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.2] - 2026-12-09
+
+### Changed
+
+- Removed `/init`, `/recall` and `/stats` from the palette: `hive` already initialises the
+  repository on first run, and the other two had no user-facing purpose.
+
 ## [2.5.1] - 2026-12-09
 
 ### Added

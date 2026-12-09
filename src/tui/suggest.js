@@ -7,11 +7,11 @@ export const COMMAND_NAMES = [
   // card actions (by title or id)
   "add", "claim", "done", "fail", "retry", "rm",
   // governance
-  "limit", "pause", "resume", "archive", "init", "roles",
+  "limit", "pause", "resume", "archive", "roles",
   // hive passthrough
   "tasks", "intervene", "review", "anomalies", "supervise", "service",
   "run", "plan", "gc", "lesson", "mode", "guard", "release", "renew",
-  "verdict", "recall", "commit", "stats", "doctor", "sync", "nodes", "watch",
+  "verdict", "commit", "doctor", "sync", "nodes", "watch",
 ];
 
 /** hive subcommands exposed 1:1 as /<name> <args>. */
@@ -31,15 +31,12 @@ export const PASSTHROUGH = {
   release: ["release"],
   renew: ["renew"],
   verdict: ["verdict"],
-  recall: ["recall"],
   commit: ["commit"],
-  stats: ["stats"],
   doctor: ["doctor"],
   sync: ["sync"],
   nodes: ["nodes"],
   watch: ["watch"],
   roles: ["roles"],
-  init: ["init"],
 };
 
 /**

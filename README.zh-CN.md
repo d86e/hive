@@ -534,7 +534,18 @@ hive run --once --agent w1 --adapter claude
 | `/adapter <claude\|codex\|dsh> <path>` | 校验可执行文件并写入 `.hive/adapters.json` |
 | `/quit` | 退出 TUI |
 
-参数与环境变量：
+输入 `/` 会弹出命令面板（方向键选择，tab/enter 补全）。除视图命令外，面板还带日常操作和 hive 子命令透传：
+
+| 命令 | 作用 |
+|---|---|
+| `/add <标题> \| <验收命令>` | 新建任务 |
+| `/claim`、`/done`、`/fail <标题> \| <原因>`、`/retry`、`/rm` | 按 ID 或唯一标题片段操作单张卡 |
+| `/limit <角色> <数量>` | 写入 `.hive/limits.json` 的角色上限 |
+| `/pause [原因]`、`/resume` | 暂停/恢复派发（与监视器共用同一个标记） |
+| `/archive` | 归档已完成任务 |
+| `/<verb> ...` | 透传给 `tasks`、`intervene`、`review`、`anomalies`、`supervise`、`service`、`run`、`plan`、`gc`、`lesson`、`mode`、`guard`、`release`、`renew`、`verdict`、`commit`、`doctor`、`sync`、`nodes`、`watch`、`roles` |
+
+`Esc` 退出全屏看板。参数与环境变量：
 
 ```bash
 hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
