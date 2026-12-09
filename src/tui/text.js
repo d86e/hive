@@ -82,8 +82,11 @@ export function truncate(text, max) {
   const source = String(text ?? "");
   if (max <= 0) return "";
   if (width(source) <= max) return source;
-  if (max === 1) return "…";
-  const limit = max - 1;
+  // "…" is itself a cell (two on CJK terminals): reserve its real width.
+  const ellipsis = "…";
+  const ellipsisWidth = charWidth(ellipsis);
+  if (max < ellipsisWidth) return "";
+  const limit = max - ellipsisWidth;
   let used = 0;
   let out = "";
   for (const ch of source) {
@@ -92,7 +95,7 @@ export function truncate(text, max) {
     out += ch;
     used += w;
   }
-  return out + "…";
+  return out + ellipsis;
 }
 
 /** Right-pad with spaces to `max` cells (truncating when longer). */

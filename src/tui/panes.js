@@ -39,7 +39,7 @@ function renderStatus(canvas, state, cols, t) {
   // The right group owns its cells: truncate the left text so a long status
   // (phase + last round) never gets painted over by the adapter/role group.
   const leftMax = right ? Math.max(0, cols - width(right) - 2) : cols;
-  canvas.text(0, 0, left, "boldAccent", leftMax);
+  canvas.text(0, 0, truncate(left, leftMax), "boldAccent", leftMax);
   canvas.text(Math.max(0, cols - width(right)), 0, right, "dim", cols);
 }
 
