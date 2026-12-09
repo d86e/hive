@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.7] - 2026-12-09
+
+### Changed
+
+- **One command.** \`hive\` now wires the repository itself when it was never initialized (quietly,
+  before the queen opens), so the first run is just \`cd your-repo && hive\`. \`hive init\` stays
+  for explicit control or for \`--stealth\`/\`--force\`.
+- READMEs: language switch restored at the top, mode A described as "the swarm panel lives in
+  DSH and the swarm runs inside DSH", and the first-five-minutes section is a single command.
+
 ## [2.9.6] - 2026-12-09
 
 ### Documentation

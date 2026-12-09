@@ -1,5 +1,7 @@
 # Hive
 
+[中文](README.zh-CN.md) · [English](README.md)
+
 **把一个仓库变成一支不会互相踩脚的智能体团队。**
 
 Hive 用一条命令把 Claude Code、Codex 和 DeepSeek Harness 接成一支 git 原生的蜂群：女王负责
@@ -37,11 +39,14 @@ dependencies，npm 会一起装好。万一某个缺失，路由器启动时会�
 
 ## 第一个五分钟
 
+一条命令就够——如果仓库还没接过，`hive` 会当场接好，然后打开女王：看板 + 对话 + 派发循环。
+
 ```bash
 cd your-repo
-hive init                 # 接好角色、钩子和宿主绑定
-hive                      # 女王：看板 + 对话 + 派发循环
+hive
 ```
+
+（想显式接、或用 `--stealth`/`--force` 时再跑 `hive init`；不跑它 `hive` 也会替你接好。）
 
 然后在提示框里说你要什么。女王建任务，循环派发，worker 提交，看板往前走。想查看或指挥某一张
 卡，用 `/task` 进入它的子会话，`esc` 回到女王。
@@ -85,14 +90,14 @@ Software · 监视器 运行中 · 12 个任务 · 最久待办 3 分钟        
 
 | 模式 | 在哪 | 意味着什么 |
 | --- | --- | --- |
-| A —— 常驻 | DeepSeek Harness 里 | supervisor 和面板都在宿主里，蜂群在你看着时运行 |
+| A —— 常驻 | DeepSeek Harness 里 | 蜂群面板在 DSH 里，蜂群在 DSH 里运行 |
 | B —— 宿主接管 | Claude Code / Codex | 宿主智能体成为女王，`/queen` 启动 |
 | C —— 终端 | `hive` | 独立女王 TUI，自带派发循环，退出即结束 |
 
 ## 常用命令
 
 ```bash
-hive init                 # 接好仓库（角色、钩子、绑定）
+hive init                 # 可选：首次跑 hive 时已自动接好
 hive                      # 女王 TUI
 hive tasks list           # 看板
 hive tasks add --title "..." --role coder --acceptance "npm test"

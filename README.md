@@ -1,5 +1,7 @@
 # Hive
 
+[English](README.md) · [中文](README.zh-CN.md)
+
 **Turn a repository into a team of agents that cannot step on each other.**
 
 Hive is one command that wires Claude Code, Codex and DeepSeek Harness into a single, git-native
@@ -41,11 +43,16 @@ without an executor.
 
 ## Your first five minutes
 
+One command — `hive` wires the repository on the spot if it was never set up, then opens the
+queen: board + conversation + dispatch loop.
+
 ```bash
 cd your-repo
-hive init                 # wire roles, hooks, and the host bindings
-hive                      # the queen: board + conversation + dispatch loop
+hive
 ```
+
+(If you prefer to wire it explicitly, or want to pass `--stealth`/`--force`, run
+`hive init` first; `hive` would have done it anyway.)
 
 Then just say what you want in the prompt. The queen creates tasks, the loop dispatches them,
 workers commit, and the board moves. `/task` opens one card as a sub-session when you want to
@@ -90,14 +97,14 @@ an exit, and the frame stays inside the terminal at any size.
 
 | Mode | Where | What it means |
 | --- | --- | --- |
-| A — resident | inside DeepSeek Harness | the supervisor and panel live in the host; the swarm runs while you watch |
+| A — resident | inside DeepSeek Harness | the swarm panel lives in DSH and the swarm runs inside DSH |
 | B — host takeover | Claude Code / Codex | the host agent becomes the queen; `/queen` starts it |
 | C — terminal | `hive` | standalone queen TUI with its own dispatch loop; exits when you quit |
 
 ## Common commands
 
 ```bash
-hive init                 # wire the repo (roles, hooks, bindings)
+hive init                 # optional: hive does this on first run
 hive                      # queen TUI
 hive tasks list           # the board
 hive tasks add --title "..." --role coder --acceptance "npm test"

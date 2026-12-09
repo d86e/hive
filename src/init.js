@@ -54,6 +54,15 @@ function mergeMcpServer(target, entry) {
   return "merged (hive MCP server added)";
 }
 
+/** Has this repository already been wired (roles are the marker init writes)? */
+export function isInitialized(repo) {
+  try {
+    return fs.existsSync(path.join(repo, ".hive", "roles.yaml"));
+  } catch {
+    return false;
+  }
+}
+
 export function init(repo, { force = false, quiet = false, stealth = false, service = false } = {}) {
   const steps = [];
   const stateDir = path.join(repo, ".hive");

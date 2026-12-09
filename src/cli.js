@@ -3,7 +3,7 @@ import { spawnInherit } from "./exec.js";
 import { CORES, ensureCores } from "./deps.js";
 import { doctor } from "./doctor.js";
 import { pickLanguage, t } from "./i18n.js";
-import { init } from "./init.js";
+import { init, isInitialized } from "./init.js";
 import { installService, serviceName, serviceStatus, uninstallService } from "./service-install.js";
 import { servicePlan } from "./service.js";
 import { superviseRun } from "./supervise-run.js";
@@ -15,6 +15,20 @@ import { watch } from "./watch.js";
 import { runTui } from "./tui/tui.js";
 
 const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+
+/**
+ * One command should be enough: if the repository was never wired, do it now
+ * (quietly) instead of asking the user to run `hive init` first.
+ */
+function ensureWired(repo) {
+  if (isInitialized(repo)) return { ok: true };
+  try {
+    init(repo, { quiet: true });
+  } catch (error) {
+    return { ok: false, error };
+  }
+  return { ok: isInitialized(repo) };
+}
 
 /** Usage is bilingual: the grammar stays English, the descriptions translate. */
 function buildUsage(lang) {
@@ -153,6 +167,12 @@ export async function main(argv) {
           + (ready.error ? " (" + ready.error + ")" : "") + "\n");
         return 1;
       }
+      const wired = ensureWired(repo);
+      if (!wired.ok) {
+        process.stderr.write("hive: cannot initialize this repository"
+          + (wired.error && wired.error.message ? " (" + wired.error.message + ")" : "") + "\n");
+        return 1;
+      }
       return runTui([], { repo });
     }
     process.stdout.write(usage + "\n");
@@ -192,6 +212,13 @@ export async function main(argv) {
       process.stderr.write("hive: cannot start the queen without " + names.join(", ") + "\n");
       return 1;
     }
+    if (process.stdin.isTTY) {
+      const wired = ensureWired(repo);
+      if (!wired.ok) {
+        process.stderr.write("hive: cannot initialize this repository\n");
+        return 1;
+      }
+    }
     return runTui(["--adapter", name, ...rest.slice(1)], { repo });
   }
   if (first === "tui") {
@@ -201,6 +228,13 @@ export async function main(argv) {
       process.stderr.write("hive: cannot start the queen without " + names.join(", ")
         + (ready.error ? " (" + ready.error + ")" : "") + "\n");
       return 1;
+    }
+    if (process.stdin.isTTY && process.stdout.isTTY) {
+      const wired = ensureWired(repo);
+      if (!wired.ok) {
+        process.stderr.write("hive: cannot initialize this repository\n");
+        return 1;
+      }
     }
     return runTui(rest, { repo });
   }

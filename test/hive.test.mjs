@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { COMMAND } from "../src/hooks.js";
+import { isInitialized } from "../src/init.js";
 
 const CLI = path.resolve(import.meta.dirname, "..", "bin", "hive.js");
 const SOURCE_ROUTE = path.resolve(import.meta.dirname, "..", "src", "route.js");
@@ -470,6 +471,14 @@ test("hive --adapter <name> opens the TUI instead of failing as an unknown comma
   const result = hive(dir, env, ["--adapter", "codex", "--demo", "--once"]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Tasks|看板|no tasks yet|还没有任务/);
+});
+
+test("isInitialized marks a repository only after init", () => {
+  const { dir, env } = fixture();
+  assert.equal(isInitialized(dir), false);
+  const result = hive(dir, env, ["init"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(isInitialized(dir), true);
 });
 
 test("help lists the gc and lesson routes", () => {
