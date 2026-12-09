@@ -511,14 +511,14 @@ class CliError extends Error {
   }
 }
 
-function camel(name) {
-  return name.replace(/-([a-z0-9])/g, (_, letter) => letter.toUpperCase());
-}
-
 /**
  * Parse --flag value / --flag=value / --bool flags. Unknown flags are rejected:
  * a typo silently forwarded to hive-tasks used to change the wrong field.
  */
+function camel(name) {
+  return name.replace(/-([a-z0-9])/g, (_, letter) => letter.toUpperCase());
+}
+
 function parseFlags(argv, spec) {
   const input = {};
   const positionals = [];
@@ -534,22 +534,28 @@ function parseFlags(argv, spec) {
     }
     const equals = arg.indexOf("=");
     const raw = equals === -1 ? arg.slice(2) : arg.slice(2, equals);
-    const inline = equals === -1 ? undefined : arg.slice(equals + 1);
-    const option = spec[raw] ?? { key: camel(raw), type: "value" };
+    let inline = equals === -1 ? undefined : arg.slice(equals + 1);
+    const option = spec[raw];
+    if (option === undefined) throw new CliError("unknown option: --" + raw);
+    const key = option.key ?? camel(raw);
     if (option.type === "boolean") {
-      input[option.key] = true;
-    } else if (option.type === "json") {
+      input[key] = true;
+      continue;
+    }
+    if (inline === undefined) {
+      inline = argv[++i];
+      if (inline === undefined) throw new CliError("--" + raw + " needs a value");
+    }
+    if (option.type === "json") {
       try {
-        input[option.key] = JSON.parse(inline);
+        input[key] = JSON.parse(inline);
       } catch {
         throw new CliError("--" + raw + " is not valid JSON");
       }
-    } else if (inline !== undefined) {
-      input[option.key] = option.type === "multi" ? [...(input[option.key] ?? []), inline] : inline;
+    } else if (option.type === "multi") {
+      input[key] = [...(input[key] ?? []), inline];
     } else {
-      const next = argv[++i];
-      if (next === undefined) throw new CliError("--" + raw + " needs a value");
-      input[option.key] = option.type === "multi" ? [...(input[option.key] ?? []), next] : next;
+      input[key] = inline;
     }
   }
   return { input, positionals };

@@ -307,7 +307,8 @@ test("intervene routes task mutations through hive-tasks and review fails explic
     assert.match(review.stderr, /events append/);
 
     const badFlag = hive(dir, ["intervene", "--action", "reopen", "--card", "t1", "--reason", "x", "--nope", "1"], env);
-    assert.equal(badFlag.status, 0, "unknown flags currently fall through as values; see test note");
+    assert.equal(badFlag.status, 2);
+    assert.match(badFlag.stderr, /unknown option: --nope/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
