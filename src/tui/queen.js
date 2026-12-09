@@ -1,0 +1,173 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { capture } from "../exec.js";
+import { resolveCore } from "../route.js";
+
+/** Role contract cap: a long contract must not crowd out the board and the question. */
+const CONTRACT_LIMIT = 8000;
+/** Board digest size: enough to see what is moving, small enough for a CLI prompt. */
+const DIGEST_LIMIT = 20;
+const ADAPTERS = new Set(["claude", "codex", "dsh"]);
+
+/** chat.jsonl, the same file src/tui/live.js reads back. */
+export function chatFile(repo) {
+  return path.join(repo, ".hive", "queen", "chat.jsonl");
+}
+
+/**
+ * Adapter argv, mirroring /Users/admin/Codes/hive-runner/src/adapter.js when the
+ * binary is an explicit path (the runner's resolveProgram then contributes no
+ * prefix): claude -p <prompt> [--model m], codex exec [--model m] <prompt>,
+ * dsh headless <prompt>. The prompt is always one argv element.
+ */
+export function buildQueenArgs(adapter, prompt, model) {
+  if (adapter === "claude") {
+    return ["-p", prompt, ...(model ? ["--model", model] : [])];
+  }
+  if (adapter === "codex") {
+    return ["exec", ...(model ? ["--model", model] : []), prompt];
+  }
+  if (adapter === "dsh") {
+    return ["headless", prompt];
+  }
+  throw new Error("unknown adapter: " + adapter);
+}
+
+/** The queen role contract, capped; an absent contract is simply empty. */
+function readContract(repo) {
+  try {
+    const text = fs.readFileSync(path.join(repo, ".hive", "roles", "queen.md"), "utf8");
+    return text.slice(0, CONTRACT_LIMIT);
+  } catch {
+    return "";
+  }
+}
+
+function pageItems(page) {
+  if (Array.isArray(page)) return page;
+  if (page && Array.isArray(page.items)) return page.items;
+  return [];
+}
+
+/**
+ * Compact board digest from "hive-tasks list --json --limit 20": a counts line
+ * plus one line per task. An installed hive-tasks that fails (no repo, old
+ * version, missing binary) is not fatal: the queen still gets the question.
+ */
+export function boardDigest(repo) {
+  try {
+    const binary = resolveCore("tasks", repo);
+    const result = capture(binary.command, [...binary.args, "list", "--json", "--limit", "20"], { cwd: repo });
+    if (result.code !== 0) return "";
+    const items = pageItems(JSON.parse(result.stdout)).slice(0, DIGEST_LIMIT);
+    if (items.length === 0) return "Hive board: no tasks.";
+    const counts = { pending: 0, claimed: 0, failed: 0, done: 0 };
+    for (const task of items) {
+      if (task && counts[task.state] !== undefined) counts[task.state] += 1;
+    }
+    const lines = [
+      "Hive board: " + counts.pending + " pending, " + counts.claimed + " claimed, "
+        + counts.failed + " failed, " + counts.done + " done.",
+    ];
+    for (const task of items) {
+      if (!task || typeof task.id !== "string") continue;
+      const title = String(task.title || "").replace(/\s+/g, " ").trim();
+      lines.push("- [" + (task.state || "?") + "] " + task.id + " (" + (task.role || "-") + ")"
+        + (title ? " " + title : ""));
+    }
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
+
+/** Contract (when present) + board digest + the user's text. */
+export function buildPrompt(repo, text) {
+  const parts = [];
+  const contract = readContract(repo);
+  if (contract.trim()) parts.push(contract.trimEnd());
+  const digest = boardDigest(repo);
+  if (digest) parts.push(digest);
+  parts.push(String(text));
+  return parts.join("\n\n");
+}
+
+function appendChat(repo, role, text, ts) {
+  const file = chatFile(repo);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify({ role, text, ts }) + "\n");
+}
+
+/**
+ * Queen transport: one send() is one adapter turn.
+ * Every turn is persisted under <repo>/.hive/queen/chat.jsonl.
+ */
+export function createQueen({ repo, adapter, bin, model, timeoutMs = 120000 }) {
+  if (!ADAPTERS.has(adapter)) throw new Error("unknown adapter: " + adapter);
+  if (typeof bin !== "string" || bin === "") throw new Error("queen: bin is required");
+  const cwd = path.resolve(repo || process.cwd());
+
+  return {
+    adapter,
+    bin,
+    send(text) {
+      const message = String(text);
+      // The user turn lands before the adapter runs: a failed turn still leaves
+      // the prompt in the conversation, never a reply without a question.
+      appendChat(cwd, "user", message, new Date().toISOString());
+
+      const prompt = buildPrompt(cwd, message);
+      const args = buildQueenArgs(adapter, prompt, model);
+      const env = model ? { ...process.env, HIVE_MODEL: model } : process.env;
+
+      return new Promise((resolve, reject) => {
+        let child;
+        try {
+          child = spawn(bin, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+        } catch (error) {
+          reject(new Error("cannot run " + bin + ": " + error.message));
+          return;
+        }
+
+        let stdout = "";
+        let stderr = "";
+        let settled = false;
+        let timedOut = false;
+
+        const timer = setTimeout(() => {
+          timedOut = true;
+          child.kill("SIGKILL");
+          finish(reject, new Error("adapter timed out after " + timeoutMs + "ms: " + bin));
+        }, timeoutMs);
+
+        function finish(callback, value) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          callback(value);
+        }
+
+        child.stdout.on("data", (chunk) => { stdout += chunk; });
+        child.stderr.on("data", (chunk) => { stderr += chunk; });
+        // A missing binary emits "error", not "close".
+        child.on("error", (error) => {
+          finish(reject, new Error("cannot run " + bin + ": " + (error.code || error.message)));
+        });
+        child.on("close", (code) => {
+          if (timedOut) return;
+          if (code !== 0) {
+            finish(reject, new Error("adapter exited " + code + ": " + (stderr.trim() || stdout.trim() || bin)));
+            return;
+          }
+          const answer = stdout.trim();
+          // stderr carries the adapter's progress/reasoning when it has any.
+          const thinking = stderr.trim();
+          appendChat(cwd, "thinking", thinking, new Date().toISOString());
+          appendChat(cwd, "queen", answer, new Date().toISOString());
+          finish(resolve, { text: answer, thinking });
+        });
+      });
+    },
+  };
+}
