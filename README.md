@@ -20,20 +20,28 @@ it comes from three choices:
 So the only runtime dependency is Node's built-ins: `npx -y @d86e/hive`, clone, run — working
 within three steps.
 
-## What you get
+## Why Hive
 
-- **A queen you talk to.** `hive` opens a terminal console: the live board, the conversation, and
-  the dispatch loop in one window. The queen is a *continuing* session with your executor, so it
-  remembers the plan across messages.
-- **Real git, zero mocks.** Tasks, leases, verdicts and events are git refs; workers commit in the
-  same checkout; claims are leases with automatic recovery.
-- **Optimistic concurrency.** Nothing waits on a lock: agents claim, work, and let git merge; the
-  conflict is recovered mechanically instead of blocking everyone.
-- **Small footprint.** Node built-ins only, no third-party runtime dependencies, nothing global to
-  install, no vector database, no queue, no memory service. Clone, run, done.
-- **Works where you already work.** Resident inside DeepSeek Harness, taken over via `/queen` in
-  Claude Code or Codex, or standalone in the terminal.
+Most multi-agent setups stop at one of these walls. Hive is designed to move past them without
+asking you to run a platform.
 
+| Where others stop | The advantage you get |
+|---|---|
+| **One agent, one task.** Throughput is capped by a single context window, and the window fills up. | **Real parallelism.** Many cards run at once; the queen plans, the loop dispatches every ready card, and a card can be as small as it deserves. |
+| **A platform to operate.** A database, a queue, a vector store, an event bus, a service to keep alive. | **Zero ops.** State is git refs; the runtime is Node's built-ins plus the CLI you already have. Nothing to deploy, back up or migrate. |
+| **Agents colliding in one repo.** Locks, worktrees, a copy of the repo per agent, endless merges. | **One checkout, leases.** A claim is a TTL lease, work is optimistic, and conflicts are recovered by mechanical rules instead of blocking everyone. |
+| **Self-graded work.** The agent says "done" and moves on. | **Verification that counts.** A card is done only when its acceptance command passes; gates (group/overall) decide when a release is allowed. |
+| **Opaque history.** You cannot tell who did what, or why. | **Auditable by default.** Tasks, leases, verdicts and events are refs; `hive events`, `git log` and the card's commit tell the whole story. |
+| **Model lock-in.** The workflow only works with one vendor's agent. | **Any executor.** claude, codex or dsh; resident in DSH, taken over from Claude Code/Codex, or standalone in a terminal. |
+| **A chat that forgets.** Every turn re-derives the plan. | **A queen with continuity.** One continuing session per adapter (and per card for workers), so plans and earlier attempts survive. |
+
+Day to day that means: fewer tokens spent re-reading the same files, fewer "it said done but it
+is not", a board you can actually watch, and a human still in the loop (`/task` to steer one card,
+`/pause` to stop dispatch, `esc` back to the queen).
+
+**When not to use it.** A one-file change by one agent, a repository you do not control (use
+`hive init --stealth` there), or a setup that needs hard isolation between agents and multi-machine
+throughput today — Hive is one checkout on one machine; federated mode is still future work.
 ## Install
 
 Pick whichever fits your habits — all three give the same queen:

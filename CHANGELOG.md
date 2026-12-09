@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.9] - 2026-12-09
+
+### Documentation
+
+- README (EN + zh-CN) leads with **why choose Hive**: a table of the walls other multi-agent
+  setups hit (serial bottleneck, platform to operate, collisions, self-graded work, opaque
+  history, model lock-in, amnesiac chat) and the advantage Hive gives for each, plus an honest
+  "when not to use it".
+
 ## [2.9.8] - 2026-12-09
 
 ### Documentation
