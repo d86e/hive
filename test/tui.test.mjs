@@ -151,8 +151,12 @@ test("role caps and dispatch pause land in .hive", (t) => {
 
 test("the slash palette lists and filters commands", () => {
   const all = suggest("/");
-  assert.ok(all.includes("tasks") && all.includes("limit") && all.includes("archive"), "hive verbs are exposed");
-  assert.ok(!all.includes("install"), "/install was removed: executors are installed outside the TUI");
+  for (const name of ["add", "claim", "done", "fail", "retry", "rm", "limit", "pause", "resume", "archive", "doctor", "watch"]) {
+    assert.ok(all.includes(name), name + " is exposed");
+  }
+  for (const name of ["tasks", "supervise", "service", "run", "mode", "plan", "intervene", "review", "init", "install", "stats"]) {
+    assert.ok(!all.includes(name), name + " stays on the CLI");
+  }
   assert.deepEqual(suggest("/bo"), ["board"]);
   assert.deepEqual(suggest("/ada"), ["adapter"]);
   assert.equal(suggest("hello"), null);
