@@ -32,9 +32,11 @@ export function computeLayout({ height, eventsExpanded = false, chatCollapsed = 
     };
   }
 
+  // Board height follows the window (up to BOARD_MAX_ROWS), not the number of
+  // cards: the pane is the preview budget, and a short board would jump around
+  // every time a card finished.
   const budget = height - STATUS - FOOTER - events - BOARD_CHROME - CHAT_CHROME;
-  const wanted = Math.max(BOARD_MIN_ROWS, Math.min(BOARD_MAX_ROWS, taskCount));
-  let rows = clamp(Math.min(wanted, budget - CHAT_MIN_ROWS), BOARD_MIN_ROWS, BOARD_MAX_ROWS);
+  let rows = clamp(Math.min(BOARD_MAX_ROWS, budget - CHAT_MIN_ROWS), BOARD_MIN_ROWS, BOARD_MAX_ROWS);
   let chat = height - STATUS - FOOTER - events - BOARD_CHROME - rows;
   const floor = chatCollapsed ? CHAT_CHROME + 2 : CHAT_MIN_ROWS;
   if (chat < floor) {
