@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.6] - 2026-12-09
+
+### Changed
+
+- The footer hint names the scroll keys (/ 命令 · tab 焦点 · ↑↓滚动 · enter 发送 · ctrl-c 退出).
+- The slash palette and the task picker draw in a bordered panel with a cleared background, so
+  they no longer blend into the queen conversation behind them.
+
 ## [2.6.5] - 2026-12-09
 
 ### Added

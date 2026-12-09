@@ -275,15 +275,41 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   canvas.set(cols - 1, bottomY, box.br, "border");
 }
 
+/**
+ * A popup panel: clears the rectangle it occupies (so chat text never shows
+ * through) and draws a full border around it. Returns the first content row.
+ */
+function popupPanel(canvas, cols, box, top, rows) {
+  const left = 1;
+  const right = cols - 2;
+  for (let y = top; y <= top + rows + 1; y++) {
+    for (let x = left; x <= right; x++) canvas.set(x, y, " ", "text");
+  }
+  canvas.set(left, top, box.tl, "border");
+  canvas.set(right, top, box.tr, "border");
+  canvas.set(left, top + rows + 1, box.bl, "border");
+  canvas.set(right, top + rows + 1, box.br, "border");
+  for (let x = left + 1; x < right; x++) {
+    canvas.set(x, top, box.h, "border");
+    canvas.set(x, top + rows + 1, box.h, "border");
+  }
+  for (let y = top + 1; y <= top + rows; y++) {
+    canvas.set(left, y, box.v || "|", "border");
+    canvas.set(right, y, box.v || "|", "border");
+  }
+  return top + 1;
+}
+
 /** Slash-command palette, drawn just above the prompt. */
-function renderMenu(canvas, cols, t, flags, layout) {
+function renderMenu(canvas, cols, t, flags, layout, box) {
   const names = flags.menu;
   if (!Array.isArray(names) || names.length === 0) return;
   const rows = Math.min(names.length, 8);
   const index = flags.menuIndex ?? 0;
   // Keep the selection visible while scrolling the (long) command list.
   const start = Math.min(Math.max(0, index - 3), Math.max(0, names.length - rows));
-  const top = Math.max(1, layout.footer.y - rows);
+  const panelTop = Math.max(1, layout.footer.y - (rows + 2));
+  const top = popupPanel(canvas, cols, box, panelTop, rows);
   for (let i = 0; i < rows; i++) {
     const name = names[start + i];
     if (!name) break;
@@ -291,7 +317,7 @@ function renderMenu(canvas, cols, t, flags, layout) {
     const label = (selected ? "▸ " : "  ") + ("/" + name).padEnd(11);
     const description = t.commands && t.commands[name] ? t.commands[name] : "";
     // Long descriptions drop by whole words, so English never shows a half word.
-    const room = cols - 4;
+    const room = cols - 6;
     let text = label + description;
     if (width(text) > room) {
       const budget = room - width(label) - 1;
@@ -303,28 +329,32 @@ function renderMenu(canvas, cols, t, flags, layout) {
       }
       text = kept ? label + kept : label.trimEnd();
     }
-    canvas.text(2, top + i, truncate(text, room), selected ? "boldAccent" : "dim", room);
+    canvas.text(3, top + i, truncate(text, room), selected ? "boldAccent" : "dim", room);
   }
 }
 
 /** Task picker: headers per lane (pending first), cards under them. */
-function renderPicker(canvas, cols, t, flags, layout) {
+function renderPicker(canvas, cols, t, flags, layout, box) {
   const picker = flags.picker;
   if (!picker || !Array.isArray(picker.entries) || picker.entries.length === 0) return;
-  const rows = Math.min(picker.entries.length, 10);
+  const listRows = Math.min(picker.entries.length, 10);
   const index = picker.index ?? 0;
-  const start = Math.min(Math.max(0, index - 4), Math.max(0, picker.entries.length - rows));
-  const top = Math.max(1, layout.footer.y - rows - 1);
-  canvas.text(2, top - 1, truncate(t.pickerHint, cols - 4), "dim", cols - 4);
-  for (let i = 0; i < rows; i += 1) {
+  const start = Math.min(Math.max(0, index - 4), Math.max(0, picker.entries.length - listRows));
+  // One extra row for the hint line.
+  const rows = listRows + 1;
+  const panelTop = Math.max(1, layout.footer.y - (rows + 2));
+  const top = popupPanel(canvas, cols, box, panelTop, rows);
+  const room = cols - 6;
+  canvas.text(3, top, truncate(t.pickerHint, room), "dim", room);
+  for (let i = 0; i < listRows; i += 1) {
     const entry = picker.entries[start + i];
     if (!entry) break;
     if (entry.kind === "header") {
-      canvas.text(2, top + i, truncate(entry.text, cols - 4), "boldAccent", cols - 4);
+      canvas.text(3, top + 1 + i, truncate(entry.text, room), "boldAccent", room);
       continue;
     }
     const selected = start + i === index;
-    canvas.text(2, top + i, truncate((selected ? "▸ " : "  ") + entry.task.title, cols - 4), selected ? "boldAccent" : "text", cols - 4);
+    canvas.text(3, top + 1 + i, truncate((selected ? "▸ " : "  ") + entry.task.title, room), selected ? "boldAccent" : "text", room);
   }
 }
 
@@ -349,7 +379,7 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
     renderEvents(canvas, layout.events, cols, state, t, flags, box);
   }
   renderFooter(canvas, layout.footer, cols, t, state, box, flags);
-  renderMenu(canvas, cols, t, flags, layout);
-  renderPicker(canvas, cols, t, flags, layout);
+  renderMenu(canvas, cols, t, flags, layout, box);
+  renderPicker(canvas, cols, t, flags, layout, box);
   return canvas.toLines(theme, { color: theme.level !== "none" });
 }
