@@ -63,41 +63,45 @@ function drawTaskRow(canvas, y, cols, task, theme) {
 }
 
 /**
- * Grouped preview: one header per non-empty state (failed, claimed, pending,
- * done) followed by its newest cards, so a glance tells "what is what" without
- * reading glyphs. The last line carries the "N more · /board" hint.
+ * Kanban lanes: failed / claimed / pending / done side by side, one column per
+ * state, newest cards at the top of each column. Every card is two lines (id,
+ * then title) so a narrow column still says what the card is about.
  */
 function renderBoard(canvas, region, cols, state, t, theme, flags, box) {
-  titledRule(canvas, region.y, cols, t.tasks, { focused: flags.focus === "board", left: box.tl, right: box.tr, h: box.h });
   const groups = { failed: [], claimed: [], pending: [], done: [] };
   for (const task of state.tasks) {
     if (groups[task.state]) groups[task.state].push(task);
   }
-  const present = BOARD_STATES.filter((key) => groups[key].length > 0);
-  const contentTop = region.y + 1;
-  if (present.length === 0) {
-    canvas.text(1, contentTop, "—", "dim");
-    return;
-  }
-
-  // One line per header, one line reserved for the "more" hint.
-  let budget = Math.max(0, region.rows - present.length);
-  let y = contentTop;
-  let shown = 0;
-  for (const key of present) {
-    canvas.text(1, y, (box.v || "|") + " " + stateLabel(t, key) + " " + state.counts[key], theme.stateStyle(key), cols - 2);
-    y += 1;
-    for (const task of groups[key]) {
-      if (budget <= 0) break;
-      drawTaskRow(canvas, y, cols, task, theme);
-      y += 1;
-      budget -= 1;
-      shown += 1;
-    }
-  }
+  const shown = BOARD_STATES.reduce((sum, key) => sum + groups[key].length, 0);
   const total = state.counts.pending + state.counts.claimed + state.counts.failed + state.counts.done;
   const hidden = Math.max(0, total - shown);
-  canvas.text(1, region.y + region.height - 1, hidden > 0 ? t.more(hidden) : "", "dim", cols - 2);
+  const title = t.tasks + (hidden > 0 ? " · +" + hidden + " (" + t.boardAll + ")" : "");
+  titledRule(canvas, region.y, cols, truncate(title, cols - 2), { focused: flags.focus === "board", left: box.tl, right: box.tr, h: box.h });
+
+  const top = region.y + 1;
+  const bottom = region.y + region.height - 1;
+  const lanes = BOARD_STATES.length;
+  // Lane i starts at 2 + i*(cell+2) and is followed by one space, the separator
+  // and one more space, so the columns never touch the vertical rule.
+  const cell = Math.max(8, Math.floor((cols - 14) / lanes));
+  BOARD_STATES.forEach((key, index) => {
+    const x = 3 + index * (cell + 3);
+    const style = theme.stateStyle(key);
+    canvas.text(x, top, truncate(stateLabel(t, key) + " " + state.counts[key], cell), style, cell);
+    let y = top + 1;
+    for (const task of groups[key]) {
+      if (y + 1 > bottom) break;
+      canvas.text(x, y, GLYPH[task.state] || "·", style);
+      canvas.text(x + 2, y, padEnd(task.id, cell - 2), "text", cell - 2);
+      canvas.text(x + 2, y + 1, truncate(task.title, cell - 2), "text", cell - 2);
+      y += 2;
+    }
+    if (index < lanes - 1) {
+      const separator = x + cell + 1;
+      // one empty cell on each side of the rule
+      for (let vy = top; vy <= bottom; vy++) canvas.set(separator, vy, box.v || "|", "border");
+    }
+  });
 }
 
 function chatLines(state, cols, t, flags) {
