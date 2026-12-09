@@ -23,6 +23,7 @@ export function demoState() {
       coder: "2/5",
       tester: "0/5",
       anomalies: 1,
+      oldestPending: new Date(Date.now() - 3 * 60000).toISOString(),
       adapter: null,
     },
     counts: { pending: 6, claimed: 2, failed: 2, done: 97 },

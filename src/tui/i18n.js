@@ -20,6 +20,16 @@ const EN = {
   gateGroup: "group gates",
   gateOverall: "overall gate",
   gateReleased: "ready to release",
+  supervisorLabel: "supervisor",
+  cards: (n) => n + (n === 1 ? " task" : " tasks"),
+  oldest: (d) => "oldest " + d,
+  duration: (ms) => {
+    const m = Math.floor(ms / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return m + " min";
+    const h = Math.floor(m / 60);
+    return h < 24 ? h + (h === 1 ? " hr" : " hrs") : Math.floor(h / 24) + " d";
+  },
   gateNoOverall: "no overall gate",
   adapterLabel: "executor",
   anomaly: (n) => n + " anomaly",
@@ -65,6 +75,16 @@ const ZH = {
   gateGroup: "分组验收中",
   gateOverall: "整体验收中",
   gateReleased: "可以发布",
+  supervisorLabel: "监视器",
+  cards: (n) => n + " 个任务",
+  oldest: (d) => "最久待办 " + d,
+  duration: (ms) => {
+    const m = Math.floor(ms / 60000);
+    if (m < 1) return "刚刚";
+    if (m < 60) return m + " 分钟";
+    const h = Math.floor(m / 60);
+    return h < 24 ? h + " 小时" : Math.floor(h / 24) + " 天";
+  },
   gateNoOverall: "缺少整体门禁",
   adapterLabel: "执行器",
   anomaly: (n) => n + " 个异常",

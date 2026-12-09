@@ -30,11 +30,13 @@ function gateWord(t, phase) {
 
 function renderStatus(canvas, state, cols, t) {
   const s = state.status;
-  const parts = [state.repo, s.state === "running" ? t.stateRunning : t.stateIdle];
-  // Only "ready to release" is actionable; the other phases are internal detail.
+  // Mirrors the DSH panel top bar: repo, supervisor state, task total, the
+  // oldest waiting card, then the actionable "ready to release" badge.
+  const total = state.counts.pending + state.counts.claimed + state.counts.done + state.counts.failed;
+  const parts = [state.repo, t.supervisorLabel + " " + (s.state === "running" ? t.stateRunning : t.stateIdle)];
+  if (total > 0) parts.push(t.cards(total));
+  if (s.oldestPending) parts.push(t.oldest(t.duration(Math.max(0, Date.now() - Date.parse(s.oldestPending)))));
   if (s.phase === "released") parts.push(t.gateReleased);
-  // Round counts are deliberately absent: the lanes already show how many
-  // cards sit in each state, and the strip only answers "is it running".
   // Right group, lowest value first so it can be dropped when the window is
   // narrow: the queen's conversation matters more than the executor's name.
   const left = " " + parts.join(" · ");

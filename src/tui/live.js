@@ -131,6 +131,14 @@ export function loadLiveState(repo, { limit = 20, now = Date.now() } = {}) {
   const tasks = newest.map((task) => mapTask(task, now));
   const heartbeat = readHeartbeat(repo);
   const events = readEvents(repo);
+  // Oldest still-pending card, for the "oldest" stat in the top bar.
+  let oldestPending = null;
+  for (const task of board.items) {
+    if (!task || task.state !== "pending") continue;
+    const at = task.createdAt || task.stateChangedAt;
+    if (typeof at !== "string") continue;
+    if (oldestPending === null || at < oldestPending) oldestPending = at;
+  }
   const state = {
     repo: path.basename(repo) || repo,
     counts: {
@@ -151,6 +159,7 @@ export function loadLiveState(repo, { limit = 20, now = Date.now() } = {}) {
       coder: heartbeat?.roles?.coder ? heartbeat.roles.coder : "-",
       tester: heartbeat?.roles?.tester ? heartbeat.roles.tester : "-",
       anomalies: heartbeat?.anomalies ?? 0,
+      oldestPending,
       adapter: null,
     },
   };
