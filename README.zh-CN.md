@@ -2,6 +2,9 @@
 
 [中文](README.zh-CN.md) · [English](README.md)
 
+[![npm](https://img.shields.io/npm/v/@d86e/hive)](https://www.npmjs.com/package/@d86e/hive)
+[![CI](https://github.com/d86e/hive/actions/workflows/ci.yml/badge.svg)](https://github.com/d86e/hive/actions/workflows/ci.yml)
+
 **多个智能体在同一个仓库里协作，状态就是 git。**
 
 Hive 用一条命令把 Claude Code、Codex 和 DeepSeek Harness 接成一支蜂群。"轻"不是口号，来自三个

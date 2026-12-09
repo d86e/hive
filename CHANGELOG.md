@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.10] - 2026-12-09
+
+### Documentation
+
+- READMEs carry an npm version badge and a CI badge; the repository "About" now links to the npm
+  package and names the project in one line, so people arriving from GitHub find the install
+  command immediately.
+
 ## [2.9.9] - 2026-12-09
 
 ### Documentation

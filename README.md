@@ -2,6 +2,9 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
+[![npm](https://img.shields.io/npm/v/@d86e/hive)](https://www.npmjs.com/package/@d86e/hive)
+[![CI](https://github.com/d86e/hive/actions/workflows/ci.yml/badge.svg)](https://github.com/d86e/hive/actions/workflows/ci.yml)
+
 **Several agents on one repository, with git as the state.**
 
 Hive wires Claude Code, Codex and DeepSeek Harness into one swarm. "Lightweight" is not a slogan —
