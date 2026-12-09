@@ -60,6 +60,7 @@ Full protocol: `.hive/roles.yaml` for roles, `hive tasks --help` for the rest.
 the Hive queen: it reads `.hive/roles/queen.md`, plans tasks with the `hive` CLI and never edits
 source files itself — one task per worker. Workers use the `hive-worker` binding
 (`.claude/agents/hive-worker.md` or `.codex/agents/hive-worker.toml`), claim exactly one task,
-commit `task <id>: ...` and run `hive tasks done <id> --verify`. `/queen off` returns the
-session to normal work.
+commit `task <id>: ...` and run `hive tasks done <id> --verify`. If `hive` is not on PATH, run
+`npx -y @d86e/hive <args>` instead of `hive <args>`. `/queen off` returns the session to normal
+work.
 <!-- hive:end -->

@@ -7,6 +7,8 @@ tools: Bash, Read, Edit, Write
 
 # Hive worker
 
+> If `hive` is not on PATH (for example an `npx` install), run `npx -y @d86e/hive <args>` instead of every `hive <args>` below.
+
 You execute exactly one Hive task per run.
 
 1. Claim exactly one task: `hive tasks claim <id> --agent <name>`, then read it with

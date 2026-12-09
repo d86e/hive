@@ -106,9 +106,16 @@ test("init writes the /queen command and hive-worker bindings for Claude Code an
     assert.match(codexAgent, /hive tasks claim <id>/);
     assert.match(codexAgent, /agents\.max_threads/);
 
-    // .mcp.json starts with the hive MCP server.
+    // Every binding carries the portable npx fallback for installs without a global hive.
+    for (const [rel, source] of bindings) {
+      assert.match(read(dir, rel), /npx -y @d86e\/hive <args>/, rel + " has no npx fallback note");
+      assert.match(templateText(source), /npx -y @d86e\/hive <args>/, source + " has no npx fallback note");
+    }
+    assert.match(templateText("AGENTS.md"), /npx -y @d86e\/hive <args>/, "AGENTS.md has no npx fallback note");
+
+    // .mcp.json starts with the portable npx MCP server, not a global hive binary.
     assert.deepEqual(JSON.parse(read(dir, ".mcp.json")), {
-      mcpServers: { hive: { command: "hive", args: ["mcp"] } },
+      mcpServers: { hive: { command: "npx", args: ["-y", "@d86e/hive", "mcp"] } },
     });
 
     // The AGENTS.md hive block teaches the takeover.
@@ -180,7 +187,7 @@ test("--force merges .mcp.json instead of overwriting user configuration", () =>
     assert.ok(first.stdout.includes(".mcp.json (merged (hive MCP server added))"));
     let doc = JSON.parse(read(dir, ".mcp.json"));
     assert.deepEqual(doc.mcpServers.other, { command: "npx", args: ["other-server"] }, "an existing server is preserved");
-    assert.deepEqual(doc.mcpServers.hive, { command: "hive", args: ["mcp"] });
+    assert.deepEqual(doc.mcpServers.hive, { command: "npx", args: ["-y", "@d86e/hive", "mcp"] });
     assert.deepEqual(doc.extra, { keep: true }, "unrelated keys are preserved");
 
     // A user-customized hive entry survives --force: merge, never overwrite.

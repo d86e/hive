@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "hive": {
-      "command": "hive",
-      "args": ["mcp"]
+      "command": "npx",
+      "args": ["-y", "@d86e/hive", "mcp"]
     }
   }
 }

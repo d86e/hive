@@ -5,6 +5,8 @@ argument-hint: <goal> | off
 
 # /queen
 
+> If `hive` is not on PATH (for example an `npx` install), run `npx -y @d86e/hive <args>` instead of every `hive <args>` below.
+
 Adopt the Hive queen role for this repository. Read `.hive/roles/queen.md` first and follow it
 exactly.
 

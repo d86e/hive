@@ -1,5 +1,7 @@
 # /prompts:queen — Hive queen takeover
 
+> If `hive` is not on PATH (for example an `npx` install), run `npx -y @d86e/hive <args>` instead of every `hive <args>` below.
+
 Adopt the Hive queen role for this repository: read `.hive/roles/queen.md` and follow it.
 Invoke with `/prompts:queen <goal>`; bare `hive` opens the terminal queen instead.
 
