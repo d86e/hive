@@ -556,9 +556,10 @@ the npm name.
 
 **Five-minute checklist:** install the CLIs → `hive init` → `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` (Desktop quit) → add `repos` and optional `bins` → restart DSH → open the Hive tab and state one goal.
 
-## Mode B — Claude Code as the executor
+## Mode B — Claude Code (and Codex) as the executor
 
-`hive init` also wires Claude Code into the board.
+`hive init` also wires Claude Code into the board and writes the Codex takeover prompt
+(`.codex/prompts/queen.md`, invoked as `/prompts:queen`).
 
 1. **A PreToolUse hook in `.claude/settings.json`.** Before every `Write`/`Edit`/`MultiEdit`, Claude Code runs `hive guard`; it announces the paths and never blocks the tool call. When someone else has announced one of them, the hook prints an overlap hint and the model keeps working — information, not a gate.
 2. **The pre-commit hook is announce-only and chained in front of merge-on-commit.** hive announces the staged paths on the board (one line, always exit 0), then merge-on-commit three-way merges a stale edit into the commit — recovering mechanical import/formatting conflicts automatically — instead of silently overwriting someone else's change. Never use `--no-verify`: it skips both hooks.
@@ -583,9 +584,11 @@ Bare `hive` on a terminal opens the queen interface for the current repository; 
 the explicit form. It needs no DSH session and no resident supervisor: the process renders a
 frame, runs the embedded dispatch loop, and exits when you quit.
 
+> Check it: `hive tui --demo --once` prints one frame without calling an adapter.
+
 Layout, top to bottom: a status line (repository, state, last round, queue, adapter, roles,
 anomalies), a board preview, the queen conversation, the event tail, a hint rule, and the
-prompt box as the last row. The board preview shows the **20 newest tasks**, newest state change
+prompt box as the last row. The board preview shows **up to the 20 newest tasks**, newest state change
 first, with per-state counts and an "… and N more" row; `/board` toggles the full board.
 **Thinking is folded by default** and expands with Enter on an empty prompt or `/think`.
 
@@ -622,7 +625,7 @@ hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
 ```
 
 - `--once` renders one frame and exits; a non-TTY stdout does the same, so it is the headless snapshot.
-- `--height` / `--width` set the frame; the minimum is 12 rows / 40 columns.
+- `--height` / `--width` set the frame; values below 12 rows or 40 columns are ignored and the terminal size is used.
 - `HIVE_LANG` (or `--lang`) picks the UI language; `HIVE_TUI_BOX` (or `--box`) picks the border set. CJK locales default to ASCII borders because box-drawing characters are ambiguous-width there.
 - `--no-monitor` disables the embedded dispatch loop; `--demo` shows fixture state without an adapter.
 
@@ -668,6 +671,8 @@ hive service uninstall [--platform systemd|launchd] [--name N]
 now — systemd `--user` (`~/.config/systemd/user/hive-<name>.service`) or launchd
 (`~/Library/LaunchAgents/com.hive.<name>.plist`) — with no sudo. `--dry-run` prints the plan
 without installing. The default name is the repository basename, made file-safe.
+
+> Check it: `hive service install --dry-run` prints the plan without touching the service manager.
 
 The unit execs `node <hive> supervise run --watch`, sets `WorkingDirectory` to the repository,
 restarts on failure (systemd `Restart=on-failure` / launchd `KeepAlive`), and sends output to

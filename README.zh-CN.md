@@ -476,9 +476,10 @@ dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
 
 **最小 5 分钟清单：** 装 CLI → `hive init` → 退出桌面版后 `dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner` → 配 `repos`（可选 `bins`）→ 重启 DSH → 打开 Hive 标签说一个目标。
 
-## 模式 B —— 和 Claude Code 配合：让它当执行者
+## 模式 B —— 和 Claude Code / Codex 配合：让它当执行者
 
-`hive init` 还会把 Claude Code 接进公告板。
+`hive init` 还会把 Claude Code 接进公告板，并写好 Codex 的接管提示词
+（`.codex/prompts/queen.md`，用 `/prompts:queen` 调用）。
 
 1. **`.claude/settings.json` 里的 PreToolUse 钩子。** 每次 `Write`/`Edit`/`MultiEdit` 之前，Claude Code 都会跑 `hive guard`；它公告这次要碰的路径，永远不阻塞工具调用。路径也被别人公告时，钩子打印一条 overlap 提示，模型照常干活——是信息，不是闸。
 2. **pre-commit 钩子只做公告，链在 merge-on-commit 前面。** hive 把 staged 路径公告到看板（一行输出，永远 exit 0），然后 merge-on-commit 把基于旧版本的改动三方合并进本次提交（机械性 import/格式化冲突会先自动回收），而不是静默覆盖别人的修改。**不要用 `--no-verify` 绕过**：那会把两个钩子都跳掉。
@@ -502,8 +503,10 @@ hive run --once --agent w1 --adapter claude
 在终端里直接跑 `hive` 就为当前仓库打开女王界面；`hive tui` 是显式写法。它不需要 DSH
 会话，也不需要常驻 supervisor：进程自己渲染界面、跑内嵌的派发循环，退出即结束。
 
+> 验证：`hive tui --demo --once` 不调用 adapter，直接打印一帧。
+
 从上到下依次是：状态行（仓库、状态、上一轮、队列、adapter、角色、异常数）、看板预览、女王
-对话、事件尾部、提示规则行，最后一行是输入框。看板预览显示**最新 20 个任务**（按状态变更时间
+对话、事件尾部、提示规则行，最后一行是输入框。看板预览显示**最多 20 个最新任务**（按状态变更时间
 倒序），带各状态计数和「… 还有 N 条」行；`/board` 切换全屏看板。**思考块默认折叠**，在空
 输入框按 enter 或 `/think` 展开。
 
@@ -540,7 +543,7 @@ hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
 ```
 
 - `--once` 只渲染一帧就退出；stdout 不是 TTY 时同样如此，可作为无头快照。
-- `--height` / `--width` 指定画面大小；最小 12 行 / 40 列。
+- `--height` / `--width` 指定画面大小；小于 12 行或 40 列的值会被忽略，改用终端尺寸。
 - `HIVE_LANG`（或 `--lang`）决定界面语言；`HIVE_TUI_BOX`（或 `--box`）决定边框字符集。CJK
   区域默认用 ASCII 边框，因为制表符在那里是歧义宽度。
 - `--no-monitor` 关掉内嵌派发循环；`--demo` 用固定示例数据、不调用 adapter。
@@ -549,7 +552,7 @@ hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
 `hive-runner supervise --once --json --agent hive-tui`，然后重载看板与事件。对话属于当前
 会话，不会被 tick 替换。回复与思考持久化在 `.hive/queen/chat.jsonl`。
 
-### Adapter
+### Adapter 探测
 
 探测顺序是 **claude → codex → dsh**；对每个 adapter 先看 `.hive/adapters.json` 里保存的路径，
 再看 `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` 覆盖，最后看 `PATH`。
@@ -584,6 +587,8 @@ hive service uninstall [--platform systemd|launchd] [--name N]
 （`~/.config/systemd/user/hive-<name>.service`）或 launchd
 （`~/Library/LaunchAgents/com.hive.<name>.plist`）——不需要 sudo。`--dry-run` 只打印计划、
 不安装。默认名字取仓库目录名并转成文件安全的形式。
+
+> 验证：`hive service install --dry-run` 只打印安装计划，不碰服务管理器。
 
 unit 执行 `node <hive> supervise run --watch`，`WorkingDirectory` 指向仓库，失败自动重启
 （systemd `Restart=on-failure` / launchd `KeepAlive`）；输出进 journal（systemd）或
