@@ -88,16 +88,11 @@ Prefer the host you already use?
 
 ## The queen TUI at a glance
 
-```text
-Software · supervisor running · 12 tasks · oldest 3 min        executor claude
-┌ Tasks ─────────────────────────────────────────────────────────────────┐
-   pending 4            │ In progress 2        │ done 5          │ failed 1
-   Add pagination       │ Verify settings      │ Refactor sched. │ Fix refresh
-   ...                  │                      │                 │
-┌ Queen ─────────────────────────────────────────────────────────────────┐
-   You  ship the release checklist
-   Queen  Split into two cards with their own acceptance; next round.
-```
+![The queen TUI: status bar, four board lanes, the queen conversation and the prompt](docs/queen-tui.png)
+
+*The queen TUI written by `hive tui --demo`: status bar, four lanes (pending · In progress ·
+done · failed), the queen conversation, the event tail and the prompt. Type `/` for the palette;
+↑/↓ scroll the conversation when the prompt is empty.*
 
 | Key | Does |
 | --- | --- |
