@@ -21,7 +21,7 @@ export const DEFAULT_TIMEOUT_MS = 120000;
  * @param {number} [options.timeoutMs] hard limit for one round
  * @returns {{ start: () => void, stop: () => void, tick: () => Promise<void> }}
  */
-export function createMonitor({ repo, intervalMs = 15000, onTick, onError, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+export function createMonitor({ repo, intervalMs = 15000, onTick, onError, timeoutMs = DEFAULT_TIMEOUT_MS, adapter } = {}) {
   let timer = null;
   let child = null;
   let running = false;
@@ -47,7 +47,7 @@ export function createMonitor({ repo, intervalMs = 15000, onTick, onError, timeo
     running = true;
     try {
       const binary = resolveCore("run", repo);
-      const result = await runRound(binary, repo, timeoutMs, (spawned) => { child = spawned; });
+      const result = await runRound(binary, repo, timeoutMs, (spawned) => { child = spawned; }, adapter);
       if (stopped) return;
       const round = parseRound(result.stdout);
       if (!round) {
@@ -103,7 +103,7 @@ export function createMonitor({ repo, intervalMs = 15000, onTick, onError, timeo
   return { start, stop, tick };
 }
 
-function runRound(binary, cwd, timeoutMs, onChild) {
+function runRound(binary, cwd, timeoutMs, onChild, adapter) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let timer = null;
@@ -111,7 +111,10 @@ function runRound(binary, cwd, timeoutMs, onChild) {
     let stderr = "";
     // supervise refuses to run without an identity; the TUI is the dispatcher here.
   const agent = process.env.HIVE_AGENT || "hive-tui";
-  const child = spawn(binary.command, [...binary.args, "supervise", "--once", "--json", "--agent", agent], {
+  // The detected CLI adapter is the executor when one is installed; without it
+  // hive-runner falls back to its own default (dsh).
+  const extra = adapter ? ["--adapter", adapter] : [];
+  const child = spawn(binary.command, [...binary.args, "supervise", "--once", "--json", "--agent", agent, ...extra], {
       cwd,
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],

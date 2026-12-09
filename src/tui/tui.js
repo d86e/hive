@@ -200,6 +200,8 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   if (!options.demo && options.monitor) {
     monitor = createMonitor({
       repo,
+      // Use the CLI the user actually has (claude/codex/dsh) as the executor.
+      adapter: foundAdapter ? foundAdapter.adapter : undefined,
       onTick: (fresh, round) => {
         // Chat belongs to this session: a tick refreshes the board and events but
         // never replaces what the user and queen have said.
