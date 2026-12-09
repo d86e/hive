@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { COMMAND } from "../src/hooks.js";
 
 const CLI = path.resolve(import.meta.dirname, "..", "bin", "hive.js");
 const EXCLUDE_BEGIN = "# hive stealth begin";
@@ -72,7 +73,7 @@ test("stealth init installs locally and leaves git status clean", () => {
   assert.ok(!fs.existsSync(path.join(dir, ".claude", "settings.json")), "stealth never creates the tracked settings file");
 
   const local = JSON.parse(fs.readFileSync(path.join(dir, ".claude", "settings.local.json"), "utf8"));
-  assert.equal(local.hooks.PreToolUse[0].hooks[0].command, "hive guard --from-stdin");
+  assert.equal(local.hooks.PreToolUse[0].hooks[0].command, COMMAND);
   assert.ok(fs.existsSync(path.join(dir, "AGENTS.md")));
 
   // .git/info/exclude lists exactly the local-only paths (not .gitignore).

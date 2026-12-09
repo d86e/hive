@@ -4,7 +4,7 @@ import { demoState } from "./demo.js";
 import { spawn } from "node:child_process";
 import { ADAPTER_ORDER, INSTALL_PACKAGES, adapterStatus, findAdapter, isExecutable, setAdapter } from "./adapters.js";
 import { loadLiveState } from "./live.js";
-import { renderFrame } from "./panes.js";
+import { inputCursorX, renderFrame } from "./panes.js";
 import { createInput, handleKey } from "./input.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
@@ -108,9 +108,15 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   let done = false;
   const write = (chunk) => process.stdout.write(chunk);
   // In raw mode a bare LF does not return to column 0; emit CRLF explicitly.
-  const draw = () => write(SYNC_ON + "\u001b[H"
-    + frame().split("\n").map((line) => line + "\u001b[K").join("\r\n")
-    + SYNC_OFF);
+  // Autowrap off: an accidental write in the last column (or an IME preedit
+  // wider than the remaining cells) must never scroll the whole frame up.
+  const draw = () => {
+    const body = frame().split("\n").map((line) => line + "\u001b[K").join("\r\n");
+    const cursorX = inputCursorX(flags.input, size.cols, t);
+    // Park the real cursor on the prompt: the IME draws its preedit there.
+    write(SYNC_ON + "\u001b[H" + body
+      + "\u001b[" + size.rows + ";" + (cursorX + 1) + "H" + CURSOR_ON + SYNC_OFF);
+  };
 
   // The monitor is created only after the first frame, so a slow first round
   // never delays the initial screen. cleanup() is the single stop point for
@@ -123,7 +129,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     monitor = null;
     process.stdin.setRawMode?.(false);
     process.stdin.pause();
-    write(CURSOR_ON + ALT_OFF);
+    write("\u001b[?7h" + CURSOR_ON + ALT_OFF);
   };
 
   let busy = false;
@@ -278,7 +284,8 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     draw();
   };
 
-  process.stdout.write(ALT_ON + "\u001b[2J" + CURSOR_OFF);
+  flags.cursorBlock = false;
+  process.stdout.write(ALT_ON + "\u001b[?7l" + "\u001b[2J" + CURSOR_OFF);
   process.stdin.setRawMode?.(true);
   process.stdin.resume();
   process.stdin.setEncoding("utf8");

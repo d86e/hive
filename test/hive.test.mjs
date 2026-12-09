@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import { COMMAND } from "../src/hooks.js";
 
 const CLI = path.resolve(import.meta.dirname, "..", "bin", "hive.js");
 const SOURCE_ROUTE = path.resolve(import.meta.dirname, "..", "src", "route.js");
@@ -493,7 +494,7 @@ test("init installs a hive guard PreToolUse hook, once", () => {
   const first = JSON.parse(fs.readFileSync(file, "utf8"));
   assert.equal(first.hooks.PreToolUse.length, 1);
   assert.equal(first.hooks.PreToolUse[0].matcher, "Write|Edit|MultiEdit");
-  assert.equal(first.hooks.PreToolUse[0].hooks[0].command, "hive guard --from-stdin");
+  assert.equal(first.hooks.PreToolUse[0].hooks[0].command, COMMAND);
 
   hive(dir, env, ["init"]);
   const second = JSON.parse(fs.readFileSync(file, "utf8"));

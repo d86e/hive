@@ -104,35 +104,51 @@ function chatLines(state, cols, t, flags) {
  * The buffer scrolls horizontally so the cursor stays visible however long the
  * line gets; one cell is reserved for the cursor block itself.
  */
-function renderInput(canvas, y, cols, input, t) {
+/**
+ * Horizontal layout of the prompt: prefix, scroll window and the absolute cell
+ * of the text cursor. Shared by the renderer and by the real terminal cursor,
+ * so an IME preedit (which the terminal draws at the hardware cursor) lands on
+ * the prompt instead of the bottom-right corner.
+ */
+function inputLayout(input, cols, t) {
   const prefix = t.input;
   const prefixWidth = width(prefix);
-  canvas.text(1, y, prefix, "accentSoft", cols - 2);
-  const x = 1 + prefixWidth;
   const viewWidth = Math.max(1, cols - 2 - prefixWidth - 1);
-  const chars = Array.from(input.text);
-  const cursor = Math.max(0, Math.min(chars.length, input.cursor));
+  const chars = Array.from(typeof input.text === "string" ? input.text : "");
+  const cursor = Math.max(0, Math.min(chars.length, Number.isInteger(input.cursor) ? input.cursor : chars.length));
   let cursorCell = 0;
   for (let i = 0; i < cursor; i++) cursorCell += charWidth(chars[i]);
-  // Drop leading characters until the cursor fits inside the view.
   let start = 0;
   let startCell = 0;
   while (start < cursor && cursorCell - startCell >= viewWidth) {
     startCell += charWidth(chars[start]);
     start++;
   }
+  return { prefix, prefixWidth, viewWidth, chars, cursor, start, startCell, cursorOffset: cursorCell - startCell };
+}
+
+/** 0-based screen column of the prompt cursor (the row is the last line). */
+export function inputCursorX(input, cols, t) {
+  const layout = inputLayout(input, cols, t);
+  return 1 + layout.prefixWidth + layout.cursorOffset;
+}
+
+function renderInput(canvas, y, cols, input, t, { block = true } = {}) {
+  const layout = inputLayout(input, cols, t);
+  canvas.text(1, y, layout.prefix, "accentSoft", cols - 2);
+  const x = 1 + layout.prefixWidth;
   let used = 0;
   let drawn = false;
-  for (let i = start; i < chars.length; i++) {
-    const w = charWidth(chars[i]);
-    if (used + w > viewWidth) break;
-    canvas.set(x + used, y, chars[i], i === cursor ? "reverse" : "text");
-    if (i === cursor) drawn = true;
+  for (let i = layout.start; i < layout.chars.length; i++) {
+    const w = charWidth(layout.chars[i]);
+    if (used + w > layout.viewWidth) break;
+    canvas.set(x + used, y, layout.chars[i], i === layout.cursor ? "reverse" : "text");
+    if (i === layout.cursor) drawn = true;
     used += w;
   }
-  // A block underneath the cursor character; an underscore at the end of the
-  // line or on an empty buffer.
-  if (!drawn) canvas.text(x + (cursorCell - startCell), y, t.inputCursor || "_", "accent", 1);
+  // The real terminal cursor is shown during interactive use, so the block is
+  // only painted for the one-shot snapshot.
+  if (block && !drawn) canvas.text(x + layout.cursorOffset, y, t.inputCursor || "_", "accent", 1);
 }
 
 function renderChat(canvas, region, cols, state, t, flags, box) {
@@ -182,10 +198,8 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, ruleY, box.h, "border");
   canvas.set(cols - 1, ruleY, box.br, "border");
 
-  const raw = flags.input;
-  const text = raw && typeof raw.text === "string" ? raw.text : "";
-  const cursor = raw && Number.isInteger(raw.cursor) ? raw.cursor : Array.from(text).length;
-  renderInput(canvas, inputY, cols, { text, cursor }, t);
+  const raw = flags.input || { text: "", cursor: 0 };
+  renderInput(canvas, inputY, cols, raw, t, { block: flags.cursorBlock !== false });
 
   // Close the input box: the prompt sits between the hint rule and this border.
   const bottomY = region.y + 3;
@@ -196,6 +210,8 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
 
 /** One full frame as lines (ANSI when the theme allows colour). */
 export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
+  // The interactive loop shows the real cursor at the prompt, so the snapshot
+  // block is suppressed there (flags.cursorBlock === false).
   const canvas = new Canvas(cols, rows);
   const layout = computeLayout({
     height: rows,

@@ -72,8 +72,15 @@ function startClient(child) {
       child.stdin.write(JSON.stringify(message) + "\n");
     },
     close() {
-      child.stdin.end();
-      return new Promise((resolve) => child.on("close", (code) => resolve(code)));
+      const exited = child.exitCode !== null || child.signalCode !== null;
+      if (!exited) child.stdin.end();
+      return new Promise((resolve) => {
+        if (exited) {
+          resolve(child.exitCode === null ? 0 : child.exitCode);
+          return;
+        }
+        child.once("close", (code) => resolve(code === null ? 0 : code));
+      });
     },
   };
 }
@@ -114,7 +121,8 @@ test("mcp serves initialize, tools/list and a read-only tools/call", async () =>
     for (const name of [
       "board", "status", "tasks_list", "tasks_show", "tasks_add", "tasks_edit",
       "tasks_split", "tasks_supersede", "tasks_reopen", "tasks_retry", "tasks_rm",
-      "intervene", "review", "anomalies_list", "anomalies_ack",
+      "intervene", "intervene_abort", "intervene_guide", "review",
+      "anomalies_list", "anomalies_ack",
       "supervise_status", "supervise_pause", "supervise_resume",
     ]) {
       assert.ok(names.includes(name), "tools/list is missing " + name);
@@ -265,11 +273,33 @@ test("supervise pause and resume use the .hive/supervise/paused.json marker", ()
   }
 });
 
-test("intervene routes task mutations through hive-tasks and review fails explicitly", () => {
+/**
+ * A fake hive-tasks that answers show for every id except "missing", fails reopen
+ * for "broken", and records every invocation so argv can be asserted exactly.
+ */
+function taskShim(dir, log) {
+  return shim(dir, "fake-tasks", [
+    "echo \"$*\" >> " + JSON.stringify(log),
+    "case \"$1\" in",
+    "  show)",
+    "    if [ \"$2\" = \"missing\" ]; then echo \"task not found: $2\" >&2; exit 1; fi",
+    "    echo \"{\\\"id\\\":\\\"$2\\\"}\"",
+    "    exit 0",
+    "    ;;",
+    "  reopen)",
+    "    if [ \"$2\" = \"broken\" ]; then echo \"cannot reopen $2\" >&2; exit 1; fi",
+    "    exit 0",
+    "    ;;",
+    "esac",
+    "exit 0",
+  ].join("\n"));
+}
+
+test("intervene routes task mutations through hive-tasks", () => {
   const dir = tempRepo();
   try {
     const log = path.join(dir, "calls.log");
-    const tasks = shim(dir, "fake-tasks", "echo \"$*\" >> " + JSON.stringify(log) + "\nexit 0");
+    const tasks = taskShim(dir, log);
     const env = cleanEnv({ HIVE_TASKS_BIN: tasks });
 
     const reopened = hive(dir, ["intervene", "--action", "reopen", "--card", "t1", "--reason", "add guidance"], env);
@@ -297,19 +327,174 @@ test("intervene routes task mutations through hive-tasks and review fails explic
     assert.equal(noReason.status, 2);
     assert.match(noReason.stderr, /needs --reason/);
 
-    const abort = hive(dir, ["intervene", "--action", "abort", "--card", "t1", "--reason", "stop"], env);
-    assert.equal(abort.status, 2);
-    assert.match(abort.stderr, /live worker session/);
-
-    const review = hive(dir, ["review", "--card", "t1", "--verdict", "pass"], env);
-    assert.equal(review.status, 2);
-    assert.match(review.stderr, /arch review is not available/);
-    assert.match(review.stderr, /events append/);
-
     const badFlag = hive(dir, ["intervene", "--action", "reopen", "--card", "t1", "--reason", "x", "--nope", "1"], env);
     assert.equal(badFlag.status, 2);
     assert.match(badFlag.stderr, /unknown option: --nope/);
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("review appends one arch_review event and validates verdict and findings", () => {
+  const dir = tempRepo();
+  try {
+    const log = path.join(dir, "calls.log");
+    const tasks = taskShim(dir, log);
+    const env = cleanEnv({ HIVE_TASKS_BIN: tasks, HIVE_AGENT: "reviewer-1" });
+    const events = path.join(dir, ".hive", "events.jsonl");
+
+    const passed = hive(dir, ["review", "--task", "t1", "--verdict", "pass", "--summary", "looks good"], env);
+    assert.equal(passed.status, 0, passed.stderr);
+    assert.deepEqual(JSON.parse(passed.stdout), { task: "t1", verdict: "pass" });
+    const lines = fs.readFileSync(events, "utf8").trim().split("\n");
+    assert.equal(lines.length, 1, "review appends exactly one line");
+    const event = JSON.parse(lines[0]);
+    assert.equal(event.kind, "arch_review");
+    assert.equal(event.task, "t1");
+    assert.equal(event.verdict, "pass");
+    assert.deepEqual(event.findings, []);
+    assert.equal(event.summary, "looks good");
+    assert.equal(event.actor, "reviewer-1");
+    assert.match(event.ts, /^\d{4}-\d{2}-\d{2}T/);
+    assert.match(fs.readFileSync(log, "utf8"), /^show t1 --json$/m, "review verifies the task through show");
+
+    const noFindings = hive(dir, ["review", "--task", "t1", "--verdict", "fail"], env);
+    assert.equal(noFindings.status, 2);
+    assert.match(noFindings.stderr, /needs at least one finding/);
+
+    const failed = hive(dir, ["review", "--task", "t1", "--verdict", "fail", "--findings", "no test;deep import"], env);
+    assert.equal(failed.status, 0, failed.stderr);
+    assert.deepEqual(JSON.parse(failed.stdout), { task: "t1", verdict: "fail" });
+    const failedEvent = JSON.parse(fs.readFileSync(events, "utf8").trim().split("\n")[1]);
+    assert.deepEqual(failedEvent.findings, ["no test", "deep import"]);
+    assert.equal(failedEvent.summary, "");
+    assert.equal(failedEvent.actor, "reviewer-1");
+
+    const rejected = hive(dir, ["review", "--task", "t1", "--verdict", "reject"], env);
+    assert.equal(rejected.status, 2);
+    assert.match(rejected.stderr, /must be pass or fail/);
+
+    const noVerdict = hive(dir, ["review", "--task", "t1"], env);
+    assert.equal(noVerdict.status, 2);
+    assert.match(noVerdict.stderr, /needs --verdict/);
+
+    const noTask = hive(dir, ["review", "--verdict", "pass"], env);
+    assert.equal(noTask.status, 2);
+    assert.match(noTask.stderr, /needs --task/);
+
+    const notFound = hive(dir, ["review", "--task", "missing", "--verdict", "pass"], env);
+    assert.equal(notFound.status, 2);
+    assert.match(notFound.stderr, /review task not found: missing/);
+    assert.equal(fs.readFileSync(events, "utf8").trim().split("\n").length, 2, "a rejected review must not append a line");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("intervene guide reopens the task and abort only appends the event", () => {
+  const dir = tempRepo();
+  try {
+    const log = path.join(dir, "calls.log");
+    const tasks = taskShim(dir, log);
+    const env = cleanEnv({ HIVE_TASKS_BIN: tasks, HIVE_AGENT: "queen-x" });
+    const events = path.join(dir, ".hive", "events.jsonl");
+
+    const guide = hive(dir, ["intervene", "--action", "guide", "--task", "t1", "--reason", "use the config module"], env);
+    assert.equal(guide.status, 0, guide.stderr);
+    assert.equal(JSON.parse(guide.stdout).reopened, true);
+    const guideEvent = JSON.parse(fs.readFileSync(events, "utf8").trim().split("\n")[0]);
+    assert.equal(guideEvent.kind, "queen_intervention");
+    assert.equal(guideEvent.action, "guide");
+    assert.equal(guideEvent.task, "t1");
+    assert.equal(guideEvent.reason, "use the config module");
+    assert.equal(guideEvent.actor, "queen-x");
+    assert.match(guideEvent.ts, /^\d{4}-\d{2}-\d{2}T/);
+    assert.match(fs.readFileSync(log, "utf8"), /^reopen t1 --reason use the config module --json$/m,
+      "guide must reopen so the reason reaches the next worker prompt");
+
+    const abort = hive(dir, ["intervene", "--action", "abort", "--card", "t2", "--reason", "worker wedged"], env);
+    assert.equal(abort.status, 0, abort.stderr);
+    assert.match(JSON.parse(abort.stdout).note, /live host worker session/);
+    const abortEvent = JSON.parse(fs.readFileSync(events, "utf8").trim().split("\n")[1]);
+    assert.equal(abortEvent.action, "abort");
+    assert.equal(abortEvent.task, "t2");
+    assert.equal(abortEvent.reason, "worker wedged");
+    assert.doesNotMatch(fs.readFileSync(log, "utf8"), /^abort /m, "abort must not call hive-tasks");
+
+    const guideNoReason = hive(dir, ["intervene", "--action", "guide", "--task", "t1"], env);
+    assert.equal(guideNoReason.status, 2);
+    assert.match(guideNoReason.stderr, /needs --reason/);
+
+    const abortNoReason = hive(dir, ["intervene", "--action", "abort", "--card", "t1"], env);
+    assert.equal(abortNoReason.status, 2);
+    assert.match(abortNoReason.stderr, /needs --reason/);
+
+    const broken = hive(dir, ["intervene", "--action", "guide", "--task", "broken", "--reason", "retry"], env);
+    assert.notEqual(broken.status, 0);
+    assert.equal(JSON.parse(broken.stdout).reopened, false);
+    assert.match(broken.stderr, /cannot reopen broken/);
+    assert.equal(fs.readFileSync(events, "utf8").trim().split("\n").length, 3,
+      "the decision is audited even when reopen fails");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("mcp tools/call review and intervene_abort succeed", async () => {
+  const dir = tempRepo();
+  let child = null;
+  try {
+    const log = path.join(dir, "calls.log");
+    const tasks = taskShim(dir, log);
+    const env = cleanEnv({ HIVE_TASKS_BIN: tasks, HIVE_AGENT: "mcp-agent" });
+    const spawned = spawnMcp(dir, env);
+    child = spawned.child;
+    const client = spawned.client;
+    const events = path.join(dir, ".hive", "events.jsonl");
+
+    await client.request({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    const list = await client.request({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+    const names = list.result.tools.map((tool) => tool.name);
+    for (const name of ["review", "intervene_abort", "intervene_guide"]) {
+      assert.ok(names.includes(name), "tools/list is missing " + name);
+    }
+
+    const reviewed = await client.request({
+      jsonrpc: "2.0", id: 3, method: "tools/call",
+      params: { name: "review", arguments: { task: "t1", verdict: "pass", summary: "fine", findings: [] } },
+    });
+    assert.equal(reviewed.result.isError, false, reviewed.result.content[0].text);
+    assert.deepEqual(JSON.parse(reviewed.result.content[0].text), { task: "t1", verdict: "pass" });
+
+    const notFound = await client.request({
+      jsonrpc: "2.0", id: 4, method: "tools/call",
+      params: { name: "review", arguments: { task: "missing", verdict: "pass" } },
+    });
+    assert.equal(notFound.result.isError, true);
+    assert.match(notFound.result.content[0].text, /review task not found: missing/);
+
+    const aborted = await client.request({
+      jsonrpc: "2.0", id: 5, method: "tools/call",
+      params: { name: "intervene_abort", arguments: { task: "t2", reason: "stuck" } },
+    });
+    assert.equal(aborted.result.isError, false, aborted.result.content[0].text);
+    assert.equal(JSON.parse(aborted.result.content[0].text).action, "abort");
+
+    const guided = await client.request({
+      jsonrpc: "2.0", id: 6, method: "tools/call",
+      params: { name: "intervene_guide", arguments: { task: "t3", reason: "please use config" } },
+    });
+    assert.equal(guided.result.isError, false, guided.result.content[0].text);
+    assert.match(fs.readFileSync(log, "utf8"), /^reopen t3 --reason please use config --json$/m);
+
+    const written = fs.readFileSync(events, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    assert.deepEqual(written.map((entry) => entry.kind), ["arch_review", "queen_intervention", "queen_intervention"]);
+    assert.equal(written[0].actor, "mcp-agent");
+    assert.equal(written[1].action, "abort");
+    assert.equal(await client.close(), 0);
+  } finally {
+    // Kill a leaked child so a failed assertion cannot hang the test runner.
+    if (child !== null && child.exitCode === null && child.signalCode === null) child.kill();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -3,7 +3,12 @@ import path from "node:path";
 
 /** The matcher and command hive installs into a host's pre-tool-use hook list. */
 export const MATCHER = "Write|Edit|MultiEdit";
-export const COMMAND = "hive guard --from-stdin";
+/**
+ * Portable hook command: a global install runs directly, an npx-only install
+ * falls back to npx. The guard is announce-only, so a failed fallback (offline)
+ * must not block the tool call — hence the trailing `|| true`.
+ */
+export const COMMAND = "command -v hive >/dev/null 2>&1 && hive guard --from-stdin || npx -y @d86e/hive guard --from-stdin; true";
 
 function settingsPath(repo) {
   return path.join(repo, ".claude", "settings.json");

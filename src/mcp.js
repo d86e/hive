@@ -34,7 +34,7 @@ export const MCP_USAGE = [
   "    board, status",
   "    tasks_list tasks_show tasks_add tasks_edit tasks_split tasks_supersede",
   "    tasks_reopen tasks_retry tasks_rm",
-  "    intervene, review",
+  "    intervene, intervene_abort, intervene_guide, review",
   "    anomalies_list anomalies_ack",
   "    supervise_status supervise_pause supervise_resume",
   "",
@@ -104,18 +104,33 @@ export const TOOLS = [
     object({ id: string, force: boolean }, ["id"])),
   {
     name: "intervene",
-    description: "Record and perform a queen intervention: reopen, split, supersede, retry, remove, fail, reassign, rebuild, pause, resume or escalate.",
+    description: "Record and perform a queen intervention: reopen, split, supersede, retry, remove, fail, reassign, rebuild, pause, resume, escalate, guide or abort. abort records the decision only; guide also reopens the task with the reason.",
     inputSchema: object({
-      action: string, card: string, reason: string, role: string, keep: boolean,
+      action: string, task: string, card: string, reason: string, role: string, keep: boolean,
       replacedBy: string,
       cards: { type: "array", items: object({ title: string, acceptance: string, role: string, scope: stringArray, after: stringArray }) },
     }, ["action"]),
     handler: (input, context) => intervene(input, context),
   },
   {
+    name: "intervene_abort",
+    description: "Record a queen abort decision as a queen_intervention event. A CLI cannot signal a live host worker session, so the event is the whole effect; stop the session from the host.",
+    inputSchema: object({ task: string, reason: string }, ["task", "reason"]),
+    handler: (input, context) => intervene({ ...input, action: "abort" }, context),
+  },
+  {
+    name: "intervene_guide",
+    description: "Record a queen guide decision as a queen_intervention event and reopen the task, so the reason opens the next worker prompt.",
+    inputSchema: object({ task: string, reason: string }, ["task", "reason"]),
+    handler: (input, context) => intervene({ ...input, action: "guide" }, context),
+  },
+  {
     name: "review",
-    description: "Architecture review of an accepted task. Currently unavailable: no Hive CLI records arch_review events.",
-    inputSchema: object({ card: string, verdict: { type: "string", enum: ["pass", "reject"] }, findings: stringArray }, ["card", "verdict"]),
+    description: "Architecture review of an accepted task: appends one arch_review event to .hive/events.jsonl. verdict fail needs at least one finding.",
+    inputSchema: object({
+      task: string, verdict: { type: "string", enum: ["pass", "fail"] },
+      summary: string, findings: stringArray,
+    }, ["task", "verdict"]),
     handler: (input, context) => review(input, context),
   },
   {
