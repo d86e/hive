@@ -105,7 +105,7 @@ done · failed), the queen conversation, the event tail and the prompt. Type `/`
 | ctrl-c | quit |
 
 Daily commands live behind `/`: `/task` (open a card as a sub-session, picker grouped
-待办 → 进行中 → 已完成 → 失败), `/add`, `/claim`, `/done`, `/fail`, `/retry`, `/rm`,
+pending → In progress → done → failed), `/add`, `/claim`, `/done`, `/fail`, `/retry`, `/rm`,
 `/limit` (role caps), `/pause`/`/resume`, `/archive`, `/adapter` (pick claude / codex / dsh),
 plus `/doctor` and `/watch`. Type `/help` for one line per command.
 

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.22] - 2026-12-09
+
+### Documentation
+
+- The English README no longer leaks Chinese lane labels: the /task picker is described as
+  pending → In progress → done → failed, matching the English UI.
+
 ## [2.9.21] - 2026-12-09
 
 ### Fixed
