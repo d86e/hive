@@ -161,15 +161,15 @@ function renderEvents(canvas, region, cols, state, t, flags, box) {
  */
 function renderFooter(canvas, region, cols, t, state, box, flags) {
   const ruleY = region.y;
-  const inputY = region.y + 1;
+  const inputY = region.y + 2;
   const missing = state.status.adapter === "no adapter" && state.status.adapterHint;
   const hint = missing ? state.status.adapterHint + " · " + t.hint : t.hint;
   const right = state.repo;
 
   canvas.set(0, ruleY, box.bl, "border");
-  const hintText = truncate(hint, Math.max(0, cols - 6));
-  canvas.text(2, ruleY, hintText, "dim");
   const rightX = Math.max(2, cols - width(right) - 2);
+  const hintText = truncate(hint, Math.max(0, rightX - 4));
+  canvas.text(2, ruleY, hintText, "dim");
   canvas.text(rightX, ruleY, right, "dim");
   for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, ruleY, box.h, "border");
   canvas.set(cols - 1, ruleY, box.br, "border");
@@ -180,7 +180,7 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   renderInput(canvas, inputY, cols, { text, cursor }, t);
 
   // Close the input box: the prompt sits between the hint rule and this border.
-  const bottomY = region.y + 2;
+  const bottomY = region.y + 3;
   canvas.set(0, bottomY, box.bl, "border");
   for (let x = 1; x < cols - 1; x++) canvas.set(x, bottomY, box.h, "border");
   canvas.set(cols - 1, bottomY, box.br, "border");

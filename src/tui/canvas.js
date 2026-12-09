@@ -11,12 +11,27 @@ export class Canvas {
 
   set(x, y, ch, style = "text") {
     if (y < 0 || y >= this.rows || x < 0 || x >= this.cols) return;
-    const cell = this.grid[y][x];
+    const row = this.grid[y];
+    const cell = row[x];
+    // Overwriting half of a wide character corrupts the cell accounting: emit
+    // would start one cell early and the line overflows. Clear the orphan half.
+    if (cell.cont && x > 0 && row[x - 1].ch) {
+      row[x - 1].ch = " ";
+      row[x - 1].cont = false;
+    }
+    if (charWidth(cell.ch) === 2 && x + 1 < this.cols && row[x + 1].cont) {
+      row[x + 1].ch = " ";
+      row[x + 1].cont = false;
+    }
     cell.ch = ch;
     cell.style = style;
     cell.cont = false;
     if (charWidth(ch) === 2 && x + 1 < this.cols) {
-      const next = this.grid[y][x + 1];
+      const next = row[x + 1];
+      if (charWidth(next.ch) === 2 && x + 2 < this.cols && row[x + 2].cont) {
+        row[x + 2].ch = " ";
+        row[x + 2].cont = false;
+      }
       next.ch = "";
       next.style = style;
       next.cont = true;
