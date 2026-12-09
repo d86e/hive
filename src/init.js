@@ -20,6 +20,39 @@ function writeIfMissing(target, content, force) {
   return true;
 }
 
+// Host bindings: Claude Code slash command + subagent, and the Codex equivalents.
+// Template-managed like the role contracts: a plain init keeps an existing file, --force
+// refreshes it. Paths are repository-relative so they land where each host looks for them.
+const BINDINGS = [
+  ["commands/queen.md", ".claude/commands/queen.md"],
+  ["agents/hive-worker.md", ".claude/agents/hive-worker.md"],
+  ["codex/prompts/queen.md", ".codex/prompts/queen.md"],
+  ["codex/agents/hive-worker.toml", ".codex/agents/hive-worker.toml"],
+];
+
+/**
+ * Add the hive MCP server to an existing .mcp.json without touching anything else.
+ * A file that cannot be parsed is left byte-for-byte alone (even with --force): merging
+ * user configuration always beats overwriting it. Returns the step note.
+ */
+function mergeMcpServer(target, entry) {
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(target, "utf8"));
+  } catch {
+    return "skipped (unreadable JSON)";
+  }
+  if (doc === null || typeof doc !== "object" || Array.isArray(doc)) return "skipped (not a JSON object)";
+  const servers = doc.mcpServers ?? {};
+  if (servers === null || typeof servers !== "object" || Array.isArray(servers)) {
+    return "skipped (mcpServers is not an object)";
+  }
+  if (servers.hive) return "kept (hive MCP server present)";
+  doc.mcpServers = { ...servers, hive: entry };
+  fs.writeFileSync(target, JSON.stringify(doc, null, 2) + "\n");
+  return "merged (hive MCP server added)";
+}
+
 export function init(repo, { force = false, quiet = false, stealth = false } = {}) {
   const steps = [];
   const stateDir = path.join(repo, ".hive");
@@ -93,6 +126,42 @@ export function init(repo, { force = false, quiet = false, stealth = false } = {
     : path.join(repo, ".dsh", "skills", "hive-queen", "SKILL.md");
   const wroteSkill = writeIfMissing(skillTarget, fs.readFileSync(template(path.join("skills", "hive-queen", "SKILL.md")), "utf8"), force);
   steps.push({ label: displayPath(repo, skillTarget), code: 0, note: wroteSkill ? "created" : "kept" });
+
+  // Queen takeover bindings: /queen and the hive-worker subagent for Claude Code, the
+  // prompt and agent file for Codex. Stealth writes them untracked and excludes them.
+  for (const [source, rel] of BINDINGS) {
+    const target = path.join(repo, rel);
+    if (stealth && isTracked(repo, rel)) {
+      skipped.push(rel + " (tracked)");
+      steps.push({ label: rel, code: 0, note: "skipped (tracked)" });
+      continue;
+    }
+    const existed = fs.existsSync(target);
+    writeIfMissing(target, fs.readFileSync(template(source), "utf8"), force);
+    steps.push({ label: rel, code: 0, note: existed ? (force ? "rewritten" : "kept") : "created" });
+    if (stealth) excluded.push(rel);
+  }
+
+  // .mcp.json is merged, never replaced: the hive server is added beside the owner's
+  // servers, an existing hive entry is kept, and unreadable JSON is left alone.
+  const mcpRel = ".mcp.json";
+  const mcpTarget = path.join(repo, mcpRel);
+  const mcpHive = JSON.parse(fs.readFileSync(template("mcp.json"), "utf8")).mcpServers.hive;
+  if (stealth && isTracked(repo, mcpRel)) {
+    skipped.push(mcpRel + " (tracked)");
+    steps.push({ label: mcpRel, code: 0, note: "skipped (tracked)" });
+  } else {
+    let mcpNote;
+    if (fs.existsSync(mcpTarget)) {
+      mcpNote = mergeMcpServer(mcpTarget, mcpHive);
+    } else {
+      fs.mkdirSync(path.dirname(mcpTarget), { recursive: true });
+      fs.writeFileSync(mcpTarget, JSON.stringify({ mcpServers: { hive: mcpHive } }, null, 2) + "\n");
+      mcpNote = "created";
+    }
+    steps.push({ label: mcpRel, code: 0, note: mcpNote });
+    if (stealth) excluded.push(mcpRel);
+  }
 
   if (stealth) {
     // Guard hook: the local settings file is untracked and excluded below, so the host

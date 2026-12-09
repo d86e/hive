@@ -1,8 +1,28 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { capture } from "../exec.js";
 import { resolveCore } from "../route.js";
+
+/**
+ * A PATH shim for the adapter's shell: the TUI may be launched as
+ * "node /path/to/hive.js", in which case plain `hive` is not on PATH and the
+ * queen could not run a single hive command. The shim points at this checkout.
+ */
+let shimDir = null;
+function ensureHiveShim() {
+  if (process.platform === "win32") return null;
+  if (shimDir !== null) return shimDir;
+  const cli = path.resolve(import.meta.dirname, "..", "..", "bin", "hive.js");
+  if (!fs.existsSync(cli)) return null;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-tui-bin-"));
+  const file = path.join(dir, "hive");
+  fs.writeFileSync(file, "#!/bin/sh\nexec " + JSON.stringify(process.execPath) + " " + JSON.stringify(cli) + " \"$@\"\n");
+  fs.chmodSync(file, 0o755);
+  shimDir = dir;
+  return dir;
+}
 
 /** Role contract cap: a long contract must not crowd out the board and the question. */
 const CONTRACT_LIMIT = 8000;
@@ -23,7 +43,8 @@ export function chatFile(repo) {
  */
 export function buildQueenArgs(adapter, prompt, model) {
   if (adapter === "claude") {
-    return ["-p", prompt, ...(model ? ["--model", model] : [])];
+    // The queen acts through the hive CLI only; grant exactly that shell scope.
+    return ["-p", prompt, "--allowedTools", "Bash(hive:*)", ...(model ? ["--model", model] : [])];
   }
   if (adapter === "codex") {
     return ["exec", ...(model ? ["--model", model] : []), prompt];
@@ -82,9 +103,18 @@ export function boardDigest(repo) {
   }
 }
 
-/** Contract (when present) + board digest + the user's text. */
+/** Role preamble: who the queen is and how she may act. */
+const PREAMBLE = [
+  "You are the Hive queen for this repository.",
+  "Plan by creating tasks with the hive CLI (hive tasks add --title ... --acceptance ...),",
+  "adjust them with hive tasks edit/reopen/split, and check the board with hive tasks list.",
+  "Never edit source files, never commit, never claim a task yourself: the supervisor dispatches workers.",
+  "Reply in the language the user writes; default English.",
+].join(" ");
+
+/** Preamble + contract (when present) + board digest + the user's text. */
 export function buildPrompt(repo, text) {
-  const parts = [];
+  const parts = [PREAMBLE];
   const contract = readContract(repo);
   if (contract.trim()) parts.push(contract.trimEnd());
   const digest = boardDigest(repo);
@@ -119,7 +149,12 @@ export function createQueen({ repo, adapter, bin, model, timeoutMs = 120000 }) {
 
       const prompt = buildPrompt(cwd, message);
       const args = buildQueenArgs(adapter, prompt, model);
-      const env = model ? { ...process.env, HIVE_MODEL: model } : process.env;
+      const shim = ensureHiveShim();
+      const env = {
+        ...process.env,
+        ...(model ? { HIVE_MODEL: model } : {}),
+        ...(shim ? { PATH: shim + path.delimiter + (process.env.PATH || "") } : {}),
+      };
 
       return new Promise((resolve, reject) => {
         let child;

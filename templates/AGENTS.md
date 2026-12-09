@@ -53,4 +53,13 @@ refs/hive/v1/mode     free, or freeze as an advisory dispatch pause
 | `hive doctor` | check the wiring |
 
 Full protocol: `.hive/roles.yaml` for roles, `hive tasks --help` for the rest.
+
+### Queen takeover (Claude Code and Codex)
+
+`/queen` (Claude Code: `.claude/commands/queen.md`; Codex: `/prompts:queen`) makes the session
+the Hive queen: it reads `.hive/roles/queen.md`, plans tasks with the `hive` CLI and never edits
+source files itself — one task per worker. Workers use the `hive-worker` binding
+(`.claude/agents/hive-worker.md` or `.codex/agents/hive-worker.toml`), claim exactly one task,
+commit `task <id>: ...` and run `hive tasks done <id> --verify`. `/queen off` returns the
+session to normal work.
 <!-- hive:end -->

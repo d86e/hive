@@ -130,9 +130,24 @@ test("the board digest accepts an array and an {items} page", () => {
   }
 });
 
+test("the adapter PATH carries a hive shim so the queen can act", async () => {
+  const dir = tempRepo();
+  const restoreTasks = stubTasks(path.join(dir, "no-tasks"));
+  try {
+    const bin = script(dir, "fake-path", 'printf "%s" "$PATH"');
+    const queen = createQueen({ repo: dir, adapter: "claude", bin });
+    const { text } = await queen.send("who is on path");
+    const shim = text.split(path.delimiter).find((entry) => fs.existsSync(path.join(entry, "hive")));
+    assert.ok(shim, "no hive shim on the adapter PATH");
+    assert.match(path.basename(shim), /^hive-tui-bin-/);
+  } finally {
+    restoreTasks();
+  }
+});
+
 test("adapter argv mirrors hive-runner's buildSpec", () => {
-  assert.deepEqual(buildQueenArgs("claude", "P", null), ["-p", "P"]);
-  assert.deepEqual(buildQueenArgs("claude", "P", "m"), ["-p", "P", "--model", "m"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", null), ["-p", "P", "--allowedTools", "Bash(hive:*)"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", "m"), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--model", "m"]);
   assert.deepEqual(buildQueenArgs("codex", "P", null), ["exec", "P"]);
   assert.deepEqual(buildQueenArgs("codex", "P", "m"), ["exec", "--model", "m", "P"]);
   assert.deepEqual(buildQueenArgs("dsh", "P", null), ["headless", "P"]);
