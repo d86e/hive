@@ -165,7 +165,30 @@ export function wrap(text, max) {
     if (ch === " ") lastSpace = line.length - 1;
   }
   if (line !== "") lines.push(line);
-  return lines.length > 0 ? lines : [""];
+  // Safety net: a single glyph or a zero-width run can still exceed max in edge
+  // cases; hard-split so no rendered line is ever wider than the budget.
+  const safe = [];
+  for (const entry of lines) {
+    if (width(entry) <= max) {
+      safe.push(entry);
+      continue;
+    }
+    let chunk = "";
+    let used = 0;
+    for (const ch of entry) {
+      const w = charWidth(ch);
+      if (used + w > max && chunk !== "") {
+        safe.push(chunk);
+        chunk = ch;
+        used = w;
+        continue;
+      }
+      chunk += ch;
+      used += w;
+    }
+    if (chunk !== "") safe.push(chunk);
+  }
+  return safe.length > 0 ? safe : [""];
 }
 
 /** Strip ANSI escapes (tests and the plain (non-TTY) renderer). */

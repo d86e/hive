@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.4] - 2026-12-09
+
+### Fixed
+
+- Every user-facing line is width-safe: `wrap` hard-splits a word that alone exceeds the
+  budget, the top bar drops whole segments (counts, oldest, adapter) instead of cutting a word,
+  and palette descriptions of long English text fall away by whole words. Regression tests
+  render both languages at 50/70/90/120 columns and assert nothing exceeds the frame.
+
 ## [2.6.3] - 2026-12-09
 
 ### Changed

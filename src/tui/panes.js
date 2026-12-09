@@ -36,24 +36,26 @@ function renderStatus(canvas, state, cols, t, flags) {
   const parts = [];
   if (flags && flags.subTask) parts.push(t.subBadge(flags.subTask.title));
   parts.push(state.repo, t.supervisorLabel + " " + (s.state === "running" ? t.stateRunning : t.stateIdle));
-  if (total > 0) parts.push(t.cards(total));
-  if (s.oldestPending) parts.push(t.oldest(t.duration(Math.max(0, Date.now() - Date.parse(s.oldestPending)))));
-  if (s.phase === "released") parts.push(t.gateReleased);
+  // Optional segments, lowest value last: they are dropped whole when the bar
+  // is too narrow, so English never gets cut mid-word.
+  const optional = [];
+  if (total > 0) optional.push(t.cards(total));
+  if (s.oldestPending) optional.push(t.oldest(t.duration(Math.max(0, Date.now() - Date.parse(s.oldestPending)))));
+  if (s.phase === "released") optional.push(t.gateReleased);
   // Right group, lowest value first so it can be dropped when the window is
   // narrow: the queen's conversation matters more than the executor's name.
-  const left = " " + parts.join(" · ");
   const rightParts = [];
   if (s.adapter) rightParts.push(t.adapterLabel + " " + s.adapter);
   if (s.anomalies) rightParts.push(t.anomaly(s.anomalies));
-  // Drop the right group (adapter first) until the whole left sentence fits:
-  // a half-word like "基础…" hides exactly what the strip is for.
-  while (rightParts.length > 0 && width(left) + width(rightParts.join(" · ")) + 2 > cols) rightParts.shift();
-  const right = rightParts.join(" · ");
-  // The right group owns its cells: truncate the left text so a long status
-  // (phase + last round) never gets painted over by the adapter/role group.
-  const leftMax = right ? Math.max(0, cols - width(right) - 2) : cols;
-  canvas.text(0, 0, truncate(left, leftMax), "boldAccent", leftMax);
-  canvas.text(Math.max(0, cols - width(right)), 0, right, "dim", cols);
+  const renderLeft = () => " " + [...parts, ...optional].join(" · ");
+  const right = () => rightParts.join(" · ");
+  // Drop whole optional segments, then whole right segments, until the bar fits.
+  while (optional.length > 0 && width(renderLeft()) + (right() ? width(right()) + 2 : 0) > cols) optional.pop();
+  while (rightParts.length > 0 && width(renderLeft()) + width(right()) + 2 > cols) rightParts.shift();
+  const rightText = right();
+  const leftMax = rightText ? Math.max(0, cols - width(rightText) - 2) : cols;
+  canvas.text(0, 0, truncate(renderLeft(), leftMax), "boldAccent", leftMax);
+  canvas.text(Math.max(0, cols - width(rightText)), 0, rightText, "dim", cols);
 }
 
 /**

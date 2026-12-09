@@ -173,6 +173,26 @@ test("the slash palette lists and filters commands", () => {
   assert.equal(suggest("/adapter claude"), null, "arguments close the palette");
 });
 
+test("long English text never exceeds its width", () => {
+  const text = "supercalifragilisticexpialidocious ".repeat(4) + "中".repeat(40);
+  for (const max of [5, 12, 30, 71]) {
+    assert.ok(wrap(text, max).every((line) => width(line) <= max), "wrap max " + max);
+  }
+});
+
+test("the status bar drops whole segments instead of half words", () => {
+  const theme = createTheme("none");
+  const state = demoState();
+  state.status.adapter = "claude";
+  state.status.anomalies = 3;
+  for (const lang of ["en", "zh-CN"]) {
+    for (const cols of [50, 70, 90, 120]) {
+      const lines = renderFrame({ state, theme, cols, rows: 20, t: messages(lang), flags: { input: { text: "", cursor: 0 } } });
+      for (const line of lines) assert.ok(width(line) <= cols, lang + " " + cols + " overflow: " + line);
+    }
+  }
+});
+
 test("the task picker groups cards in board order", () => {
   const labels = { pending: "pending", claimed: "In progress", done: "done", failed: "failed" };
   const tasks = [
