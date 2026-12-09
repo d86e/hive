@@ -4,8 +4,6 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-<<<<<<< edf5aa61ed77ff61736d0b7eadb56039c803ff03
-=======
 ## [2.9.14] - 2026-12-09
 
 ### Fixed
@@ -13,7 +11,6 @@ All notable changes to this project are documented here. The format follows
 - A merge-on-commit three-way merge had committed conflict markers into \`package.json\` and
   \`CHANGELOG.md\` (the 2.9.13 tag); the markers are gone and this release republishes it.
 
->>>>>>> c587dcbfde85507c9ff8c4a8a026a1e65e6537bb
 ## [2.9.13] - 2026-12-09
 
 ### Documentation
