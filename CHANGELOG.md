@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.18] - 2026-12-09
+
+### Fixed
+
+- The TUI measures the real terminal at startup with cursor-position reports instead of trusting
+  the reported size: some terminals report more columns than they show (overlay scrollbars,
+  insets), which pushed the status-bar executor label and the footer repository name off screen.
+  The probe also measures whether ambiguous glyphs draw one or two cells, so the width model
+  matches the actual font.
+- The interactive frame keeps a six-column right margin so right-aligned labels stay clear of
+  overlay scrollbars even without a probe response.
+
 ## [2.9.17] - 2026-12-09
 
 ### Fixed

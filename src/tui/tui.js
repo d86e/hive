@@ -55,6 +55,19 @@ export function pickBox({ env = process.env, override } = {}) {
   return /^(zh|ja|ko)/i.test(tag) ? "ascii" : "unicode";
 }
 
+/** Parse a Device Status Report (cursor position): ESC [ row ; col R. */
+export function parseCursorReport(text) {
+  const value = String(text);
+  const open = value.lastIndexOf("[");
+  if (open === -1) return null;
+  const rest = value.slice(open + 1);
+  const close = rest.indexOf("R");
+  if (close === -1) return null;
+  const parts = rest.slice(0, close).split(";").map(Number);
+  if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+  return { row: parts[0], col: parts[1] };
+}
+
 /**
  * One paint's body: every row is addressed absolutely. LF-joined output would
  * scroll the whole screen when the frame is taller than the terminal (board
@@ -164,7 +177,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     const nowCols = process.stdout.columns || 0;
     const nowRows = process.stdout.rows || 0;
     if (nowCols) {
-      const usable = Math.max(40, nowCols - rightMargin);
+      const usable = Math.max(40, Math.min(nowCols, measuredMaxCols) - rightMargin);
       size.cols = clampSize(Math.min(options.width ?? usable, usable), size.cols, 40);
     }
     if (nowRows) size.rows = clampSize(Math.min(options.height ?? nowRows, nowRows), size.rows, 12);
@@ -765,6 +778,44 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   process.stdin.setRawMode?.(true);
   process.stdin.resume();
   process.stdin.setEncoding("utf8");
+
+  // Some terminals report more columns than they can show (overlay scrollbars,
+  // insets) or draw ambiguous glyphs two cells wide. Both break right-aligned
+  // labels, so measure the real terminal with cursor-position reports before
+  // the keyboard handler starts consuming input.
+  let measuredMaxCols = Infinity;
+  const readCursorReport = (timeoutMs = 250) => new Promise((resolve) => {
+    let buffer = "";
+    const onData = (chunk) => {
+      buffer += chunk;
+      const report = parseCursorReport(buffer);
+      if (report) finish(report);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    const finish = (value) => {
+      process.stdin.off("data", onData);
+      clearTimeout(timer);
+      resolve(value);
+    };
+    process.stdin.on("data", onData);
+  });
+  try {
+    const probeWidth = Math.max(40, ttyCols || size.cols + rightMargin);
+    write("[2J[1;1H" + "X".repeat(probeWidth) + "[6n");
+    const widthReport = await readCursorReport();
+    write("[2J[1;1H" + "·".repeat(10) + "[6n");
+    const dotReport = await readCursorReport();
+    if (widthReport && widthReport.col > 0 && widthReport.col < probeWidth) {
+      measuredMaxCols = widthReport.col;
+      size.cols = clampSize(Math.max(40, widthReport.col - rightMargin), size.cols, 40);
+    }
+    if (dotReport) {
+      configureWidth({ cjk: cjkLocale, ambiguousWide: dotReport.col - 1 >= 15 });
+    }
+    write("[2J");
+  } catch {
+    // No DSR support (pipes, some multiplexers): keep the defaults.
+  }
   process.stdin.on("data", onKey);
   const onResize = () => {
     size.cols = clampSize(process.stdout.columns ? process.stdout.columns - 1 : size.cols, size.cols, 40);

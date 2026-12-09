@@ -7,7 +7,7 @@ import { renderFrame } from "../src/tui/panes.js";
 import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
 import { normalizeCommand, suggest } from "../src/tui/suggest.js";
-import { paintRows } from "../src/tui/tui.js";
+import { paintRows, parseCursorReport } from "../src/tui/tui.js";
 import { findTask, readLimits, setLimit, setPaused, splitArgs } from "../src/tui/actions.js";
 import { deepSearchAdapter, findNamedAdapter, getPreferredAdapter, setPreferredAdapter } from "../src/tui/adapters.js";
 import { firstSelectable, groupTasks, nextSelectable } from "../src/tui/actions.js";
@@ -610,4 +610,12 @@ test("a paint addresses every row absolutely so it can never scroll the frame", 
   assert.ok(paint.includes(esc + "[3;1Hchat" + esc + "[K"));
   assert.ok(!paint.includes(String.fromCharCode(10)), "no line feed: a tall frame must clip, not scroll");
   assert.ok(!paint.includes(String.fromCharCode(13)), "no carriage return either");
+});
+
+test("cursor-position reports are parsed for the terminal width probe", () => {
+  const esc = String.fromCharCode(27);
+  assert.deepEqual(parseCursorReport(esc + "[1;143R"), { row: 1, col: 143 });
+  assert.deepEqual(parseCursorReport("noise" + esc + "[2;21R"), { row: 2, col: 21 });
+  assert.equal(parseCursorReport("plain"), null);
+  assert.equal(parseCursorReport(esc + "[1;xR"), null);
 });

@@ -26,8 +26,10 @@ const WIDE = [
  */
 let ambiguousWide = false;
 
-export function configureWidth({ cjk = false } = {}) {
-  ambiguousWide = cjk === true;
+export function configureWidth({ cjk = false, ambiguousWide: measured } = {}) {
+  // A locale cannot tell you how a font draws ambiguous glyphs; only an actual
+  // measurement can. Without one, one cell is the safe assumption.
+  ambiguousWide = measured === true;
 }
 
 export function isCjkWidth() {
@@ -76,15 +78,11 @@ export function charWidth(ch) {
   const code = ch.codePointAt(0);
   if (code === undefined || isZeroWidth(code)) return 0;
   if (isWide(code)) return 2;
-  // Box drawing, block elements and arrows are East-Asian *ambiguous* on paper,
-  // but terminals draw them one cell wide; counting them as two shears the
-  // border (a corner would lose its continuation cell to the next cell's write).
-  if (code >= 0x2190 && code <= 0x21ff) return 1;
-  if (code >= 0x2500 && code <= 0x259f) return 1;
-  // East-Asian *ambiguous* punctuation (·, …, —, ▸, ✓) is drawn one cell wide by
-  // modern terminals, including CJK locales on macOS. Counting it as two made
-  // every truncated English card drift left by a cell (ragged lanes) and sheared
-  // the rules; only genuinely wide ideographs/emoji stay two cells.
+  // East-Asian *ambiguous* glyphs (box drawing, ·, …, arrows, ✓) are one cell
+  // on most terminals and two on some CJK fonts. The TUI measures the real
+  // terminal at startup and sets ambiguousWide accordingly; when that probe is
+  // unavailable the safe default is one cell.
+  if (ambiguousWide && isAmbiguous(code)) return 2;
   return 1;
 }
 
