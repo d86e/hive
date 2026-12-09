@@ -104,6 +104,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     fullBoard: false,
     subTask: null,
     picker: null,
+    chatScroll: 0,
     input: createInput(),
     box: pickBox({ override: options.box }),
   };
@@ -165,6 +166,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   let queen = null;
   /** One adapter turn per submit; the reply is appended when it resolves. */
   const submit = (text) => {
+    flags.chatScroll = 0;
     if (options.demo) { state.chat.push({ role: "error", text: t.demoHint }); return; }
     // A pending /fail picker: the next line is the failure reason.
     if (flags.pendingAction && flags.pendingAction.kind === "fail") {
@@ -525,6 +527,23 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
       flags.fullBoard = false;
       draw();
       return;
+    }
+    // Arrows scroll the conversation when the prompt is empty; PageUp/PageDown
+    // always scroll. Typing text keeps the usual history behaviour.
+    const page = key === "\u001b[5~" ? -10 : key === "\u001b[6~" ? 10 : 0;
+    if (page !== 0) {
+      flags.chatScroll = Math.max(0, flags.chatScroll + page);
+      draw();
+      return;
+    }
+    if (key === "\u001b[A" || key === "\u001b[B") {
+      const empty = (flags.input.text || "") === "";
+      if (empty || flags.chatScroll > 0) {
+        const delta = key === "\u001b[A" ? 1 : -1;
+        flags.chatScroll = Math.max(0, flags.chatScroll + delta);
+        draw();
+        return;
+      }
     }
     const result = handleKey(flags.input, key);
     flags.input = result.state;

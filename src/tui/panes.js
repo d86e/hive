@@ -213,7 +213,11 @@ function renderChat(canvas, region, cols, state, t, flags, box) {
   }
   const area = Math.max(0, region.height - (rule ? 1 : 0));
   const lines = chatLines(state, cols, t, flags);
-  const visible = lines.slice(-area);
+  // Scroll offset counts lines above the bottom; 0 stays pinned to the newest.
+  const maxOffset = Math.max(0, lines.length - area);
+  const offset = Math.min(Math.max(0, Number(flags.chatScroll) || 0), maxOffset);
+  const end = lines.length - offset;
+  const visible = lines.slice(Math.max(0, end - area), end);
   visible.forEach((line, index) => {
     canvas.text(1, region.y + (rule ? 1 : 0) + index, truncate(line.text, cols - 2), line.style);
   });
@@ -246,7 +250,9 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   const inputY = region.y + 2;
   const missing = state.status.adapter === "no adapter" && state.status.adapterHint;
   const sub = flags.subTask || null;
-  const hint = sub ? t.subHint : (missing ? state.status.adapterHint + " · " + t.hint : t.hint);
+  const scrolled = Number(flags.chatScroll) > 0;
+  const baseHint = sub ? t.subHint : (missing ? state.status.adapterHint + " · " + t.hint : t.hint);
+  const hint = scrolled ? baseHint + " · " + t.scrollHint(flags.chatScroll) : baseHint;
   const right = sub ? t.subBadge(sub.title) : state.repo;
 
   canvas.set(0, ruleY, box.bl, "border");

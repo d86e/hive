@@ -173,6 +173,18 @@ test("the slash palette lists and filters commands", () => {
   assert.equal(suggest("/adapter claude"), null, "arguments close the palette");
 });
 
+test("the conversation scrolls with an offset and says so", () => {
+  const theme = createTheme("none");
+  const state = demoState();
+  state.chat = Array.from({ length: 40 }, (_, i) => ({ role: "queen", text: "message " + i }));
+  const base = { input: { text: "", cursor: 0 } };
+  const bottom = renderFrame({ state, theme, cols: 90, rows: 30, t: messages("zh-CN"), flags: { ...base } }).join("\n");
+  assert.match(bottom, /message 39/);
+  const up = renderFrame({ state, theme, cols: 90, rows: 30, t: messages("zh-CN"), flags: { ...base, chatScroll: 5 } }).join("\n");
+  assert.match(up, /已上翻 5 行/);
+  assert.doesNotMatch(up, /message 39/);
+});
+
 test("long English text never exceeds its width", () => {
   const text = "supercalifragilisticexpialidocious ".repeat(4) + "中".repeat(40);
   for (const max of [5, 12, 30, 71]) {
