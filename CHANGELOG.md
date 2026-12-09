@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.3] - 2026-12-09
+
+### Changed
+
+- The palette now lists only commands that work without a long argument list: views, card actions,
+  `/limit`, `/pause`, `/resume`, `/archive`, and the short verbs `tasks`, `supervise`,
+  `service`, `run`, `mode`, `anomalies`, `doctor`, `watch`. Multi-argument verbs
+  (`sync`, `nodes`, `plan`, `gc`, `lesson`, `guard`, `release`, `renew`, `verdict`,
+  `commit`, `intervene`, `review`, `roles`) stay on the CLI.
+
 ## [2.5.2] - 2026-12-09
 
 ### Changed

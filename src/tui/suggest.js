@@ -2,41 +2,26 @@
 export const COMMAND_NAMES = [
   // views
   "help", "board", "events", "collapse", "think", "quit",
-  // adapters
+  // executor
   "adapter",
   // card actions (by title or id)
   "add", "claim", "done", "fail", "retry", "rm",
   // governance
-  "limit", "pause", "resume", "archive", "roles",
-  // hive passthrough
-  "tasks", "intervene", "review", "anomalies", "supervise", "service",
-  "run", "plan", "gc", "lesson", "mode", "guard", "release", "renew",
-  "verdict", "commit", "doctor", "sync", "nodes", "watch",
+  "limit", "pause", "resume", "archive",
+  // short hive verbs (no long argument list)
+  "tasks", "supervise", "service", "run", "mode", "anomalies", "doctor", "watch",
 ];
 
-/** hive subcommands exposed 1:1 as /<name> <args>. */
+/** Short hive verbs exposed 1:1 as /<name> <args>. */
 export const PASSTHROUGH = {
   tasks: ["tasks"],
-  intervene: ["intervene"],
-  review: ["review"],
-  anomalies: ["anomalies"],
   supervise: ["supervise"],
   service: ["service"],
   run: ["run"],
-  plan: ["plan"],
-  gc: ["gc"],
-  lesson: ["lesson"],
   mode: ["mode"],
-  guard: ["guard"],
-  release: ["release"],
-  renew: ["renew"],
-  verdict: ["verdict"],
-  commit: ["commit"],
+  anomalies: ["anomalies"],
   doctor: ["doctor"],
-  sync: ["sync"],
-  nodes: ["nodes"],
   watch: ["watch"],
-  roles: ["roles"],
 };
 
 /**

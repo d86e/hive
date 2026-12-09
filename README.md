@@ -626,7 +626,7 @@ carries the daily panel actions and a passthrough for the hive verbs:
 | `/limit <role> <n>` | write the role cap into `.hive/limits.json` |
 | `/pause [reason]`, `/resume` | stop or resume dispatch (the supervisor reads the same marker) |
 | `/archive` | archive finished cards |
-| `/<verb> ...` | passthrough for `tasks`, `intervene`, `review`, `anomalies`, `supervise`, `service`, `run`, `plan`, `gc`, `lesson`, `mode`, `guard`, `release`, `renew`, `verdict`, `commit`, `doctor`, `sync`, `nodes`, `watch`, `roles` |
+| `/<verb> ...` | passthrough for `tasks`, `intervene`, `review`, `anomalies`, `supervise`, `service`, `run`, `plan`, `gc`, `lesson`, `mode`, `guard`, `release`, `renew`, `tasks`, `supervise`, `service`, `run`, `mode`, `anomalies`, `doctor`, `watch` |
 
 `Esc` leaves the full-board view. Flags and environment:
 
