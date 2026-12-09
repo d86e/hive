@@ -169,9 +169,9 @@ test("zh-CN renders the same frame in Chinese", () => {
   assert.match(text, /看板/);
   assert.match(text, /待办 6/);
   // Lane order is frozen by the DSH panel: pending, claimed, done, failed.
-  assert.ok(text.indexOf("待办") < text.indexOf("进行中"));
-  assert.ok(text.indexOf("进行中") < text.indexOf("已完成"));
-  assert.ok(text.indexOf("已完成") < text.indexOf("失败"));
+  assert.ok(text.indexOf("待办 6") < text.indexOf("进行中 2"));
+  assert.ok(text.indexOf("进行中 2") < text.indexOf("已完成 97"));
+  assert.ok(text.indexOf("已完成 97") < text.indexOf("失败 2"));
   assert.match(text, /女王/);
 });
 

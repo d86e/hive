@@ -16,7 +16,15 @@ export function demoState() {
   ].map(([id, role, state, title, age]) => ({ id, role, state, title, age }));
   return {
     repo: "demo",
-    status: { state: "running", round: 142, since: "8s", queue: 0, coder: "2/5", tester: "0/5", anomalies: 1, adapter: null },
+    status: {
+      state: "running",
+      phase: "base",
+      lastRound: { dispatched: 3, done: 2, failed: 1, reconciled: 0 },
+      coder: "2/5",
+      tester: "0/5",
+      anomalies: 1,
+      adapter: null,
+    },
     counts: { pending: 6, claimed: 2, failed: 2, done: 97 },
     tasks,
     more: 87,

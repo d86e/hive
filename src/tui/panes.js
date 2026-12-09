@@ -37,11 +37,16 @@ function renderStatus(canvas, state, cols, t) {
   if (s.lastRound && s.lastRound.dispatched > 0) {
     parts.push(t.round(s.lastRound.dispatched, s.lastRound.done, s.lastRound.failed));
   }
+  // Right group, lowest value first so it can be dropped when the window is
+  // narrow: the queen's conversation matters more than the executor's name.
+  const left = " " + parts.join(" · ");
   const rightParts = [];
   if (s.adapter) rightParts.push(t.adapterLabel + " " + s.adapter);
   if (s.coder && s.coder !== "-") rightParts.push(t.rolesLabel(s.coder, s.tester && s.tester !== "-" ? s.tester : "-"));
   if (s.anomalies) rightParts.push(t.anomaly(s.anomalies));
-  const left = " " + parts.join(" · ");
+  // Drop the right group (adapter first) until the whole left sentence fits:
+  // a half-word like "基础…" hides exactly what the strip is for.
+  while (rightParts.length > 0 && width(left) + width(rightParts.join(" · ")) + 2 > cols) rightParts.shift();
   const right = rightParts.join(" · ");
   // The right group owns its cells: truncate the left text so a long status
   // (phase + last round) never gets painted over by the adapter/role group.
