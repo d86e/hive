@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.9] - 2026-12-09
+
+### Fixed
+
+- `/task` has a description in the palette (中英文), and a test now requires every palette
+  command to carry one, so nothing reaches the user as a red error with no explanation.
+
 ## [2.5.8] - 2026-12-09
 
 ### Added

@@ -149,6 +149,15 @@ test("role caps and dispatch pause land in .hive", (t) => {
   assert.equal(existsSync(join(repo, ".hive", "supervise", "paused.json")), false);
 });
 
+test("every palette command has a description in both languages", () => {
+  for (const lang of ["en", "zh-CN"]) {
+    const t = messages(lang);
+    for (const name of suggest("/")) {
+      assert.ok(typeof t.commands[name] === "string" && t.commands[name].length > 0, lang + " /" + name + " needs a description");
+    }
+  }
+});
+
 test("the slash palette lists and filters commands", () => {
   const all = suggest("/");
   for (const name of ["add", "claim", "done", "fail", "retry", "rm", "limit", "pause", "resume", "archive", "doctor", "watch"]) {
