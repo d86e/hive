@@ -127,12 +127,17 @@ test("an explicit adapter choice beats the default order", (t) => {
 test("a named lookup returns that executor's own path", (t) => {
   const repo = mkdtempSync(join(tmpdir(), "hive-named-"));
   t.after(() => { try { rmSync(repo, { recursive: true, force: true }); } catch { /* gone */ } });
+  const binDir = join(repo, "bin");
+  mkdirSync(binDir, { recursive: true });
+  const claudeBin = join(binDir, "fake-claude");
+  const codexBin = join(binDir, "fake-codex");
+  for (const file of [claudeBin, codexBin]) writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   const dir = join(repo, ".hive");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "adapters.json"), JSON.stringify({ claude: "/tmp/fake-claude", codex: "/tmp/fake-codex" }));
+  writeFileSync(join(dir, "adapters.json"), JSON.stringify({ claude: claudeBin, codex: codexBin }));
   setPreferredAdapter(repo, "claude");
-  assert.equal(findNamedAdapter("codex", { repo }).path, "/tmp/fake-codex");
-  assert.equal(deepSearchAdapter({ repo, adapter: "codex" }).path, "/tmp/fake-codex");
+  assert.equal(findNamedAdapter("codex", { repo }).path, codexBin);
+  assert.equal(deepSearchAdapter({ repo, adapter: "codex" }).path, codexBin);
   assert.equal(deepSearchAdapter({ repo }).adapter, "claude");
 });
 
