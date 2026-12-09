@@ -7,6 +7,7 @@ import { renderFrame } from "./panes.js";
 import { createInput, handleKey } from "./input.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
+import { createMonitor } from "./monitor.js";
 
 const ALT_ON = "\u001b[?1049h";
 const ALT_OFF = "\u001b[?1049l";
@@ -16,11 +17,12 @@ const SYNC_ON = "\u001b[?2026h";
 const SYNC_OFF = "\u001b[?2026l";
 
 function parseArgs(argv) {
-  const options = { demo: false, once: false, width: null, height: null, lang: null, color: null };
+  const options = { demo: false, once: false, monitor: true, width: null, height: null, lang: null, color: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--once") options.once = true;
     else if (arg === "--demo") options.demo = true;
+    else if (arg === "--no-monitor") options.monitor = false;
     else if (arg === "--no-color") options.color = "none";
     else if (arg === "--lang") options.lang = argv[++i] ?? null;
     else if (arg === "--width") options.width = Number(argv[++i]);
@@ -107,9 +109,15 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     + frame().split("\n").map((line) => line + "\u001b[K").join("\r\n")
     + SYNC_OFF);
 
+  // The monitor is created only after the first frame, so a slow first round
+  // never delays the initial screen. cleanup() is the single stop point for
+  // quit keys and signals.
+  let monitor = null;
   const cleanup = () => {
     if (done) return;
     done = true;
+    monitor?.stop();
+    monitor = null;
     process.stdin.setRawMode?.(false);
     process.stdin.pause();
     write(CURSOR_ON + ALT_OFF);
@@ -189,6 +197,35 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     process.once(signal, () => { cleanup(); process.exit(0); });
   }
   draw();
+  if (!options.demo && options.monitor) {
+    monitor = createMonitor({
+      repo,
+      onTick: (fresh, round) => {
+        // Chat belongs to this session: a tick refreshes the board and events but
+        // never replaces what the user and queen have said.
+        state.counts = fresh.counts;
+        state.more = fresh.more;
+        state.tasks = fresh.tasks;
+        state.events = fresh.events;
+        state.status.phase = round.phase ?? null;
+        state.status.lastRound = {
+          dispatched: round.dispatched ?? 0,
+          done: round.done ?? 0,
+          failed: round.failed ?? 0,
+          reconciled: Array.isArray(round.reconciled) ? round.reconciled.length : 0,
+        };
+        draw();
+      },
+      // createMonitor dedupes identical messages, so this stays one line per
+      // distinct failure instead of a frame-by-frame flood.
+      onError: (error) => {
+        state.chat.push({ role: "error", text: "monitor: " + error.message });
+        draw();
+      },
+    });
+    monitor.start();
+  }
+  process.once("exit", () => { monitor?.stop(); });
   await new Promise((resolve) => process.stdin.once("end", resolve));
   cleanup();
   return 0;

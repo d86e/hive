@@ -21,7 +21,12 @@ function boxOf(flags) {
 function renderStatus(canvas, state, cols, t) {
   const s = state.status;
   const parts = ["hive", state.repo, s.state === "running" ? "● running" : "· idle"];
-  if (s.round) parts.push("round " + s.round);
+  if (s.phase) parts.push("phase " + s.phase);
+  // The embedded round is what the monitor just did; the heartbeat counter is
+  // only shown before a monitor has produced a round.
+  if (s.lastRound) {
+    parts.push("round " + [s.lastRound.dispatched, s.lastRound.done, s.lastRound.failed].join("/"));
+  } else if (s.round) parts.push("round " + s.round);
   if (s.since) parts.push(s.since + " ago");
   parts.push("queue " + s.queue);
   const rightParts = [];
@@ -31,7 +36,10 @@ function renderStatus(canvas, state, cols, t) {
   if (s.anomalies) rightParts.push(s.anomalies + " anomaly");
   const left = " " + parts.join(" · ");
   const right = rightParts.join(" · ");
-  canvas.text(0, 0, left, "boldAccent", cols);
+  // The right group owns its cells: truncate the left text so a long status
+  // (phase + last round) never gets painted over by the adapter/role group.
+  const leftMax = right ? Math.max(0, cols - width(right) - 2) : cols;
+  canvas.text(0, 0, left, "boldAccent", leftMax);
   canvas.text(Math.max(0, cols - width(right)), 0, right, "dim", cols);
 }
 
