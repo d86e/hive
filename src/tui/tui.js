@@ -8,8 +8,8 @@ import { loadLiveState } from "./live.js";
 import { inputCursorX, renderFrame } from "./panes.js";
 import { promptRow } from "./layout.js";
 import { createInput, handleKey } from "./input.js";
-import { COMMAND_NAMES, PASSTHROUGH, suggest } from "./suggest.js";
-import { findTask, firstSelectable, groupTasks, nextSelectable, runHive, setLimit, setPaused, splitArgs } from "./actions.js";
+import { COMMAND_NAMES, PASSTHROUGH, normalizeCommand, suggest } from "./suggest.js";
+import { EXECUTOR_PACKAGES, findTask, firstSelectable, groupTasks, installExecutor, nextSelectable, runHive, setLimit, setPaused, splitArgs } from "./actions.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
 import { createMonitor } from "./monitor.js";
@@ -198,6 +198,22 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   const submit = (text) => {
     flags.chatScroll = 0;
     if (options.demo) { state.chat.push({ role: "error", text: t.demoHint }); return; }
+    // A pending /adapter path prompt: the next line is the binary path.
+    if (flags.pendingAction && flags.pendingAction.kind === "adapterPath") {
+      const { name } = flags.pendingAction;
+      flags.pendingAction = null;
+      const binPath = text.trim();
+      state.chat.push({ role: "you", text });
+      if (!isExecutable(binPath)) {
+        say("error", t.adapterBad(binPath));
+        return;
+      }
+      setAdapter(repo, name, binPath);
+      setPreferredAdapter(repo, name);
+      refreshAdapter();
+      say("queen", t.adapterSet(name, binPath));
+      return;
+    }
     // A pending /fail picker: the next line is the failure reason.
     if (flags.pendingAction && flags.pendingAction.kind === "fail") {
       const { task } = flags.pendingAction;
@@ -273,6 +289,9 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   /** Re-detect the adapter and restart the monitor with the new executor. */
   const refreshAdapter = () => {
     foundAdapter = findAdapter({ repo });
+    // The queen process is bound to one adapter/bin at creation time: drop it so
+    // the next message starts on the executor the user just picked.
+    queen = null;
     const status = adapterStatus(foundAdapter);
     state.status.adapter = status.label;
     state.status.adapterHint = status.hint;
@@ -283,32 +302,67 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     }
   };
   /** /adapter <claude|codex|dsh> <path> — remember the binary in .hive/adapters.json */
-  /** A picker of the executors that exist on this machine (↑↓, enter). */
+  /** Pick one executor; if it is absent, offer path-or-install. */
   const chooseAdapter = () => {
-    const options = [];
-    for (const name of ADAPTER_ORDER) {
+    const options = ADAPTER_ORDER.map((name) => {
       const found = deepSearchAdapter({ repo, adapter: name });
-      if (found) options.push({ id: name, adapter: name, path: found.path, title: name + "  " + found.path, state: "pending" });
-    }
-    if (options.length === 0) {
-      state.chat.push({ role: "error", text: t.adapterMissing("claude / codex / dsh") });
-      return;
-    }
+      return {
+        id: name,
+        adapter: name,
+        path: found ? found.path : null,
+        title: name + (found ? t.adapterInstalled : ""),
+        state: "pending",
+      };
+    });
     flags.picker = {
       entries: [{ kind: "header", state: "pending", text: t.adapterPickHeader }].concat(
         options.map((option) => ({ kind: "task", state: "pending", task: option })),
       ),
       index: 1,
       run: (option) => {
-        setAdapter(repo, option.adapter, option.path);
-        setPreferredAdapter(repo, option.adapter);
-        refreshAdapter();
-        say("queen", t.adapterSet(option.adapter, option.path));
+        if (option.path) {
+          setAdapter(repo, option.adapter, option.path);
+          setPreferredAdapter(repo, option.adapter);
+          refreshAdapter();
+          say("queen", t.adapterSet(option.adapter, option.path));
+          return;
+        }
+        flags.picker = {
+          entries: [
+            { kind: "header", state: "pending", text: t.adapterNotFound(option.adapter) },
+            { kind: "task", state: "pending", task: { mode: "path", adapter: option.adapter, title: t.adapterChoicePath } },
+            { kind: "task", state: "pending", task: { mode: "install", adapter: option.adapter, title: t.adapterChoiceInstall } },
+          ],
+          index: 1,
+          run: (choice) => {
+            if (choice.mode === "path") {
+              flags.pendingAction = { kind: "adapterPath", name: choice.adapter };
+              say("queen", t.adapterPathPrompt(choice.adapter));
+              return;
+            }
+            say("queen", t.adapterInstallStart(EXECUTOR_PACKAGES[choice.adapter]));
+            void installExecutor(choice.adapter).then((result) => {
+              if (result.code !== 0) {
+                say("error", t.adapterInstallFail(String(result.output || "").trim().split("\n").pop() || "npm exited " + result.code));
+                return;
+              }
+              const found = deepSearchAdapter({ repo, adapter: choice.adapter });
+              if (!found) {
+                say("error", t.adapterInstallFail("npm finished but no binary was found"));
+                return;
+              }
+              setAdapter(repo, choice.adapter, found.path);
+              setPreferredAdapter(repo, choice.adapter);
+              refreshAdapter();
+              say("queen", t.adapterInstallDone(choice.adapter, found.path));
+            });
+          },
+        };
+        draw();
       },
     };
     draw();
   };
-
   const setAdapterCommand = (arg) => {
     const parts = arg.trim().split(/\s+/).filter(Boolean);
     const name = parts[0];
@@ -515,7 +569,9 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
 
   /** Slash commands only: every plain letter is text, so nothing is eaten. */
   const runCommand = (line) => {
-    const trimmed = line.trim();
+    // The palette hands over "/name"; the prompt hands over bare text. Strip the
+    // leading slash exactly once so both paths reach the same command table.
+    const trimmed = normalizeCommand(line);
     const [, name, ...rest] = trimmed.match(/^(\S+)\s*(.*)$/s) || [];
     const key = (name || "").toLowerCase();
     const command = COMMANDS[key];
@@ -560,11 +616,19 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
 
   const onKeyEvent = (data) => {
     const key = data.toString();
-    // A terminal may deliver a whole typed/pasted line in one chunk; handle it
-    // character by character so Enter still triggers the command.
-    if (key.length > 1 && !key.startsWith("\u001b")) {
-      for (const ch of key) onKey(Buffer.from(ch));
-      return;
+    // A terminal may deliver a whole typed/pasted line (or an arrow plus Enter)
+    // in one chunk; split it so keys still do what they say.
+    if (key.length > 1) {
+      // "[X" is exactly one key; only longer chunks contain a key plus more.
+      if (key.startsWith("\u001b[") && key.length > 3) {
+        onKey(Buffer.from(key.slice(0, 3)));
+        onKey(Buffer.from(key.slice(3)));
+        return;
+      }
+      if (!key.startsWith("\u001b")) {
+        for (const ch of key) onKey(Buffer.from(ch));
+        return;
+      }
     }
     // The task picker owns the keys while it is open.
     if (flags.picker) {

@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.5] - 2026-12-09
+
+### Fixed
+
+- Switching to codex now really switches: the queen process is rebuilt on the next message, so
+  replies no longer keep coming from the previous executor. \`/adapter\` opens a picker with
+  claude / codex / dsh; when the chosen one is absent it offers "enter the path myself" or
+  "install it for me (npm -g)".
+- A named adapter lookup returns that adapter's own path instead of the preferred one.
+- Escape sequences delivered together with the next key no longer recurse (that path used to
+  surface as a render error); "[B" plus Enter is handled as two keys.
+- A leading slash is stripped exactly once, so palette picks like /adapter no longer fail as
+  \//adapter (unknown command).
+
 ## [2.9.4] - 2026-12-09
 
 ### Added / Fixed

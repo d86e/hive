@@ -6,9 +6,9 @@ import { createTheme } from "../src/tui/theme.js";
 import { renderFrame } from "../src/tui/panes.js";
 import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
-import { suggest } from "../src/tui/suggest.js";
+import { normalizeCommand, suggest } from "../src/tui/suggest.js";
 import { findTask, readLimits, setLimit, setPaused, splitArgs } from "../src/tui/actions.js";
-import { deepSearchAdapter, getPreferredAdapter, setPreferredAdapter } from "../src/tui/adapters.js";
+import { deepSearchAdapter, findNamedAdapter, getPreferredAdapter, setPreferredAdapter } from "../src/tui/adapters.js";
 import { firstSelectable, groupTasks, nextSelectable } from "../src/tui/actions.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -124,6 +124,18 @@ test("an explicit adapter choice beats the default order", (t) => {
   assert.equal(deepSearchAdapter({ repo, env, adapter: "codex" }).path, join(bin, "codex"));
 });
 
+test("a named lookup returns that executor's own path", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "hive-named-"));
+  t.after(() => { try { rmSync(repo, { recursive: true, force: true }); } catch { /* gone */ } });
+  const dir = join(repo, ".hive");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "adapters.json"), JSON.stringify({ claude: "/tmp/fake-claude", codex: "/tmp/fake-codex" }));
+  setPreferredAdapter(repo, "claude");
+  assert.equal(findNamedAdapter("codex", { repo }).path, "/tmp/fake-codex");
+  assert.equal(deepSearchAdapter({ repo, adapter: "codex" }).path, "/tmp/fake-codex");
+  assert.equal(deepSearchAdapter({ repo }).adapter, "claude");
+});
+
 test("the executor search reaches beyond PATH", (t) => {
   const home = mkdtempSync(join(tmpdir(), "hive-search-"));
   t.after(() => { try { rmSync(home, { recursive: true, force: true }); } catch { /* gone */ } });
@@ -173,6 +185,13 @@ test("every palette command has a description in both languages", () => {
       assert.ok(typeof t.commands[name] === "string" && t.commands[name].length > 0, lang + " /" + name + " needs a description");
     }
   }
+});
+
+test("a leading slash is normalized exactly once", () => {
+  assert.equal(normalizeCommand("/events"), "events");
+  assert.equal(normalizeCommand("//events"), "events");
+  assert.equal(normalizeCommand("  /task  "), "task");
+  assert.equal(normalizeCommand("task"), "task");
 });
 
 test("the slash palette lists and filters commands", () => {

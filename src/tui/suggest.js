@@ -1,3 +1,8 @@
+/** Strip the leading slash(es) so "//events" and "/events" dispatch alike. */
+export function normalizeCommand(line) {
+  return String(line).trim().replace(/^\/+/, "");
+}
+
 /** Every slash command the TUI accepts, in palette order. */
 export const COMMAND_NAMES = [
   // views

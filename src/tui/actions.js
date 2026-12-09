@@ -103,6 +103,38 @@ export function nextSelectable(entries, from, step) {
   return from;
 }
 
+/** npm package that ships each executor CLI, for the install option. */
+export const EXECUTOR_PACKAGES = {
+  claude: "@anthropic-ai/claude-code",
+  codex: "@openai/codex",
+  dsh: "@deepseek-ai/dsh",
+};
+
+/** Install one executor CLI globally; resolves with the captured output. */
+export function installExecutor(name, { timeoutMs = 300000 } = {}) {
+  const pkg = EXECUTOR_PACKAGES[name];
+  if (!pkg) return Promise.resolve({ code: 1, output: "unknown executor: " + name });
+  return new Promise((resolve) => {
+    const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+    let output = "";
+    let child;
+    try {
+      child = spawn(npm, ["install", "-g", pkg], { stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      resolve({ code: 1, output: String(error.message) });
+      return;
+    }
+    const timer = setTimeout(() => {
+      try { child.kill("SIGTERM"); } catch { /* gone */ }
+      resolve({ code: null, output: output + "\n(timed out)" });
+    }, timeoutMs);
+    child.stdout?.on("data", (chunk) => { output += chunk; });
+    child.stderr?.on("data", (chunk) => { output += chunk; });
+    child.on("error", (error) => { clearTimeout(timer); resolve({ code: 1, output: String(error.message) }); });
+    child.on("close", (code) => { clearTimeout(timer); resolve({ code, output }); });
+  });
+}
+
 /** Find one card by exact id or by a unique title fragment. */
 export function findTask(tasks, needle) {
   const query = String(needle ?? "").trim().toLowerCase();

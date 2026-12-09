@@ -134,8 +134,22 @@ export function candidateDirs(env = process.env) {
  * Thorough search used before the queen UI starts: saved config, env, PATH,
  * then the usual install prefixes (npm -g, bun, pnpm, homebrew, ~/.local/bin).
  */
+/** Resolve one named adapter: saved config, env override, then PATH. */
+export function findNamedAdapter(name, { env = process.env, repo } = {}) {
+  const config = repo ? readAdapterConfig(repo) : {};
+  const configured = config[name];
+  if (typeof configured === "string" && configured && isExecutable(configured)) {
+    return { adapter: name, path: configured, source: "config" };
+  }
+  const override = env[envKey(name)];
+  if (override) return { adapter: name, path: override, source: "env" };
+  const found = which(name, env);
+  if (found) return { adapter: name, path: found, source: "path" };
+  return null;
+}
+
 export function deepSearchAdapter({ repo, adapter = null, env = process.env } = {}) {
-  const saved = findAdapter({ env, repo });
+  const saved = adapter ? findNamedAdapter(adapter, { env, repo }) : findAdapter({ env, repo });
   if (saved) return saved;
   const preferred = repo ? getPreferredAdapter(repo) : null;
   const names = adapter
