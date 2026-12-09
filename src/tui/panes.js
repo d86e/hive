@@ -129,17 +129,12 @@ function renderInput(canvas, y, cols, input, t) {
 
 function renderChat(canvas, region, cols, state, t, flags, box) {
   titledRule(canvas, region.y, cols, t.queen, { focused: flags.focus === "chat", left: box.ml, right: box.mr, h: box.h });
-  const inputY = region.y + region.height - 1;
-  const area = Math.max(0, inputY - region.y - 1);
+  const area = Math.max(0, region.height - 1);
   const lines = chatLines(state, cols, t, flags);
   const visible = lines.slice(-area);
   visible.forEach((line, index) => {
     canvas.text(1, region.y + 1 + index, truncate(line.text, cols - 2), line.style);
   });
-  const raw = flags.input;
-  const text = raw && typeof raw.text === "string" ? raw.text : "";
-  const cursor = raw && Number.isInteger(raw.cursor) ? raw.cursor : Array.from(text).length;
-  renderInput(canvas, inputY, cols, { text, cursor }, t);
 }
 
 function renderEvents(canvas, region, cols, state, t, flags, box) {
@@ -159,17 +154,30 @@ function renderEvents(canvas, region, cols, state, t, flags, box) {
   });
 }
 
-function renderFooter(canvas, region, cols, t, state, box) {
+/**
+ * Bottom block: a separator rule carrying the key hints and the repo name, then
+ * the prompt as the very last row. Nothing sits under the input, so typed text
+ * never mixes with status lines.
+ */
+function renderFooter(canvas, region, cols, t, state, box, flags) {
+  const ruleY = region.y;
+  const inputY = region.y + 1;
   const missing = state.status.adapter === "no adapter" && state.status.adapterHint;
   const hint = missing ? state.status.adapterHint + " · " + t.hint : t.hint;
   const right = state.repo;
-  canvas.set(0, region.y, box.bl, "border");
+
+  canvas.set(0, ruleY, box.bl, "border");
   const hintText = truncate(hint, Math.max(0, cols - 6));
-  canvas.text(2, region.y, hintText, "dim");
+  canvas.text(2, ruleY, hintText, "dim");
   const rightX = Math.max(2, cols - width(right) - 2);
-  canvas.text(rightX, region.y, right, "dim");
-  for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, region.y, box.h, "border");
-  canvas.set(cols - 1, region.y, box.br, "border");
+  canvas.text(rightX, ruleY, right, "dim");
+  for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, ruleY, box.h, "border");
+  canvas.set(cols - 1, ruleY, box.br, "border");
+
+  const raw = flags.input;
+  const text = raw && typeof raw.text === "string" ? raw.text : "";
+  const cursor = raw && Number.isInteger(raw.cursor) ? raw.cursor : Array.from(text).length;
+  renderInput(canvas, inputY, cols, { text, cursor }, t);
 }
 
 /** One full frame as lines (ANSI when the theme allows colour). */
@@ -189,6 +197,6 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
     renderChat(canvas, layout.chat, cols, state, t, flags, box);
     renderEvents(canvas, layout.events, cols, state, t, flags, box);
   }
-  renderFooter(canvas, layout.footer, cols, t, state, box);
+  renderFooter(canvas, layout.footer, cols, t, state, box, flags);
   return canvas.toLines(theme, { color: theme.level !== "none" });
 }
