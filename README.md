@@ -89,9 +89,13 @@ This installs the hooks, the coordination state and the role contracts, writes t
 The four core CLIs are declared as dependencies of `@d86e/hive`, so npx installs them
 together with the umbrella; `init` resolves each core from the umbrella's own
 `node_modules` before `PATH`, so a stale global install cannot shadow the versions npx
-brought. Nothing is installed globally — the commands below assume a `hive` on `PATH`: run
-them as `npx @d86e/hive <command>`, or install the umbrella globally for the resident setup
-in mode A. Give the swarm something to do:
+brought. If a core is somehow missing anyway, the router repairs it itself before starting the
+queen or running a routed command: `npm install --no-save` at the declared range, or — when the
+tree is read-only, as with a local `npm i -D` — a fallback install in `~/.hive/tools` that the
+router points at through `HIVE_*_BIN`. A broken explicit override is reported as such instead of
+being reinstalled silently. Nothing is installed globally — the commands below assume a `hive`
+on `PATH`: run them as `npx -y @d86e/hive <command>`, or install the umbrella globally
+(`npm i -g @d86e/hive`) for the resident setup in mode A. Give the swarm something to do:
 
 ```bash
 hive tasks add --title "auth takes an object" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
@@ -590,11 +594,13 @@ frame, runs the embedded dispatch loop, and exits when you quit.
 
 > Check it: `hive tui --demo --once` prints one frame without calling an adapter.
 
-Layout, top to bottom: a status line (repository, state, last round, queue, adapter, roles,
-anomalies), a board preview, the queen conversation, the event tail, a hint rule, and the
-prompt box as the last row. The board preview shows **up to the 20 newest tasks**, newest state change
-first, with per-state counts and an "… and N more" row; `/board` toggles the full board.
-**Thinking is folded by default** and expands with Enter on an empty prompt or `/think`.
+Layout, top to bottom: one status line, the board as four lanes, the queen conversation, the
+event tail, a hint rule and the prompt. The status line mirrors the DSH panel — repository,
+supervisor state, task total, oldest pending card, then the executor and the anomaly count — and
+drops whole segments when the window is narrow. The board uses the panel's frozen lane order
+(`pending` · `In progress` · `done` · `failed`), shows only task names, keeps about 2/5 of the
+window (5–7 rows minimum, 20 maximum). `/board` toggles the full board. **Thinking is folded by
+default** and expands with Enter on an empty prompt or `/think`.
 
 ### Keys and commands
 
@@ -605,48 +611,56 @@ Every printable character is prompt text — there are no bare-letter shortcuts.
 | printable characters | insert at the cursor (CJK and emoji move as one cell each) |
 | tab | cycle focus: conversation → board → events |
 | enter | send the prompt; on an empty prompt, expand/collapse thinking |
-| up / down | browse prompt history |
+| up / down | scroll the conversation when the prompt is empty; otherwise browse prompt history |
+| page up / page down | scroll ten lines |
 | left / right | move the cursor |
 | ctrl-c | quit (SIGINT/SIGTERM/SIGHUP clean up the same way) |
 | paste | insert the first line and send it when the paste completed that line |
 
 | Slash command | Action |
 | --- | --- |
-| `/help` | keys and commands |
-| `/board` | toggle the full board |
+| `/help` | keys and commands, one line each |
+| `/board` | toggle the full board (`esc` leaves it) |
 | `/events` | expand or collapse the event pane |
 | `/collapse` | collapse or expand the conversation |
 | `/think` | expand or collapse thinking blocks |
 | `/adapter <claude\|codex\|dsh> <path>` | check the binary is executable and save it in `.hive/adapters.json` |
 | `/quit` | leave the TUI |
 
-Typing `/` opens a palette (arrows select, tab/enter complete). Beyond the view commands it
-carries the daily panel actions and a passthrough for the hive verbs:
+Typing `/` opens a bordered palette: ↑↓ select, enter runs the highlighted command, esc closes.
+Long descriptions drop whole words, so the palette never breaks its border. It carries the daily
+panel actions:
 
 | Command | What it does |
 |---|---|
+| `/task` | open a card's sub-session (picker grouped 待办 → 进行中 → 已完成 → 失败) |
 | `/add <title> \| <acceptance>` | create a card |
 | `/claim`, `/done`, `/fail`, `/retry`, `/rm` | pick one card from a list (↑↓, enter); `/fail` then asks for the reason |
 | `/limit <role> <n>` | write the role cap into `.hive/limits.json` |
 | `/pause [reason]`, `/resume` | stop or resume dispatch (the supervisor reads the same marker) |
 | `/archive` | archive finished cards |
-| `/<verb> ...` | passthrough for `tasks`, `intervene`, `review`, `anomalies`, `supervise`, `service`, `run`, `plan`, `gc`, `lesson`, `mode`, `guard`, `release`, `renew`, `doctor`, `watch` |
+| `/doctor`, `/watch ...` | health check, cross-repository watches |
 
-`Esc` leaves the full-board view. Flags and environment:
+A task sub-session is unmistakable: the status bar starts with `子会话：<title>`, the board and
+the queen rule disappear, and `esc` returns to the queen. Everything typed there goes to that
+card — a live worker receives it through `hive intervene --action guide`, otherwise the card is
+reopened with the direction.
 
-```bash
-hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
-         [--width N] [--height N] [--box unicode|ascii]
-```
+The interface is failure-tolerant by design: a render error falls back to a plain frame, and a
+failing key handler, command or monitor turn becomes a chat line instead of an exit.
 
-- `--once` renders one frame and exits; a non-TTY stdout does the same, so it is the headless snapshot.
-- `--height` / `--width` set the frame; values below 12 rows or 40 columns are ignored and the terminal size is used.
-- `HIVE_LANG` (or `--lang`) picks the UI language; `HIVE_TUI_BOX` (or `--box`) picks the border set. CJK locales default to ASCII borders because box-drawing characters are ambiguous-width there.
-- `--no-monitor` disables the embedded dispatch loop; `--demo` shows fixture state without an adapter.
+### Sessions
 
-The embedded loop ticks every 15 seconds: one `hive-runner supervise --once --json --agent hive-tui`
-round with the detected adapter, then a board/event reload. Chat belongs to the session and is
-never replaced by a tick. Replies and thinking persist in `.hive/queen/chat.jsonl`.
+The queen is a continuing adapter session, not a sequence of one-shot calls: the first turn
+claims a claude session id (`--session-id`) and later turns resume it (`--resume`); dsh reports
+its `sessionId` from `headless --json` and resumes with `--session-id`; codex uses
+`exec resume`. The id lives in `.hive/queen/session.json`, and a dead session falls back to a
+fresh one so the queen never wedges.
+
+Workers keep one session per card under `.hive/runs/sessions/<card>.json`, so a retry or a
+reopened card continues its earlier attempt instead of starting blind.
+
+Replies and thinking persist in `.hive/queen/chat.jsonl`.
 
 ### Adapters
 

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.1] - 2026-12-09
+
+### Documentation
+
+- README (EN + zh-CN) catches up with the shipped TUI: bordered palette and pickers, \`/task\`
+  sub-session, card actions chosen from a list, conversation scrolling, popup panels, the
+  failure-tolerant rendering model, queen and worker session continuity, and the core
+  self-repair fallback.
+
 ## [2.9.0] - 2026-12-09
 
 ### Added

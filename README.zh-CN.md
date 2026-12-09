@@ -76,7 +76,7 @@
 npx @d86e/hive init
 ```
 
-它会装好钩子、协调状态和角色契约，写入 `AGENTS.md` 区块和 Claude Code 的 guard 钩子，然后打印它接了什么。四个核心 CLI 是 `@d86e/hive` 的 dependencies，npx 会把它们和主包一起装好；`init` 解析每个核心时先看主包自带的 `node_modules`、再看 `PATH`，所以旧版本的全局命令抢不走 npx 装下的版本。全程不需要全局安装——下面的命令假设 `hive` 在 `PATH` 上：要么写成 `npx @d86e/hive <command>`，要么为模式 A 的常驻用法全局安装主包。给蜂群一件活：
+它会装好钩子、协调状态和角色契约，写入 `AGENTS.md` 区块和 Claude Code 的 guard 钩子，然后打印它接了什么。四个核心 CLI 是 `@d86e/hive` 的 dependencies，npx 会把它们和主包一起装好；`init` 解析每个核心时先看主包自带的 `node_modules`、再看 `PATH`，所以旧版本的全局命令抢不走 npx 装下的版本。如果核心还是缺失，路由器会自己修：按声明的版本跑 `npm install --no-save`；目录只读时（比如本地 `npm i -D`）退到 `~/.hive/tools` 安装，并通过 `HIVE_*_BIN` 指过去；显式覆盖指向了不存在的文件则直接报错，不会被悄悄重装。全程不需要全局安装——下面的命令假设 `hive` 在 `PATH` 上：要么写成 `npx -y @d86e/hive <command>`，要么为模式 A 的常驻用法全局安装（`npm i -g @d86e/hive`）。给蜂群一件活：
 
 ```bash
 hive tasks add --title "auth 改成对象入参" --role coder --scope src/auth.ts --acceptance "npm test -- auth"
@@ -508,10 +508,11 @@ hive run --once --agent w1 --adapter claude
 
 > 验证：`hive tui --demo --once` 不调用 adapter，直接打印一帧。
 
-从上到下依次是：状态行（仓库、状态、上一轮、队列、adapter、角色、异常数）、看板预览、女王
-对话、事件尾部、提示规则行，最后一行是输入框。看板预览显示**最多 20 个最新任务**（按状态变更时间
-倒序），带各状态计数和「… 还有 N 条」行；`/board` 切换全屏看板。**思考块默认折叠**，在空
-输入框按 enter 或 `/think` 展开。
+从上到下依次是：状态行、四列泳道看板、女王对话、事件尾部、提示规则行和输入框。状态行对齐
+DSH 面板——仓库、监视器状态、任务总数、最久待办，然后是执行器和异常数；窗口窄时整段丢弃，
+不会截出半个词。看板沿用面板冻结的列顺序（`待办` · `进行中` · `已完成` · `失败`），
+卡片只显示任务名，占窗口约 2/5（最少 5–7 行，最多 20 行）。`/board` 切换全屏看板。
+**思考块默认折叠**，在空输入框按 enter 或 `/think` 展开。
 
 ### 按键与命令
 
@@ -522,48 +523,52 @@ hive run --once --agent w1 --adapter claude
 | 可打印字符 | 插入到光标处（CJK 与 emoji 按整字符移动） |
 | tab | 循环焦点：对话 → 看板 → 事件 |
 | enter | 发送提示；输入框为空时展开/折叠思考块 |
-| ↑ / ↓ | 浏览输入历史 |
+| ↑ / ↓ | 输入框为空时滚动对话；否则浏览输入历史 |
+| PageUp / PageDown | 一次滚动十行 |
 | ← / → | 移动光标 |
 | ctrl-c | 退出（SIGINT/SIGTERM/SIGHUP 同样清理退出） |
 | 粘贴 | 插入首行；粘贴内容包含换行时直接发送该行 |
 
 | 斜杠命令 | 动作 |
 | --- | --- |
-| `/help` | 按键与命令帮助 |
-| `/board` | 切换全屏看板 |
+| `/help` | 按键与命令帮助，一条命令一行 |
+| `/board` | 切换全屏看板（`esc` 退出） |
 | `/events` | 展开或收起事件面板 |
 | `/collapse` | 折叠或展开对话 |
 | `/think` | 展开或折叠思考块 |
 | `/adapter <claude\|codex\|dsh> <path>` | 校验可执行文件并写入 `.hive/adapters.json` |
 | `/quit` | 退出 TUI |
 
-输入 `/` 会弹出命令面板（方向键选择，tab/enter 补全）。除视图命令外，面板还带日常操作和 hive 子命令透传：
+输入 `/` 会弹出带边框的命令面板：↑↓ 选择，enter 执行当前项，esc 关闭。说明过长时按整词
+丢弃，边框不会被撑破。面板里是日常操作：
 
 | 命令 | 作用 |
 |---|---|
+| `/task` | 打开任务子会话（选择器按 待办 → 进行中 → 已完成 → 失败 分组） |
 | `/add <标题> \| <验收命令>` | 新建任务 |
 | `/claim`、`/done`、`/fail`、`/retry`、`/rm` | 从列表里选一张卡（↑↓、enter）；`/fail` 选完再输入原因 |
 | `/limit <角色> <数量>` | 写入 `.hive/limits.json` 的角色上限 |
 | `/pause [原因]`、`/resume` | 暂停/恢复派发（与监视器共用同一个标记） |
 | `/archive` | 归档已完成任务 |
-| `/<verb> ...` | 透传给 `doctor`、`watch` |
+| `/doctor`、`/watch ...` | 健康检查、跨仓库监听 |
 
-`Esc` 退出全屏看板。参数与环境变量：
+任务子会话一眼可辨：状态行最左边是 `子会话：<任务名>`，看板和女王分隔线消失，`esc`
+立即回到女王。在那里输入的内容只发给这张卡——有在线 worker 就走
+`hive intervene --action guide`，否则带指令重开、下一轮执行。
 
-```bash
-hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
-         [--width N] [--height N] [--box unicode|ascii]
-```
+界面按「错误不致命」设计：渲染失败退回一帧纯文本；按键、命令、监视器出错都变成聊天里的一行，
+不会退出，也不会画到一半。
 
-- `--once` 只渲染一帧就退出；stdout 不是 TTY 时同样如此，可作为无头快照。
-- `--height` / `--width` 指定画面大小；小于 12 行或 40 列的值会被忽略，改用终端尺寸。
-- `HIVE_LANG`（或 `--lang`）决定界面语言；`HIVE_TUI_BOX`（或 `--box`）决定边框字符集。CJK
-  区域默认用 ASCII 边框，因为制表符在那里是歧义宽度。
-- `--no-monitor` 关掉内嵌派发循环；`--demo` 用固定示例数据、不调用 adapter。
+### 会话连续性
 
-内嵌循环每 15 秒 tick 一次：用探测到的 adapter 跑一轮
-`hive-runner supervise --once --json --agent hive-tui`，然后重载看板与事件。对话属于当前
-会话，不会被 tick 替换。回复与思考持久化在 `.hive/queen/chat.jsonl`。
+女王不是一次性调用，而是一个持续会话：第一轮用 `--session-id` 认领 claude 会话 id，之后
+每轮 `--resume`；dsh 从 `headless --json` 里拿到 `sessionId`，用 `--session-id` 续聊；
+codex 用 `exec resume`。id 存在 `.hive/queen/session.json`，会话失效时自动换新，不会卡住。
+
+worker 的每张卡也保留一个会话，存在 `.hive/runs/sessions/<card>.json`：重试或被重新打开的
+卡会接着上一次的上下文继续，而不是从零开始。
+
+回复与思考持久化在 `.hive/queen/chat.jsonl`。
 
 ### Adapter 探测
 
