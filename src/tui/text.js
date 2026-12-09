@@ -48,7 +48,20 @@ function isAmbiguous(code) {
 
 /** Control characters (and DEL) contribute no cell. */
 function isZeroWidth(code) {
-  return code < 0x20 || (code >= 0x7f && code < 0xa0);
+  if (code < 0x20 || (code >= 0x7f && code < 0xa0)) return true;
+  // Combining marks, joiners, variation selectors and emoji modifiers overlay
+  // the previous cell; counting them would break every alignment below them.
+  if (code >= 0x0300 && code <= 0x036f) return true;
+  if (code >= 0x1ab0 && code <= 0x1aff) return true;
+  if (code >= 0x1dc0 && code <= 0x1dff) return true;
+  if (code >= 0x20d0 && code <= 0x20ff) return true;
+  if (code >= 0xfe20 && code <= 0xfe2f) return true;
+  if (code >= 0x200b && code <= 0x200f) return true;
+  if (code >= 0x2060 && code <= 0x2064) return true;
+  if (code >= 0xfe00 && code <= 0xfe0f) return true;
+  if (code === 0xfeff) return true;
+  if (code >= 0x1f3fb && code <= 0x1f3ff) return true;
+  return false;
 }
 
 function isWide(code) {

@@ -294,6 +294,9 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   const onResize = () => {
     size.cols = clampSize(process.stdout.columns ? process.stdout.columns - 1 : size.cols, size.cols, 40);
     size.rows = clampSize(process.stdout.rows || size.rows, size.rows, 12);
+    // Clear first: a terminal may reflow its own buffer on resize, and a full
+    // repaint over reflowed rows is how boxes end up shifted by a cell.
+    write("\u001b[2J");
     draw();
   };
   process.stdout.on("resize", onResize);

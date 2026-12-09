@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configureWidth, stripAnsi, truncate, width, wrap } from "../src/tui/text.js";
+import { charWidth, configureWidth, stripAnsi, truncate, width, wrap } from "../src/tui/text.js";
 import { BOARD_MAX_ROWS, CHAT_MIN_ROWS, computeLayout } from "../src/tui/layout.js";
 import { createTheme } from "../src/tui/theme.js";
 import { renderFrame } from "../src/tui/panes.js";
@@ -54,6 +54,49 @@ test("a frame fills the terminal and never overflows it", () => {
       const lines = renderFrame({ state: demoState(), theme, cols, rows, t: messages(lang), flags: {} });
       assert.equal(lines.length, rows);
       for (const line of lines) assert.ok(width(stripAnsi(line)) <= cols, lang + " " + cols + " overflow");
+    }
+  }
+});
+
+/** Cell offsets of the lane separators, independent of CJK character indices. */
+function barCells(line) {
+  const cells = [];
+  let x = 0;
+  for (const ch of line) {
+    if (ch === "|" || ch === "│") cells.push(x);
+    x += charWidth(ch);
+  }
+  return cells;
+}
+
+test("boxes and lane rules never drift, whatever the size or glyphs", () => {
+  const theme = createTheme("none");
+  for (const lang of ["en", "zh-CN"]) {
+    for (const cols of [60, 80, 100, 140]) {
+      for (const rows of [14, 24, 37]) {
+        const state = demoState();
+        // Hostile content: emoji, ZWJ, combining marks and a long fullwidth run.
+        state.tasks[0] = { ...state.tasks[0], title: "🔥👩‍💻 cafe\u0301 中文 e\u0301 " + "宽".repeat(40) };
+        const lines = renderFrame({ state, theme, cols, rows, t: messages(lang), flags: {} }).map(stripAnsi);
+        assert.equal(lines.length, rows, lang + " " + cols + "x" + rows + " line count");
+        for (const line of lines) assert.ok(width(line) <= cols, lang + " " + cols + "x" + rows + " overflow");
+
+        const bottom = lines[rows - 1];
+        assert.equal(width(bottom), cols, "bottom border spans the frame");
+        assert.match(bottom, /^[+└]/, "bottom border starts with a corner");
+        assert.match(bottom, /[+┘]$/, "bottom border ends with a corner");
+
+        const boardStart = lines.findIndex((line) => /^[+┌] (看板|Tasks)/.test(line));
+        assert.ok(boardStart >= 0, "board rule present");
+        const queenStart = lines.findIndex((line, index) => index > boardStart && /^[+├] (女王|Queen)/.test(line));
+        assert.ok(queenStart > boardStart, "queen rule follows the board");
+        const rules = lines.slice(boardStart + 1, queenStart).map(barCells).filter((cells) => cells.length > 0);
+        assert.ok(rules.length > 0, "lane separators are drawn");
+        const reference = JSON.stringify(rules[0]);
+        for (const cells of rules) {
+          assert.equal(JSON.stringify(cells), reference, lang + " " + cols + "x" + rows + " lane rules drifted");
+        }
+      }
     }
   }
 });

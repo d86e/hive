@@ -1,6 +1,7 @@
 /** Vertical budget: board is a preview (max 20 rows), queen keeps a floor. */
 export const BOARD_MAX_ROWS = 20;
-export const BOARD_MIN_ROWS = 3;
+/** An empty project still gets a board of this height, so the layout is stable. */
+export const BOARD_MIN_ROWS = 7;
 export const CHAT_MIN_ROWS = 6;
 const STATUS = 1;
 const FOOTER = 4; // hint rule + a gap + the input line + the bottom border
@@ -36,11 +37,14 @@ export function computeLayout({ height, eventsExpanded = false, chatCollapsed = 
   // cards: the pane is the preview budget, and a short board would jump around
   // every time a card finished.
   const budget = height - STATUS - FOOTER - events - BOARD_CHROME - CHAT_CHROME;
-  let rows = clamp(Math.min(BOARD_MAX_ROWS, budget - CHAT_MIN_ROWS), BOARD_MIN_ROWS, BOARD_MAX_ROWS);
+  // Never let the minimum board push the queen off a short window.
+  const maxRows = Math.max(3, budget - CHAT_MIN_ROWS);
+  const low = Math.min(BOARD_MIN_ROWS, maxRows);
+  let rows = clamp(Math.min(BOARD_MAX_ROWS, maxRows), low, BOARD_MAX_ROWS);
   let chat = height - STATUS - FOOTER - events - BOARD_CHROME - rows;
   const floor = chatCollapsed ? CHAT_CHROME + 2 : CHAT_MIN_ROWS;
   if (chat < floor) {
-    rows = BOARD_MIN_ROWS;
+    rows = low;
     chat = Math.max(floor, height - STATUS - FOOTER - events - BOARD_CHROME - rows);
   }
 
