@@ -2,7 +2,7 @@ import { Canvas, titledRule } from "./canvas.js";
 import { computeLayout } from "./layout.js";
 import { charWidth, padEnd, padStart, truncate, width, wrap } from "./text.js";
 
-const GLYPH = { pending: "○", claimed: "●", failed: "✖", done: "✔" };
+// DSH panel cards show only the task name; the lane already carries the state.
 
 /**
  * Border glyphs. CJK-configured terminals often render box-drawing characters
@@ -57,15 +57,6 @@ function stateLabel(t, key) {
   return t.done;
 }
 
-function drawTaskRow(canvas, y, cols, task, theme) {
-  const style = theme.stateStyle(task.state);
-  canvas.text(3, y, GLYPH[task.state] || "·", style);
-  canvas.text(5, y, padEnd(task.id, 14), "text", 14);
-  canvas.text(20, y, padEnd(task.role, 7), "dim", 7);
-  canvas.text(28, y, truncate(task.title, Math.max(0, cols - 35)), "text");
-  canvas.text(Math.max(0, cols - 7), y, padStart(task.age, 5), "dim", 5);
-}
-
 /**
  * Kanban lanes: failed / claimed / pending / done side by side, one column per
  * state, newest cards at the top of each column. Every card is two lines (id,
@@ -94,11 +85,10 @@ function renderBoard(canvas, region, cols, state, t, theme, flags, box) {
     canvas.text(x, top, truncate(stateLabel(t, key) + " " + state.counts[key], cell), style, cell);
     let y = top + 1;
     for (const task of groups[key]) {
-      if (y + 1 > bottom) break;
-      canvas.text(x, y, GLYPH[task.state] || "·", style);
-      canvas.text(x + 2, y, padEnd(task.id, cell - 2), "text", cell - 2);
-      canvas.text(x + 2, y + 1, truncate(task.title, cell - 2), "text", cell - 2);
-      y += 2;
+      if (y > bottom) break;
+      // Only the name, like the panel; the lane already says the state.
+      canvas.text(x, y, truncate(task.title || t.unknownTitle, cell), "text", cell);
+      y += 1;
     }
     if (index < lanes - 1) {
       const separator = x + cell + 1;
