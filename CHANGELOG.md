@@ -28,6 +28,33 @@ All notable changes to this project are documented here. The format follows
 
 - New `docs/OPERATIONS.md` collects day-two operations: lesson experience counters and `hive lesson record`/`stale` decay (list-only, reviewed, never auto-deleted), `hive gc --archive` (archive conditions, claimed refusal, write-once batch refs, `archive-index`, event rotation, idempotency) and read-only cross-repository watches (`.hive/watch.json`, green-gate trigger, dedupe, read-only boundary). README only gains a short "Day-two operations" section, a `.hive/watch.json` row in the command table and links to the new page. The page also covers the archive ref cleanup (`git update-ref -d` for run/lease/board refs, `git pack-refs --all --prune`, warnings-only), git rerere (enabled by `hive init`, same-conflict reuse, never autoupdate) and opt-in pre-commit task-scope enforcement (`HIVE_TASK_ID`/`HIVE_TASK_SCOPE`, directory/`*/**` patterns, `.hive/` + `HIVE_SCOPE_ALLOW` exemptions, `HIVE_SCOPE_ENFORCE=0`, fail-open, exit 1 on an out-of-scope path). The README overview names merge-on-commit's dirty check (staged conflict markers/whitespace and untracked junk refused before any merge). The README's **Token discipline** section and OPERATIONS describe the honest cost (history resend grows with the square of the turn count; tool output and repeated injection add on top; no savings numbers), the eight disciplines, and the runtime vocabulary: DeepSeek exposes `off`/`low`/`high`/`max`, and Hive's `none` reads as `off` while `medium` reads as `high`. Model/effort hints are capability-gated by the host's subagent model-selection switch and its authorized list; switch off, unauthorized or unsupported → the worker inherits the parent, the run record records the capability gap, and the task never fails. Subagents inherit the parent by default (a thinking parent can still have `off`/`low` workers), and the queen adjusts only herself with `hive_set_model(provider, model, reasoningEffort)` (next step, self-only, honest when unavailable). No savings percentages are claimed.
 
+## [2.5.0] - 2026-12-09
+
+### Added
+
+- **Queen TUI.** A terminal console for the queen with four parts: the board view, the
+  chat view, the input line and the adapter layer. It renders the live task board, talks
+  to the queen, accepts slash commands instead of bare keys, and sets or installs a
+  missing adapter. The status line truncates with a reserved ellipsis and the monitor
+  reuses the detected adapter.
+- **Queen transport with a PATH shim.** The queen process talks to the host through a
+  transport that also installs a PATH shim, so the tools the queen invokes resolve to
+  the running checkout instead of whatever happens to be first on PATH.
+- **Embedded supervisor loop.** The resident supervisor runs inside the queen instead of
+  as a separate process, dispatching rounds, backoff/pause state and health without an
+  extra daemon.
+- **`hive mcp` and the `intervene`, `anomalies` and `supervise` verbs.**
+  `hive mcp` exposes the Hive tool surface over MCP; `intervene` records a queen
+  decision on a stuck task, `anomalies` reads the supervisor anomaly digest, and
+  `supervise` drives the one-shot gate-aware round.
+- **Portable init bindings.** The init bindings are portable: `hive init` writes
+  bindings that do not depend on this checkout's absolute paths.
+
+### Changed
+
+- Dependencies: `hive-tasks` is now `^1.16.0` and `hive-runner` is now `^1.6.0`
+  (`hive-consensus` is unchanged).
+
 ## [2.4.1] - 2026-12-08
 
 ### Documentation
