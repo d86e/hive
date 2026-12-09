@@ -114,6 +114,29 @@ Software · 监视器 运行中 · 12 个任务 · 最久待办 3 分钟        
 | B —— 宿主接管 | Claude Code / Codex | 宿主智能体成为女王，`/queen` 启动 |
 | C —— 终端 | `hive` | 独立女王 TUI，自带派发循环，退出即结束 |
 
+## DSH 面板（模式 A）
+
+DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上限。它附带常驻 supervisor——面板或
+窗口关掉后，任务仍在 DSH 宿主里继续跑。
+
+往 DSH profile 里装，有两种方式：
+
+**命令行**（`dsh` 和 `pnpm` 在 PATH 上；先完全退出 DSH Desktop，desktop profile 在运行时是锁住的）：
+
+```bash
+dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
+```
+
+CLI profile（如 `web`）用 `--profile web`，然后用 `dsh web` 重启。
+
+**插件菜单**：在 DSH Desktop 的插件设置里，按包名添加 `dsh-hive-panel`、`dsh-hive-runner`
+（或粘贴它们的仓库/npm 地址），然后重启 DSH Desktop。只刷新页面不够——宿主插件在启动时加载。
+
+装好后，把仓库加进该 profile `cordis.patch.yml` 的 `hive-runner` 条目，重启 DSH，在面板里打开
+一个已初始化的仓库；面板的 Session 就成为女王。完整说明见
+[dsh-hive-runner](https://github.com/d86e/dsh-hive-runner) 和
+[dsh-hive-panel](https://github.com/d86e/dsh-hive-panel)。
+
 ## 常用命令
 
 ```bash
@@ -132,6 +155,8 @@ hive doctor               # 检查接线
 - [日常运维：经验、gc、跨仓监听](docs/OPERATIONS.md)
 - [技术细节：git ref 里的状态、架构、门禁、分布式、Token 纪律](docs/REFERENCE.zh-CN.md)
 - [可移植性说明](docs/PORTABILITY.md)
+- DSH 插件：[dsh-hive-runner](https://github.com/d86e/dsh-hive-runner)（常驻 supervisor）和
+  [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel)（面板）
 
 ## 许可
 

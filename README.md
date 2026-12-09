@@ -124,6 +124,32 @@ an exit, and the frame stays inside the terminal at any size.
 | B — host takeover | Claude Code / Codex | the host agent becomes the queen; `/queen` starts it |
 | C — terminal | `hive` | standalone queen TUI with its own dispatch loop; exits when you quit |
 
+## The DSH panel (mode A)
+
+DSH has a native panel for Hive: a board, the queen conversation and per-role agent limits. It
+ships with a resident supervisor, so tasks keep running inside the DSH host while the panel or the
+window is closed.
+
+Two ways to install it into the DSH profile:
+
+**Command line** (`dsh` and `pnpm` on PATH; quit DSH Desktop first — the desktop profile is
+locked while it runs):
+
+```bash
+dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
+```
+
+For a CLI profile such as `web`, use `--profile web` and restart with `dsh web`.
+
+**Plugin menu**: in DSH Desktop open the plugin settings, add the two packages by name
+(`dsh-hive-panel`, `dsh-hive-runner`) — or paste their repository/npm address — and restart DSH
+Desktop. Refreshing the page is not enough: host plugins are loaded at boot.
+
+Then add your repositories to the `hive-runner` entry of that profile's `cordis.patch.yml`,
+restart DSH, and open an initialised repository in the panel; the panel's Session becomes the
+queen. Full instructions: [dsh-hive-runner](https://github.com/d86e/dsh-hive-runner) and
+[dsh-hive-panel](https://github.com/d86e/dsh-hive-panel).
+
 ## Common commands
 
 ```bash
@@ -142,6 +168,8 @@ hive doctor               # check the wiring
 - [Day-two operations: lessons, gc, watches](docs/OPERATIONS.md)
 - [Technical reference: state in git refs, architecture, gates, distributed mode, token discipline](docs/REFERENCE.md)
 - [Portability notes](docs/PORTABILITY.md)
+- DSH plugins: [dsh-hive-runner](https://github.com/d86e/dsh-hive-runner) (resident supervisor) and
+  [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel) (the panel)
 
 ## License
 

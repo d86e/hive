@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.11] - 2026-12-09
+
+### Documentation
+
+- README (EN + zh-CN) documents the DSH panel: installing dsh-hive-panel and dsh-hive-runner
+  either with \`dsh plugin --profile desktop add ...\` or from the DSH Desktop plugin menu, the
+  restart requirement, and how to point it at a repository.
+
 ## [2.9.10] - 2026-12-09
 
 ### Documentation
