@@ -76,11 +76,33 @@ export function charWidth(ch) {
   const code = ch.codePointAt(0);
   if (code === undefined || isZeroWidth(code)) return 0;
   if (isWide(code)) return 2;
-  if (ambiguousWide && isAmbiguous(code)) return 2;
+  // Box drawing, block elements and arrows are East-Asian *ambiguous* on paper,
+  // but terminals draw them one cell wide; counting them as two shears the
+  // border (a corner would lose its continuation cell to the next cell's write).
+  if (code >= 0x2190 && code <= 0x21ff) return 1;
+  if (code >= 0x2500 && code <= 0x259f) return 1;
+  // East-Asian *ambiguous* punctuation (·, …, —, ▸, ✓) is drawn one cell wide by
+  // modern terminals, including CJK locales on macOS. Counting it as two made
+  // every truncated English card drift left by a cell (ragged lanes) and sheared
+  // the rules; only genuinely wide ideographs/emoji stay two cells.
   return 1;
 }
 
 /** Display width of a string in terminal cells. */
+/** ASCII control bytes never reach a cell; tabs become one space. */
+export function sanitize(text) {
+  let out = "";
+  for (const ch of String(text ?? "")) {
+    const code = ch.codePointAt(0);
+    if (code === 9) { out += " "; continue; }
+    if (code === 0xa0) { out += " "; continue; }
+    if (code < 0x20 || code === 0x7f) continue;
+    if (code >= 0xd800 && code <= 0xdfff) { out += "?"; continue; }
+    out += ch;
+  }
+  return out;
+}
+
 export function width(text) {
   let total = 0;
   for (const ch of String(text ?? "")) total += charWidth(ch);
@@ -96,8 +118,10 @@ export function truncate(text, max) {
   if (max <= 0) return "";
   if (width(source) <= max) return source;
   // "…" is itself a cell (two on CJK terminals): reserve its real width.
-  const ellipsis = "…";
-  const ellipsisWidth = charWidth(ellipsis);
+  // ASCII dots: the Unicode ellipsis is East-Asian *ambiguous* and terminals
+  // disagree on its width, which sheared every truncated English card row.
+  const ellipsis = "...";
+  const ellipsisWidth = width(ellipsis);
   if (max < ellipsisWidth) return "";
   const limit = max - ellipsisWidth;
   let used = 0;

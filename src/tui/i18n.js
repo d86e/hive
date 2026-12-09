@@ -56,7 +56,7 @@ const EN = {
   adapterLabel: "executor",
   anomaly: (n) => n + " anomaly",
   rolesLabel: (coder, tester) => "coder " + coder + " · tester " + tester,
-  emptyBoard: "no tasks yet — tell the queen what you want",
+  emptyBoard: "no tasks yet",
   hint: "/ commands · tab focus · ↑↓ scroll · enter send · ctrl-c quit",
   help: "commands: /help /board /events /collapse /think /adapter /install /quit | tab cycles focus | enter sends | ctrl-c quits",
   adapterHelp: "No claude / codex / dsh found. 1) point at a binary: /adapter claude /path/to/claude  2) let me install it: /install claude  (or export HIVE_CLAUDE_BIN). The board and commands work without one.",

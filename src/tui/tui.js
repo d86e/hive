@@ -94,7 +94,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   }
   let state;
   if (options.demo) {
-    state = demoState();
+    state = demoState(lang);
   } else {
     try {
       state = loadLiveState(repo);

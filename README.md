@@ -88,7 +88,7 @@ Prefer the host you already use?
 
 ## The queen TUI at a glance
 
-![The queen TUI: status bar, four board lanes, the queen conversation and the prompt](docs/queen-tui.png)
+![The queen TUI: status bar, four board lanes, the queen conversation and the prompt](docs/queen-tui.en.png)
 
 *The queen TUI written by `hive tui --demo`: status bar, four lanes (pending · In progress ·
 done · failed), the queen conversation, the event tail and the prompt. Type `/` for the palette;
@@ -122,30 +122,32 @@ an exit, and the frame stays inside the terminal at any size.
 ## The DSH panel (mode A)
 
 DSH has a native panel for Hive: a board, the queen conversation and per-role agent limits. It
-ships with a resident supervisor, so tasks keep running inside the DSH host while the panel or the
-window is closed.
+ships with its own resident supervisor, so tasks keep running inside the DSH host while the panel
+or the window is closed.
 
-> **`@d86e/hive` is the CLI, not a DSH plugin.** The tab inside DSH comes from two small plugin packages: `dsh-hive-panel` (browser half + host half) and `dsh-hive-runner` (resident supervisor). They call the `hive` CLI from PATH, so install `@d86e/hive` once, then add both plugins to the DSH profile.
+> **`@d86e/hive` is the CLI, not a DSH plugin.** The tab inside DSH comes from one plugin package,
+> `dsh-hive-panel`, which already includes the supervisor. Install that single package; there is no
+> second plugin to add and no profile file to edit.
 
-Two ways to install it into the DSH profile:
-
-**Command line** (`dsh` and `pnpm` on PATH; quit DSH Desktop first — the desktop profile is
-locked while it runs):
+**Install** (`dsh` on PATH; quit DSH Desktop first — the desktop profile is locked while it runs):
 
 ```bash
-dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
+dsh plugin --profile desktop add dsh-hive-panel
 ```
+
+<sub>Right after a release, pnpm's 24-hour `minimumReleaseAge` gate may still resolve the previous
+build (2.0.x, no bundled supervisor). Wait a day and rerun, or append
+`--config.minimumReleaseAge=0` to install the new version immediately.</sub>
 
 For a CLI profile such as `web`, use `--profile web` and restart with `dsh web`.
 
-**Plugin menu**: in DSH Desktop open the plugin settings, add the two packages by name
-(`dsh-hive-panel`, `dsh-hive-runner`) — or paste their repository/npm address — and restart DSH
-Desktop. Refreshing the page is not enough: host plugins are loaded at boot.
+**Restart DSH Desktop.** Refreshing the page is not enough: host plugins are loaded at boot.
 
-Then add your repositories to the `hive-runner` entry of that profile's `cordis.patch.yml`,
-restart DSH, and open an initialised repository in the panel; the panel's Session becomes the
-queen. Full instructions: [dsh-hive-runner](https://github.com/d86e/dsh-hive-runner) and
-[dsh-hive-panel](https://github.com/d86e/dsh-hive-panel).
+Then open your repository in the Hive tab. An initialised repository becomes the queen, and the
+panel registers it with the supervisor automatically — there is nothing to add to
+`cordis.patch.yml` and no repository list to maintain by hand.
+
+Full details: [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel).
 
 ## Common commands
 
@@ -165,8 +167,7 @@ hive doctor               # check the wiring
 - [Day-two operations: lessons, gc, watches](docs/OPERATIONS.md)
 - [Technical reference: state in git refs, architecture, gates, distributed mode, token discipline](docs/REFERENCE.md)
 - [Portability notes](docs/PORTABILITY.md)
-- DSH plugins: [dsh-hive-runner](https://github.com/d86e/dsh-hive-runner) (resident supervisor) and
-  [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel) (the panel)
+- [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel): the DSH panel with its resident supervisor (one install)
 
 ## License
 

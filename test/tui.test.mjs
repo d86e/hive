@@ -20,11 +20,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-test("ambiguous-width glyphs double only on CJK terminals", () => {
+test("punctuation stays one cell on every locale; ideographs stay wide", () => {
   configureWidth({ cjk: false });
   assert.equal(width("·✔"), 2);
   configureWidth({ cjk: true });
-  assert.equal(width("·✔"), 4);
+  assert.equal(width("·✔"), 2);
+  assert.equal(width("↑↓"), 2);
   assert.equal(width("中文"), 4);
   configureWidth({ cjk: false });
 });
@@ -37,7 +38,8 @@ test("CJK and latin measure in cells", () => {
 
 test("truncate never overflows and marks the cut", () => {
   assert.ok(width(truncate("中文中文中文", 6)) <= 6);
-  assert.match(truncate("abcdef", 4), /…$/);
+  assert.match(truncate("abcdef", 4), /\.\.\.$/);
+  assert.ok(width(truncate("abcdef", 4)) <= 4);
   assert.equal(truncate("ab", 4), "ab");
 });
 
@@ -535,4 +537,66 @@ test("a long input line scrolls and never widens the frame", () => {
   assert.match(prompt, /fghij/);
   assert.match(prompt, /_/);
   assert.equal(width(prompt), 60);
+});
+
+test("English demo lanes keep the separators in the same cells on every row", () => {
+  const theme = createTheme("none");
+  for (const cols of [96, 104, 110]) {
+    configureWidth({ cjk: false });
+    const lines = renderFrame({ state: demoState("en"), theme, cols, rows: 40, t: messages("en"), flags: { box: "unicode", input: { text: "", cursor: 0 } } });
+    const bar = String.fromCharCode(0x2502);
+    const cellOfBars = (line) => {
+      let x = 0;
+      const out = [];
+      for (const ch of line) {
+        if (ch === bar) out.push(x);
+        x += charWidth(ch);
+      }
+      return out;
+    };
+    const rows = [2, 3, 4, 5, 6].map((i) => cellOfBars(lines[i]));
+    for (const row of rows) assert.deepEqual(row, rows[0]);
+    for (const line of lines) assert.ok(width(line) <= cols);
+  }
+  configureWidth({ cjk: true });
+});
+
+test("hostile task text cannot shear the frame or throw", () => {
+  const theme = createTheme("none");
+  const state = demoState("en");
+  const esc = String.fromCharCode(0x1b);
+  const lone = String.fromCharCode(0xd800);
+  const nasty = [
+    String.fromCharCode(0) + esc + "[31mred",
+    lone + " lone surrogate",
+    "emoji ZWJ",
+    "RTL text",
+    "e" + String.fromCharCode(0x301) + " combining",
+    "a" + String.fromCharCode(9) + "b",
+    "line" + String.fromCharCode(10) + "break",
+    "x".repeat(400),
+  ];
+  state.tasks = nasty.map((title, index) => ({ id: "t-" + index, role: "coder", state: index % 2 ? "pending" : "done", title, age: "1m" }));
+  for (const cols of [60, 104]) {
+    let lines;
+    assert.doesNotThrow(() => {
+      lines = renderFrame({ state, theme, cols, rows: 30, t: messages("en"), flags: { box: "unicode", input: { text: "", cursor: 0 } } });
+    });
+    assert.equal(lines.length, 30);
+    for (const line of lines) {
+      assert.ok(width(line) <= cols, "row wider than the terminal");
+      assert.ok(!line.includes(esc), "escape sequence reached the frame");
+    }
+  }
+});
+
+test("a render failure becomes a fallback frame, never an exception", () => {
+  const theme = createTheme("none");
+  const broken = { ...demoState("en"), tasks: null };
+  let lines;
+  assert.doesNotThrow(() => {
+    lines = renderFrame({ state: broken, theme, cols: 80, rows: 24, t: messages("en"), flags: {} });
+  });
+  assert.equal(lines.length, 24);
+  assert.ok(lines.join("\n").includes("render error"));
 });

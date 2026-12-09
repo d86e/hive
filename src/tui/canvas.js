@@ -1,4 +1,4 @@
-import { charWidth, width } from "./text.js";
+import { charWidth, sanitize, width } from "./text.js";
 
 /** A cell grid; wide characters own their cell plus a continuation marker. */
 export class Canvas {
@@ -40,7 +40,7 @@ export class Canvas {
 
   text(x, y, value, style = "text", max = Infinity) {
     let cx = x;
-    for (const ch of String(value ?? "")) {
+    for (const ch of sanitize(value)) {
       const w = charWidth(ch);
       if (w === 0) continue;
       if (cx + w > x + max) break;

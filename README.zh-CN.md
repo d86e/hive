@@ -78,7 +78,7 @@ hive
 
 ## 女王 TUI 一览
 
-![女王 TUI：状态栏、四列看板、女王对话与输入框](docs/queen-tui.png)
+![女王 TUI：状态栏、四列看板、女王对话与输入框](docs/queen-tui.zh-CN.png)
 
 *`hive tui --demo` 渲染出的女王界面：状态栏、四列看板（待办 · 进行中 · 已完成 · 失败）、
 女王对话、事件尾部与输入框。输入 `/` 打开命令面板；输入框为空时 ↑/↓ 滚动对话。*
@@ -110,28 +110,29 @@ hive
 
 ## DSH 面板（模式 A）
 
-DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上限。它附带常驻 supervisor——面板或
-窗口关掉后，任务仍在 DSH 宿主里继续跑。
+DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上限。面板自带常驻 supervisor，所以
+面板或窗口关掉后，任务仍在 DSH 宿主里继续跑。
 
-> **`@d86e/hive` 是 CLI，不是 DSH 插件。** DSH 里的蜂群标签页由两个小插件提供：`dsh-hive-panel`（浏览器端 + 宿主端）和 `dsh-hive-runner`（常驻 supervisor）。它们调用 PATH 上的 `hive` CLI——所以 `@d86e/hive` 装一次，再把这两个插件加进 DSH profile。
+> **`@d86e/hive` 是 CLI，不是 DSH 插件。** DSH 里的蜂群标签页只来自一个插件包
+> `dsh-hive-panel`，它已经包含 supervisor。装这一个就够：不需要再装第二个插件，也不需要改任何
+> profile 文件。
 
-往 DSH profile 里装，有两种方式：
-
-**命令行**（`dsh` 和 `pnpm` 在 PATH 上；先完全退出 DSH Desktop，desktop profile 在运行时是锁住的）：
+**安装**（`dsh` 在 PATH 上；先完全退出 DSH Desktop，运行时 desktop profile 是锁住的）：
 
 ```bash
-dsh plugin --profile desktop add dsh-hive-panel dsh-hive-runner
+dsh plugin --profile desktop add dsh-hive-panel
 ```
+
+<sub>刚发版当天，pnpm 的 24 小时 `minimumReleaseAge` 保护可能仍解析到上一版（2.0.x，没有内置 supervisor）。等一天重跑即可；想立刻装新版就加上 `--config.minimumReleaseAge=0`。</sub>
 
 CLI profile（如 `web`）用 `--profile web`，然后用 `dsh web` 重启。
 
-**插件菜单**：在 DSH Desktop 的插件设置里，按包名添加 `dsh-hive-panel`、`dsh-hive-runner`
-（或粘贴它们的仓库/npm 地址），然后重启 DSH Desktop。只刷新页面不够——宿主插件在启动时加载。
+**重启 DSH Desktop。** 只刷新页面不够——宿主插件在启动时加载。
 
-装好后，把仓库加进该 profile `cordis.patch.yml` 的 `hive-runner` 条目，重启 DSH，在面板里打开
-一个已初始化的仓库；面板的 Session 就成为女王。完整说明见
-[dsh-hive-runner](https://github.com/d86e/dsh-hive-runner) 和
-[dsh-hive-panel](https://github.com/d86e/dsh-hive-panel)。
+然后在蜂群标签页里打开你的仓库：已初始化的仓库会自动成为女王，面板也会把它自动注册给
+supervisor——不需要往 `cordis.patch.yml` 里加东西，也没有仓库列表要手维护。
+
+完整说明：[dsh-hive-panel](https://github.com/d86e/dsh-hive-panel)。
 
 ## 常用命令
 
@@ -151,8 +152,7 @@ hive doctor               # 检查接线
 - [日常运维：经验、gc、跨仓监听](docs/OPERATIONS.md)
 - [技术细节：git ref 里的状态、架构、门禁、分布式、Token 纪律](docs/REFERENCE.zh-CN.md)
 - [可移植性说明](docs/PORTABILITY.md)
-- DSH 插件：[dsh-hive-runner](https://github.com/d86e/dsh-hive-runner)（常驻 supervisor）和
-  [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel)（面板）
+- [dsh-hive-panel](https://github.com/d86e/dsh-hive-panel)：DSH 面板，自带常驻 supervisor（装一个就够）
 
 ## 许可
 

@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.15] - 2026-12-09
+
+### Fixed
+
+- TUI borders and lanes no longer shear: box-drawing and other East-Asian *ambiguous* glyphs are
+  measured one cell wide, and truncation uses ASCII dots. English card rows had drifted one cell per
+  ellipsis, so the four board lanes never lined up.
+- Every string the frame is handed is sanitized (control bytes, ANSI escapes, lone surrogates, tabs);
+  a render exception returns a fallback frame instead of exiting the TUI. New tests cover hostile
+  task titles, English lane alignment and the fallback path, plus sh/bash/zsh in C/en/zh locales.
+
+### Changed
+
+- `hive tui --demo` is localized: English cards and conversation for English, Chinese for Chinese.
+- README (EN/zh-CN) shows real macOS Terminal screenshots of the TUI (one per language); the old
+  simulated image is gone.
+- DSH panel install is one command again (the panel bundles its supervisor), with a small note about
+  pnpm's 24-hour release gate and how to bypass it for a fresh release.
+
 ## [2.9.14] - 2026-12-09
 
 ### Fixed
