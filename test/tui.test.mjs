@@ -83,7 +83,8 @@ test("events and chat are read from .hive", () => {
     JSON.stringify({ ts: "2026-12-08T06:51:20.574Z", kind: "task_fail", task: "dsl-400", reason: "boom" }) + "\n");
   fs.writeFileSync(path.join(dir, ".hive", "queen", "chat.jsonl"),
     JSON.stringify({ role: "queen", text: "hi" }) + "\n");
-  assert.deepEqual(readEvents(dir), [{ ts: "06:51", kind: "task_fail", text: "dsl-400 boom" }]);
+  assert.deepEqual(readEvents(dir), [{ ts: "06:51", kind: "task_fail", text: "boom" }]);
+  assert.ok(!readEvents(dir)[0].text.includes("dsl-400"), "task ids stay out of the user-facing event line");
   assert.deepEqual(readChat(dir), [{ role: "queen", text: "hi" }]);
   assert.equal(mapTask({ id: "t1", role: "coder", state: "pending", title: "x" }).id, "t1");
 });

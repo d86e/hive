@@ -48,7 +48,8 @@ export function readEvents(repo, limit = 20) {
   for (const line of lines) {
     try {
       const event = JSON.parse(line);
-      const text = [event.task, event.reason || event.action || ""].filter(Boolean).join(" ");
+      // The user-facing event line never shows a task id: names only.
+      const text = [event.reason || event.action || ""].filter(Boolean).join(" ");
       events.push({ ts: clockOf(event.ts), kind: event.kind || "event", text });
     } catch {
       // a torn line is not worth failing the frame

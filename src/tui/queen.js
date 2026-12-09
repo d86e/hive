@@ -110,6 +110,7 @@ const PREAMBLE = [
   "adjust them with hive tasks edit/reopen/split, and check the board with hive tasks list.",
   "Never edit source files, never commit, never claim a task yourself: the supervisor dispatches workers.",
   "Reply in the language the user writes; default English.",
+  "Never show task ids to the user: refer to cards by their title, and discover ids only to pass them to hive commands.",
 ].join(" ");
 
 /** Preamble + contract (when present) + board digest + the user's text. */

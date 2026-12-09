@@ -19,15 +19,15 @@ export function demoState() {
     tasks,
     more: 87,
     chat: [
-      { role: "queen", text: "收到。base 还差 1 张：task-e04b（分批停机发布）。要我拆了它再往下推吗？" },
+      { role: "queen", text: "收到。base 还差 1 张：分批停机发布。要我拆了它再往下推吗？" },
       { role: "thinking", seconds: 2.3, segments: 3, text: "先查门禁相位，再看失败卡的重试预算，然后比较拆分方案。" },
       { role: "user", text: "拆" },
-      { role: "queen", text: "已拆 task-x1 / task-x2（各有验收），下一轮派发。" },
+      { role: "queen", text: "已拆成两张（各有验收），下一轮派发。" },
     ],
     events: [
       { ts: "10:31:02", kind: "round done", text: "2 卡完成 / 0 失败" },
-      { ts: "10:30:52", kind: "task_fail", text: "dsl-400-263b subagent stopped: error" },
-      { ts: "10:30:31", kind: "claim", text: "vocs-b94f coder agent-3" },
+      { ts: "10:30:52", kind: "task_fail", text: "subagent stopped: error" },
+      { ts: "10:30:31", kind: "claim", text: "coder agent-3" },
     ],
   };
 }
