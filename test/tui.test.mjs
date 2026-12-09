@@ -163,6 +163,18 @@ test("the slash palette lists and filters commands", () => {
   assert.equal(suggest("/adapter claude"), null, "arguments close the palette");
 });
 
+test("a task sub-session is unmistakable and escape returns", () => {
+  const theme = createTheme("none");
+  const state = demoState();
+  const flags = { input: { text: "", cursor: 0 }, subTask: state.tasks[0] };
+  const lines = renderFrame({ state, theme, cols: 90, rows: 24, t: messages("zh-CN"), flags });
+  assert.match(lines[0], /子会话：Cover the export flow/);
+  const text = lines.join("\n");
+  assert.match(text, /esc 返回女王/);
+  assert.match(text, /任务> /);
+  assert.ok(suggest("/").includes("task"), "/task opens the sub-session");
+});
+
 test("the frame draws the palette above the prompt", () => {
   const theme = createTheme("none");
   const flags = { input: { text: "/", cursor: 1 }, menu: suggest("/"), menuIndex: 0 };

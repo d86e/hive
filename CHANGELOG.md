@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.8] - 2026-12-09
+
+### Added
+
+- **Task sub-session.** `/task <title fragment>` opens one card in a clearly marked sub-session:
+  the top bar starts with `子会话：<title>`, the prompt becomes `任务> `, and the hint line says
+  `esc 返回女王`. Everything typed there is delivered to that task — `hive intervene --action guide`
+  when a worker is live, otherwise the card is reopened with the direction for the next round.
+  Escape returns to the queen immediately.
+
 ## [2.5.7] - 2026-12-09
 
 ### Fixed

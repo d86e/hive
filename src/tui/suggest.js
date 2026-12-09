@@ -5,7 +5,7 @@ export const COMMAND_NAMES = [
   // executor
   "adapter",
   // card actions (by title or id)
-  "add", "claim", "done", "fail", "retry", "rm",
+  "task", "add", "claim", "done", "fail", "retry", "rm",
   // governance
   "limit", "pause", "resume", "archive",
   // read-only helpers a human actually runs

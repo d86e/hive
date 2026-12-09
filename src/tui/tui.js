@@ -102,6 +102,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     eventsExpanded: false,
     chatCollapsed: false,
     fullBoard: false,
+    subTask: null,
     input: createInput(),
     box: pickBox({ override: options.box }),
   };
@@ -164,6 +165,28 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   /** One adapter turn per submit; the reply is appended when it resolves. */
   const submit = (text) => {
     if (options.demo) { state.chat.push({ role: "error", text: t.demoHint }); return; }
+    // Sub-session: the line goes to this task, not to the queen.
+    if (flags.subTask) {
+      const card = flags.subTask;
+      state.chat.push({ role: "you", text });
+      draw();
+      void runHive(repo, ["intervene", "--action", "guide", "--task", card.id, "--reason", text]).then((guide) => {
+        if (guide.code === 0) {
+          const body = [guide.stdout.trim(), guide.stderr.trim()].filter(Boolean).join("\n");
+          if (body) state.chat.push({ role: "output", text: body });
+          state.chat.push({ role: "queen", text: t.subSent(card.title) });
+          draw();
+          return null;
+        }
+        return runHive(repo, ["tasks", "reopen", card.id, "--reason", text]).then((reopen) => {
+          const body = [reopen.stdout.trim(), reopen.stderr.trim()].filter(Boolean).join("\n");
+          if (body) state.chat.push({ role: "output", text: body });
+          state.chat.push({ role: "queen", text: reopen.code === 0 ? t.subFallback(card.title) : t.subSent(card.title) });
+          draw();
+        });
+      });
+      return;
+    }
     if (!foundAdapter) { state.chat.push({ role: "error", text: t.noAdapter }); return; }
     if (busy) { state.chat.push({ role: "error", text: t.busy }); return; }
     busy = true;
@@ -293,6 +316,17 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     think: () => { flags.thinkingExpanded = !flags.thinkingExpanded; draw(); },
     quit: () => { cleanup(); process.exit(0); },
     adapter: (arg) => setAdapterCommand(arg),
+    task: async (arg) => {
+      const needle = (arg || "").trim();
+      if (!needle) return say("error", t.cmdCardNeedle);
+      const card = await findCard(needle);
+      if (!card) return;
+      flags.subTask = card;
+      say("queen", t.subOpened(card.title));
+      const detail = await runHive(repo, ["tasks", "show", card.id, "--json"]);
+      if (detail.code === 0 && detail.stdout.trim()) say("output", detail.stdout.trim());
+      draw();
+    },
     add: async (arg) => {
       const [title, acceptance] = splitOnBar(arg);
       if (!title || !acceptance) return say("error", t.cmdAddUsage);
@@ -363,7 +397,13 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
         return;
       }
     }
-    // Escape leaves the full-board view (the palette above consumes it first).
+    // Escape leaves the task sub-session first, then the full board.
+    if (key === "\u001b" && flags.subTask) {
+      state.chat.push({ role: "queen", text: t.subLeft ? t.subLeft : "back to the queen" });
+      flags.subTask = null;
+      draw();
+      return;
+    }
     if (key === "\u001b" && flags.fullBoard) {
       flags.fullBoard = false;
       draw();

@@ -28,12 +28,14 @@ function gateWord(t, phase) {
   return null;
 }
 
-function renderStatus(canvas, state, cols, t) {
+function renderStatus(canvas, state, cols, t, flags) {
   const s = state.status;
   // Mirrors the DSH panel top bar: repo, supervisor state, task total, the
   // oldest waiting card, then the actionable "ready to release" badge.
   const total = state.counts.pending + state.counts.claimed + state.counts.done + state.counts.failed;
-  const parts = [state.repo, t.supervisorLabel + " " + (s.state === "running" ? t.stateRunning : t.stateIdle)];
+  const parts = [];
+  if (flags && flags.subTask) parts.push(t.subBadge(flags.subTask.title));
+  parts.push(state.repo, t.supervisorLabel + " " + (s.state === "running" ? t.stateRunning : t.stateIdle));
   if (total > 0) parts.push(t.cards(total));
   if (s.oldestPending) parts.push(t.oldest(t.duration(Math.max(0, Date.now() - Date.parse(s.oldestPending)))));
   if (s.phase === "released") parts.push(t.gateReleased);
@@ -159,8 +161,8 @@ function chatLines(state, cols, t, flags) {
  * so an IME preedit (which the terminal draws at the hardware cursor) lands on
  * the prompt instead of the bottom-right corner.
  */
-function inputLayout(input, cols, t) {
-  const prefix = t.input;
+function inputLayout(input, cols, t, prefixOverride) {
+  const prefix = prefixOverride || t.input;
   const prefixWidth = width(prefix);
   const viewWidth = Math.max(1, cols - 2 - prefixWidth - 1);
   const chars = Array.from(typeof input.text === "string" ? input.text : "");
@@ -182,8 +184,8 @@ export function inputCursorX(input, cols, t) {
   return 1 + layout.prefixWidth + layout.cursorOffset;
 }
 
-function renderInput(canvas, y, cols, input, t, { block = true } = {}) {
-  const layout = inputLayout(input, cols, t);
+function renderInput(canvas, y, cols, input, t, { block = true, prefix = null } = {}) {
+  const layout = inputLayout(input, cols, t, prefix);
   canvas.text(1, y, layout.prefix, "accentSoft", cols - 2);
   const x = 1 + layout.prefixWidth;
   let used = 0;
@@ -236,8 +238,9 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   const ruleY = region.y;
   const inputY = region.y + 2;
   const missing = state.status.adapter === "no adapter" && state.status.adapterHint;
-  const hint = missing ? state.status.adapterHint + " · " + t.hint : t.hint;
-  const right = state.repo;
+  const sub = flags.subTask || null;
+  const hint = sub ? t.subHint : (missing ? state.status.adapterHint + " · " + t.hint : t.hint);
+  const right = sub ? t.subBadge(sub.title) : state.repo;
 
   canvas.set(0, ruleY, box.bl, "border");
   const rightX = Math.max(2, cols - width(right) - 2);
@@ -248,7 +251,10 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   canvas.set(cols - 1, ruleY, box.br, "border");
 
   const raw = flags.input || { text: "", cursor: 0 };
-  renderInput(canvas, inputY, cols, raw, t, { block: flags.cursorBlock !== false });
+  renderInput(canvas, inputY, cols, raw, t, {
+    block: flags.cursorBlock !== false,
+    prefix: sub ? t.subPrefix || "task> " : null,
+  });
 
   // Close the input box: the prompt sits between the hint rule and this border.
   const bottomY = region.y + 3;
@@ -288,7 +294,7 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
     taskCount: Math.min(state.tasks.length, 20),
   });
   const box = boxOf(flags);
-  renderStatus(canvas, state, cols, t);
+  renderStatus(canvas, state, cols, t, flags);
   renderBoard(canvas, layout.board, cols, state, t, theme, flags, box);
   if (!flags.fullBoard) {
     renderChat(canvas, layout.chat, cols, state, t, flags, box);
