@@ -1,0 +1,143 @@
+import { createTheme, detectColor } from "./theme.js";
+import { messages, pickLanguage } from "./i18n.js";
+import { demoState } from "./demo.js";
+import { adapterStatus, findAdapter } from "./adapters.js";
+import { loadLiveState } from "./live.js";
+import { renderFrame } from "./panes.js";
+import { createInput, handleKey } from "./input.js";
+
+const ALT_ON = "\u001b[?1049h";
+const ALT_OFF = "\u001b[?1049l";
+const CURSOR_OFF = "\u001b[?25l";
+const CURSOR_ON = "\u001b[?25h";
+const SYNC_ON = "\u001b[?2026h";
+const SYNC_OFF = "\u001b[?2026l";
+
+function parseArgs(argv) {
+  const options = { demo: false, once: false, width: null, height: null, lang: null, color: null };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--once") options.once = true;
+    else if (arg === "--demo") options.demo = true;
+    else if (arg === "--no-color") options.color = "none";
+    else if (arg === "--lang") options.lang = argv[++i] ?? null;
+    else if (arg === "--width") options.width = Number(argv[++i]);
+    else if (arg === "--height") options.height = Number(argv[++i]);
+  }
+  return options;
+}
+
+function clampSize(value, fallback, low) {
+  return Number.isFinite(value) && value >= low ? Math.floor(value) : fallback;
+}
+
+export async function runTui(argv = [], { repo = process.cwd() } = {}) {
+  const options = parseArgs(argv);
+  const lang = pickLanguage({ override: options.lang });
+  const t = messages(lang);
+  const theme = createTheme(options.color ?? detectColor());
+  let state;
+  if (options.demo) {
+    state = demoState();
+  } else {
+    try {
+      state = loadLiveState(repo);
+    } catch (error) {
+      process.stderr.write("hive tui: " + error.message + "\n");
+      return 1;
+    }
+    if (state.chat.length === 0) state.chat.push({ role: "queen", text: t.welcome(state.counts) });
+  }
+  const adapter = adapterStatus(findAdapter());
+  state.status.adapter = adapter.label;
+  state.status.adapterHint = adapter.hint;
+  const flags = { focus: "chat", thinkingExpanded: false, eventsExpanded: false, chatCollapsed: false, fullBoard: false, input: createInput() };
+  // One column short of the terminal: a line that exactly fills the last cell
+  // can wrap on terminals that wrap eagerly, scrolling the whole frame up.
+  // Never exceed the terminal: a frame as wide as the last column wraps on
+  // terminals that wrap eagerly and scrolls the whole screen up.
+  const ttyCols = process.stdout.columns || 0;
+  const ttyRows = process.stdout.rows || 0;
+  const frameCols = () => (ttyCols ? ttyCols - 1 : 80);
+  const size = {
+    cols: clampSize(Math.min(options.width ?? frameCols(), frameCols()), frameCols(), 40),
+    rows: clampSize(Math.min(options.height ?? (ttyRows || 24), ttyRows || 24), ttyRows || 24, 12),
+  };
+
+  const frame = () => renderFrame({ state, theme, cols: size.cols, rows: size.rows, t, flags }).join("\n");
+
+  if (options.once || !process.stdin.isTTY || !process.stdout.isTTY) {
+    process.stdout.write(frame() + "\n");
+    return 0;
+  }
+
+  let done = false;
+  const write = (chunk) => process.stdout.write(chunk);
+  // In raw mode a bare LF does not return to column 0; emit CRLF explicitly.
+  const draw = () => write(SYNC_ON + "\u001b[H"
+    + frame().split("\n").map((line) => line + "\u001b[K").join("\r\n")
+    + SYNC_OFF);
+
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    process.stdin.setRawMode?.(false);
+    process.stdin.pause();
+    write(CURSOR_ON + ALT_OFF);
+  };
+
+  const focusOrder = ["chat", "board", "events"];
+  const onKey = (data) => {
+    const key = data.toString();
+    // Single-letter commands only fire on an empty prompt, so b/e/c/q are
+    // ordinary text once the user starts typing (and q no longer quits).
+    const idle = flags.input.text === "";
+    if (idle && key === "q") { cleanup(); process.exit(0); return; }
+    if (idle && key === "b") flags.fullBoard = !flags.fullBoard;
+    else if (idle && key === "e") flags.eventsExpanded = !flags.eventsExpanded;
+    else if (idle && key === "c") flags.chatCollapsed = !flags.chatCollapsed;
+    else {
+      const result = handleKey(flags.input, key);
+      flags.input = result.state;
+      const action = result.action;
+      if (action && action.type === "quit") { cleanup(); process.exit(0); return; }
+      if (action && action.type === "cycle-focus") {
+        flags.focus = focusOrder[(focusOrder.indexOf(flags.focus) + 1) % focusOrder.length];
+      } else if (action && action.type === "submit") {
+        state.chat.push({ role: "user", text: action.text });
+        // The reducer already cleared the buffer, so the next draw shows an
+        // empty prompt.
+        //
+        // queen hook: this is where a reply will arrive. A queen adapter runs
+        // on submit and appends { role: "queen", text } (or a thinking row) to
+        // state.chat, then asks for a redraw. Do not call an adapter from the
+        // TUI key handler.
+        // TODO(queen hook): dispatch action.text to the queen and append its reply.
+      } else if (key === "\r") {
+        // Enter on an empty prompt keeps its old job: expand or hide the
+        // most recent thinking block.
+        flags.thinkingExpanded = !flags.thinkingExpanded;
+      }
+    }
+    draw();
+  };
+
+  process.stdout.write(ALT_ON + "\u001b[2J" + CURSOR_OFF);
+  process.stdin.setRawMode?.(true);
+  process.stdin.resume();
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", onKey);
+  const onResize = () => {
+    size.cols = clampSize(process.stdout.columns ? process.stdout.columns - 1 : size.cols, size.cols, 40);
+    size.rows = clampSize(process.stdout.rows || size.rows, size.rows, 12);
+    draw();
+  };
+  process.stdout.on("resize", onResize);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.once(signal, () => { cleanup(); process.exit(0); });
+  }
+  draw();
+  await new Promise((resolve) => process.stdin.once("end", resolve));
+  cleanup();
+  return 0;
+}

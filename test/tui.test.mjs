@@ -1,0 +1,238 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { stripAnsi, truncate, width, wrap } from "../src/tui/text.js";
+import { BOARD_MAX_ROWS, CHAT_MIN_ROWS, computeLayout } from "../src/tui/layout.js";
+import { createTheme } from "../src/tui/theme.js";
+import { renderFrame } from "../src/tui/panes.js";
+import { demoState } from "../src/tui/demo.js";
+import { messages } from "../src/tui/i18n.js";
+import { findAdapter } from "../src/tui/adapters.js";
+import { createInput, handleKey } from "../src/tui/input.js";
+import { mapTask, readChat, readEvents, relativeAge } from "../src/tui/live.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+test("CJK and latin measure in cells", () => {
+  assert.equal(width("中文"), 4);
+  assert.equal(width("a中b"), 4);
+  assert.equal(width(""), 0);
+});
+
+test("truncate never overflows and marks the cut", () => {
+  assert.ok(width(truncate("中文中文中文", 6)) <= 6);
+  assert.match(truncate("abcdef", 4), /…$/);
+  assert.equal(truncate("ab", 4), "ab");
+});
+
+test("wrap breaks CJK per character and latin at spaces", () => {
+  assert.deepEqual(wrap("中文中文中文", 4).map((line) => width(line)), [4, 4, 4]);
+  assert.deepEqual(wrap("hello world", 6), ["hello", "world"]);
+});
+
+test("layout keeps the 20-row preview and the chat floor", () => {
+  assert.equal(computeLayout({ height: 80 }).board.rows, BOARD_MAX_ROWS);
+  const short = computeLayout({ height: 30 });
+  assert.ok(short.board.rows >= 3 && short.board.rows <= BOARD_MAX_ROWS);
+  assert.ok(short.chat.height >= CHAT_MIN_ROWS);
+  assert.equal(computeLayout({ height: 14 }).board.rows, 3);
+});
+
+test("a frame fills the terminal and never overflows it", () => {
+  const theme = createTheme("none");
+  for (const lang of ["en", "zh-CN"]) {
+    for (const [cols, rows] of [[80, 24], [120, 40], [40, 14]]) {
+      const lines = renderFrame({ state: demoState(), theme, cols, rows, t: messages(lang), flags: {} });
+      assert.equal(lines.length, rows);
+      for (const line of lines) assert.ok(width(stripAnsi(line)) <= cols, lang + " " + cols + " overflow");
+    }
+  }
+});
+
+test("the frame shows board, queen, counts and input", () => {
+  const theme = createTheme("none");
+  const text = renderFrame({ state: demoState(), theme, cols: 100, rows: 30, t: messages("en"), flags: {} }).join("\n");
+  assert.match(text, /Tasks/);
+  assert.match(text, /PENDING 6/);
+  assert.match(text, /Queen/);
+  assert.match(text, /> _/);
+});
+
+test("relative age is compact", () => {
+  const now = Date.parse("2026-12-08T07:00:00Z");
+  assert.equal(relativeAge("2026-12-08T06:59:52Z", now), "8s");
+  assert.equal(relativeAge("2026-12-08T06:48:00Z", now), "12m");
+  assert.equal(relativeAge("2026-12-08T05:00:00Z", now), "2h");
+  assert.equal(relativeAge("2026-12-05T07:00:00Z", now), "3d");
+  assert.equal(relativeAge("not a date", now), "");
+});
+
+test("events and chat are read from .hive", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-live-"));
+  fs.mkdirSync(path.join(dir, ".hive", "queen"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"),
+    JSON.stringify({ ts: "2026-12-08T06:51:20.574Z", kind: "task_fail", task: "dsl-400", reason: "boom" }) + "\n");
+  fs.writeFileSync(path.join(dir, ".hive", "queen", "chat.jsonl"),
+    JSON.stringify({ role: "queen", text: "hi" }) + "\n");
+  assert.deepEqual(readEvents(dir), [{ ts: "06:51", kind: "task_fail", text: "dsl-400 boom" }]);
+  assert.deepEqual(readChat(dir), [{ role: "queen", text: "hi" }]);
+  assert.equal(mapTask({ id: "t1", role: "coder", state: "pending", title: "x" }).id, "t1");
+});
+
+test("adapter resolution prefers the env override, then claude before codex", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-adapters-"));
+  const make = (name) => fs.writeFileSync(path.join(dir, name), "#!/bin/sh\n", { mode: 0o755 });
+  make("codex");
+  assert.equal(findAdapter({ env: { PATH: dir } }).adapter, "codex");
+  make("claude");
+  assert.equal(findAdapter({ env: { PATH: dir } }).adapter, "claude");
+  const override = findAdapter({ env: { PATH: dir, HIVE_CLAUDE_BIN: "/custom/claude" } });
+  assert.equal(override.source, "env");
+  assert.equal(override.path, "/custom/claude");
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "hive-none-"));
+  assert.equal(findAdapter({ env: { PATH: empty } }), null);
+});
+
+test("zh-CN renders the same frame in Chinese", () => {
+  const theme = createTheme("none");
+  const text = renderFrame({ state: demoState(), theme, cols: 100, rows: 30, t: messages("zh-CN"), flags: {} }).join("\n");
+  assert.match(text, /看板/);
+  assert.match(text, /待办 6/);
+  assert.match(text, /女王/);
+});
+
+/** Type a string one key at a time (the terminal sends one character per key). */
+function typeKeys(state, text) {
+  let current = state;
+  for (const ch of text) current = handleKey(current, ch).state;
+  return current;
+}
+
+test("input: typing inserts at the cursor and survives CJK", () => {
+  let state = typeKeys(createInput(), "abc");
+  assert.equal(state.text, "abc");
+  assert.equal(state.cursor, 3);
+  state = handleKey(state, "\u001b[D").state;
+  state = handleKey(state, "\u001b[D").state;
+  assert.equal(state.cursor, 1);
+  state = handleKey(state, "中").state;
+  assert.equal(state.text, "a中bc");
+  // The cursor counts code points, not UTF-16 units, so a wide CJK character
+  // is one step and the cursor never lands inside a surrogate pair.
+  assert.equal(state.cursor, 2);
+  assert.equal(handleKey(state, "\u001b[D").state.cursor, 1);
+  assert.equal(handleKey(state, "\u001b[C").state.cursor, 3);
+});
+
+test("input: backspace deletes one code point and stops at the start", () => {
+  let state = typeKeys(createInput(), "ab中");
+  state = handleKey(state, "\u007f").state;
+  assert.equal(state.text, "ab");
+  assert.equal(state.cursor, 2);
+  const empty = handleKey(createInput(), "\u007f").state;
+  assert.equal(empty.text, "");
+  assert.equal(empty.cursor, 0);
+});
+
+test("input: left and right clamp at the edges", () => {
+  let state = typeKeys(createInput(), "ab");
+  assert.equal(handleKey(state, "\u001b[C").state.cursor, 2);
+  state = handleKey(state, "\u001b[D").state;
+  state = handleKey(state, "\u001b[D").state;
+  state = handleKey(state, "\u001b[C").state;
+  assert.equal(state.cursor, 1);
+  state = handleKey(state, "\u001b[D").state;
+  state = handleKey(state, "\u001b[D").state;
+  assert.equal(state.cursor, 0);
+});
+
+test("input: enter submits and clears, enter on empty is a no-op", () => {
+  const typed = typeKeys(createInput(), "hello");
+  const submitted = handleKey(typed, "\r");
+  assert.deepEqual(submitted.action, { type: "submit", text: "hello" });
+  assert.equal(submitted.state.text, "");
+  assert.equal(submitted.state.cursor, 0);
+  assert.deepEqual(submitted.state.history, ["hello"]);
+  const empty = handleKey(submitted.state, "\r");
+  assert.equal(empty.action, null);
+  assert.equal(empty.state.text, "");
+});
+
+test("input: up/down browse history and consecutive duplicates collapse", () => {
+  let state = createInput();
+  state = handleKey(typeKeys(state, "first"), "\r").state;
+  state = handleKey(typeKeys(state, "first"), "\r").state;
+  state = handleKey(typeKeys(state, "second"), "\r").state;
+  assert.deepEqual(state.history, ["first", "second"]);
+  state = handleKey(state, "\u001b[A").state;
+  assert.equal(state.text, "second");
+  assert.equal(state.cursor, 6);
+  state = handleKey(state, "\u001b[A").state;
+  assert.equal(state.text, "first");
+  assert.equal(handleKey(state, "\u001b[A").state.text, "first");
+  state = handleKey(state, "\u001b[B").state;
+  assert.equal(state.text, "second");
+  state = handleKey(state, "\u001b[B").state;
+  assert.equal(state.text, "");
+  assert.equal(handleKey(state, "\u001b[B").state.text, "");
+});
+
+test("input: paste inserts text and submits the first complete pasted line", () => {
+  const state = typeKeys(createInput(), "hi");
+  const plain = handleKey(state, " there");
+  assert.equal(plain.action, null);
+  assert.equal(plain.state.text, "hi there");
+  // A single-line editor cannot hold the rest of the paste: only the first
+  // line is kept, and it is submitted as if Enter had followed it.
+  const multi = handleKey(plain.state, "world\nsecond line");
+  assert.deepEqual(multi.action, { type: "submit", text: "hi thereworld" });
+  assert.equal(multi.state.text, "");
+  assert.deepEqual(multi.state.history, ["hi thereworld"]);
+  // A lone newline with an empty buffer completes nothing.
+  assert.equal(handleKey(createInput(), "\n").action, null);
+});
+
+test("input: ctrl-c quits and tab cycles focus without touching the buffer", () => {
+  const state = typeKeys(createInput(), "abc");
+  const quit = handleKey(state, "\u0003");
+  assert.deepEqual(quit.action, { type: "quit" });
+  assert.equal(quit.state.text, "abc");
+  const tab = handleKey(state, "\t");
+  assert.deepEqual(tab.action, { type: "cycle-focus" });
+  assert.equal(tab.state.text, "abc");
+});
+
+test("a long input line scrolls and never widens the frame", () => {
+  const theme = createTheme("none");
+  for (const lang of ["en", "zh-CN"]) {
+    for (const cols of [40, 80, 120]) {
+      const base = { state: demoState(), theme, cols, rows: 24, t: messages(lang) };
+      const inputs = [
+        { text: "x".repeat(200), cursor: 200 },
+        { text: "中".repeat(200), cursor: 200 },
+        { text: "y".repeat(200), cursor: 0 },
+      ];
+      for (const input of inputs) {
+        const lines = renderFrame({ ...base, flags: { input } });
+        assert.equal(lines.length, 24);
+        for (const line of lines) {
+          assert.ok(width(stripAnsi(line)) <= cols, lang + " " + cols + " input overflow");
+        }
+      }
+    }
+  }
+  // The tail of a long line stays visible together with the cursor block.
+  const lines = renderFrame({
+    state: demoState(),
+    theme,
+    cols: 60,
+    rows: 24,
+    t: messages("en"),
+    flags: { input: { text: "abcdefghij".repeat(20), cursor: 200 } },
+  });
+  const prompt = lines.map(stripAnsi).find((line) => line.startsWith(" > "));
+  assert.ok(prompt, "prompt row is drawn");
+  assert.match(prompt, /fghij/);
+  assert.match(prompt, /_/);
+  assert.equal(width(prompt), 60);
+});
