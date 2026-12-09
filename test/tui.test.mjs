@@ -619,3 +619,36 @@ test("cursor-position reports are parsed for the terminal width probe", () => {
   assert.equal(parseCursorReport("plain"), null);
   assert.equal(parseCursorReport(esc + "[1;xR"), null);
 });
+
+test("legacy chat history is unwrapped instead of showing raw adapter JSON", () => {
+  const dir = mkdtempSync(join(tmpdir(), "hive-chat-legacy-"));
+  try {
+    mkdirSync(join(dir, ".hive", "queen"), { recursive: true });
+    const stream = [
+      '{"type":"thread.started","thread_id":"t-1"}',
+      '{"type":"item.completed","item":{"type":"error","message":"config warning"}}',
+      '{"type":"item.completed","item":{"type":"agent_message","text":"真实回复：已拆成两张卡"}}',
+      '{"type":"turn.completed"}',
+    ].join("\n");
+    writeFileSync(join(dir, ".hive", "queen", "chat.jsonl"), JSON.stringify({ role: "queen", text: stream, ts: 1 }) + "\n");
+    const chat = readChat(dir);
+    assert.equal(chat.length, 1);
+    assert.equal(chat[0].text, "真实回复：已拆成两张卡");
+    assert.ok(!chat[0].text.includes('"type"'), "no protocol JSON survives the load");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("thinking lines never render undefined metrics", () => {
+  const theme = createTheme("none");
+  const state = demoState("zh-CN");
+  state.chat = [
+    { role: "thinking", text: "noise" },
+    { role: "thinking", seconds: 2.3, segments: 3, text: "ok" },
+  ];
+  const lines = renderFrame({ state, theme, cols: 100, rows: 26, t: messages("zh-CN"), flags: { input: { text: "", cursor: 0 }, box: "unicode" } });
+  const text = lines.join("\n");
+  assert.ok(!text.includes("undefined"), "no undefined in the thinking line");
+  assert.ok(text.includes("2.3s"), "stored metrics still render");
+});

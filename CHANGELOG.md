@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.19] - 2026-12-09
+
+### Fixed
+
+- The frame fills the terminal again: right-aligned labels (executor, repository name) keep a
+  four-column inset instead of shrinking the whole frame, so there is no suspicious blank strip on
+  the right and nothing is clipped by the overlay scrollbar.
+- Chat history written by older versions is sanitized on load: a stored raw codex/dsh JSON stream is
+  unwrapped to its agent message, so upgrading never shows that protocol JSON again.
+- Thinking entries record their duration and segment count; old entries without those fields render
+  as "thinking (enter to expand)" instead of "undefined".
+
 ## [2.9.18] - 2026-12-09
 
 ### Fixed

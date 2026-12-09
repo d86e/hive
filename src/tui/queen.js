@@ -230,10 +230,10 @@ export function buildPrompt(repo, text) {
   return parts.join("\n\n");
 }
 
-function appendChat(repo, role, text, ts) {
+function appendChat(repo, role, text, ts, extra = {}) {
   const file = chatFile(repo);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, JSON.stringify({ role, text, ts }) + "\n");
+  fs.appendFileSync(file, JSON.stringify({ role, text, ts, ...extra }) + "\n");
 }
 
 /**
@@ -277,6 +277,7 @@ export function createQueen({ repo, adapter, bin, model, timeoutMs = 120000 }) {
       ...(shim ? { PATH: shim + path.delimiter + (process.env.PATH || "") } : {}),
     };
 
+    const startedAt = Date.now();
     return new Promise((resolve, reject) => {
         let child;
         try {
@@ -324,7 +325,9 @@ export function createQueen({ repo, adapter, bin, model, timeoutMs = 120000 }) {
           if (session) writeQueenSession(cwd, adapter, session);
           // stderr carries the adapter's progress/reasoning when it has any.
           const thinking = stderr.trim();
-          appendChat(cwd, "thinking", thinking, new Date().toISOString());
+          const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 100) / 10);
+          const segments = thinking === "" ? 0 : thinking.split("\n").filter((line) => line.trim() !== "").length;
+          appendChat(cwd, "thinking", thinking, new Date().toISOString(), { seconds, segments });
           appendChat(cwd, "queen", answer, new Date().toISOString());
           finish(resolve, { text: answer, thinking, sessionId: session });
         });

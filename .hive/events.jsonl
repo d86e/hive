@@ -5,3 +5,4 @@
 {"ts":"2026-12-09T09:33:02.580Z","actor":"toolguard@m2.local","kind":"commit_announce","op":"commit","paths":["CHANGELOG.md","README.md","README.zh-CN.md","package.json","src/cli.js","src/tui/adapters.js","src/tui/tui.js","test/hive.test.mjs","test/tui.test.mjs"],"overlaps":[]}
 {"ts":"2026-12-09T09:40:57.431Z","actor":"toolguard@m2.local","kind":"commit_announce","op":"commit","paths":["CHANGELOG.md","package.json","src/tui/queen.js","src/tui/tui.js","test/queen.test.mjs"],"overlaps":[]}
 {"ts":"2026-12-09T09:44:29.012Z","actor":"toolguard@m2.local","kind":"commit_announce","op":"commit","paths":["CHANGELOG.md","package.json","src/tui/text.js","src/tui/tui.js","test/tui.test.mjs"],"overlaps":[]}
+{"ts":"2026-12-09T09:51:04.127Z","actor":"toolguard@m2.local","kind":"commit_announce","op":"commit","paths":["CHANGELOG.md","package.json","src/tui/i18n.js","src/tui/live.js","src/tui/panes.js","src/tui/queen.js","src/tui/tui.js","test/tui.test.mjs"],"overlaps":[]}

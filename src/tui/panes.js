@@ -53,9 +53,9 @@ function renderStatus(canvas, state, cols, t, flags) {
   while (optional.length > 0 && width(renderLeft()) + (right() ? width(right()) + 2 : 0) > cols) optional.pop();
   while (rightParts.length > 0 && width(renderLeft()) + width(right()) + 2 > cols) rightParts.shift();
   const rightText = right();
-  const leftMax = rightText ? Math.max(0, cols - width(rightText) - 2) : cols;
+  const leftMax = rightText ? Math.max(0, cols - width(rightText) - 4) : cols;
   canvas.text(0, 0, truncate(renderLeft(), leftMax), "boldAccent", leftMax);
-  canvas.text(Math.max(0, cols - width(rightText)), 0, rightText, "dim", cols);
+  canvas.text(Math.max(0, cols - width(rightText) - 2), 0, rightText, "dim", cols);
 }
 
 /**
@@ -129,7 +129,9 @@ function chatLines(state, cols, t, flags) {
         out.push({ text: "▸ " + body[0], style: "dim" });
         for (const line of body.slice(1)) out.push({ text: "  " + line, style: "dim" });
       } else {
-        out.push({ text: t.thinking(message.seconds, message.segments), style: "dim" });
+        const seconds = Number.isFinite(message.seconds) ? message.seconds : null;
+        const segments = Number.isFinite(message.segments) ? message.segments : null;
+        out.push({ text: seconds !== null && segments !== null ? t.thinking(seconds, segments) : t.thinkingUnknown, style: "dim" });
       }
       continue;
     }
@@ -258,7 +260,7 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   const right = sub ? t.subBadge(sub.title) : state.repo;
 
   canvas.set(0, ruleY, box.bl, "border");
-  const rightX = Math.max(2, cols - width(right) - 2);
+  const rightX = Math.max(2, cols - width(right) - 4);
   const hintText = truncate(hint, Math.max(0, rightX - 4));
   canvas.text(2, ruleY, hintText, "dim");
   canvas.text(rightX, ruleY, right, "dim");

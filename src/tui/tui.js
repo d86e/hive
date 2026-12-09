@@ -154,7 +154,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   // scrollbar over the last cells and reports columns for the full width, so a
   // label placed on the final columns is clipped ("执行器 cla"). The margin also
   // absorbs fonts where ambiguous glyphs render one cell wider than measured.
-  const rightMargin = 6;
+  const rightMargin = 1;
   const frameCols = () => (ttyCols ? Math.max(40, ttyCols - rightMargin) : 80);
   const size = {
     cols: clampSize(Math.min(options.width ?? frameCols(), frameCols()), frameCols(), 40),

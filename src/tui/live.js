@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { capture } from "../exec.js";
 import { resolveCore } from "../route.js";
+import { extractAnswer } from "./queen.js";
 
 const MINUTE = 60000;
 const HOUR = 3600000;
@@ -59,6 +60,25 @@ export function readEvents(repo, limit = 20) {
 }
 
 /** Queen conversation persisted by earlier sessions. */
+/**
+ * Chat history written by older versions may contain a raw adapter protocol
+ * stream (codex/dsh JSONL) as one queen message. Unwrap it on load so an
+ * upgraded TUI never shows that JSON again.
+ */
+function unwrapLegacyAnswer(text) {
+  const value = String(text ?? "");
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{") || !trimmed.includes('"type"')) return null;
+  try {
+    const answer = extractAnswer(trimmed, "codex");
+    if (typeof answer !== "string" || answer === "" || answer === trimmed) return null;
+    if (answer.trim().startsWith("{")) return null;
+    return answer;
+  } catch {
+    return null;
+  }
+}
+
 export function readChat(repo, limit = 40) {
   const file = path.join(repo, ".hive", "queen", "chat.jsonl");
   let raw;
@@ -71,7 +91,12 @@ export function readChat(repo, limit = 40) {
   for (const line of raw.split("\n").filter(Boolean).slice(-limit)) {
     try {
       const entry = JSON.parse(line);
-      if (typeof entry.text === "string") chat.push(entry);
+      if (typeof entry.text !== "string") continue;
+      if (entry.role === "queen") {
+        const unwrapped = unwrapLegacyAnswer(entry.text);
+        if (unwrapped !== null) entry.text = unwrapped;
+      }
+      chat.push(entry);
     } catch {
       // skip
     }
