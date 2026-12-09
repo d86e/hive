@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.23] - 2026-12-09
+
+### Documentation
+
+- The README carries the dsh-plugin badge and names the DSH side as dsh-plugin packages, matching
+  how DSH plugins are discoverable (README text + GitHub topic dsh-plugin); npm keywords now include
+  dsh-plugin and deepseek-harness. The GitHub repository topics gained dsh-plugin and
+  deepseek-harness, and the About line mentions the DSH plugin.
+
 ## [2.9.22] - 2026-12-09
 
 ### Documentation

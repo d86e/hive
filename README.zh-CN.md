@@ -4,6 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@d86e/hive)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://github.com/d86e/hive/actions/workflows/ci.yml/badge.svg)](https://github.com/d86e/hive/actions/workflows/ci.yml)
+[![dsh-plugin](https://img.shields.io/badge/dsh--plugin-4D6BFE)](https://github.com/topics/dsh-plugin)
 
 **多个智能体在同一个仓库里协作，状态就是 git。**
 
@@ -116,7 +117,7 @@ DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上�
 
 > **`@d86e/hive` 是 CLI，不是 DSH 插件。** DSH 里的蜂群标签页只来自一个插件包
 > `dsh-hive-panel`，它已经包含 supervisor。装这一个就够：不需要再装第二个插件，也不需要改任何
-> profile 文件。
+> profile 文件。DSH 侧以 **dsh-plugin** 包发布（GitHub 标签 [dsh-plugin](https://github.com/topics/dsh-plugin)）；只需要装面板这一个。
 
 **安装**（`dsh` 在 PATH 上；先完全退出 DSH Desktop，运行时 desktop profile 是锁住的）：
 

@@ -1,6 +1,6 @@
 {
   "name": "@d86e/hive",
-  "version": "2.9.22",
+  "version": "2.9.23",
   "description": "One entry point for a Hive swarm: init, roles, sync, run, tasks, board, commit, stats, doctor and plan, routing to the four tools.",
   "type": "module",
   "bin": {
@@ -35,7 +35,9 @@
     "swarm",
     "cli",
     "hive",
-    "multi-agent"
+    "multi-agent",
+    "dsh-plugin",
+    "deepseek-harness"
   ],
   "license": "MIT",
   "author": "Tommy <thf85@qq.com>",

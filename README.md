@@ -4,6 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/@d86e/hive)](https://www.npmjs.com/package/@d86e/hive)
 [![CI](https://github.com/d86e/hive/actions/workflows/ci.yml/badge.svg)](https://github.com/d86e/hive/actions/workflows/ci.yml)
+[![dsh-plugin](https://img.shields.io/badge/dsh--plugin-4D6BFE)](https://github.com/topics/dsh-plugin)
 
 **Several agents on one repository, with git as the state.**
 
@@ -128,7 +129,8 @@ or the window is closed.
 
 > **`@d86e/hive` is the CLI, not a DSH plugin.** The tab inside DSH comes from one plugin package,
 > `dsh-hive-panel`, which already includes the supervisor. Install that single package; there is no
-> second plugin to add and no profile file to edit.
+> second plugin to add and no profile file to edit. The DSH side ships as **dsh-plugin** packages
+> (GitHub topic [dsh-plugin](https://github.com/topics/dsh-plugin)); the panel is the only one to install.
 
 **Install** (`dsh` on PATH; quit DSH Desktop first — the desktop profile is locked while it runs):
 
