@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.2] - 2026-12-09
+
+### Fixed
+
+- The empty-board hint (\`no tasks yet — tell the queen what you want\`) is clipped to the first
+  lane instead of running across the lane rules; a regression test keeps it left of the first
+  separator.
+
 ## [2.9.1] - 2026-12-09
 
 ### Documentation

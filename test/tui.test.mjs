@@ -185,6 +185,28 @@ test("the conversation scrolls with an offset and says so", () => {
   assert.doesNotMatch(up, /message 39/);
 });
 
+test("the empty-board hint stays inside the first lane", () => {
+  const theme = createTheme("none");
+  const state = demoState();
+  state.tasks = [];
+  state.counts = { pending: 0, claimed: 0, done: 0, failed: 0 };
+  state.more = 0;
+  const lines = renderFrame({ state, theme, cols: 80, rows: 24, t: messages("en"), flags: { input: { text: "", cursor: 0 } } });
+  const hintRow = lines.find((line) => line.includes("no tasks yet"));
+  assert.ok(hintRow, "the hint is rendered");
+  const separators = barCells(hintRow);
+  assert.ok(separators.length >= 3, "lane rules are drawn");
+  // Nothing of the hint may sit between the first and second lane rules.
+  const cells = [];
+  for (const ch of hintRow) {
+    const w = charWidth(ch);
+    cells.push(ch);
+    for (let i = 1; i < w; i += 1) cells.push("");
+  }
+  const between = cells.slice(separators[0] + 1, separators[1]).join("").trim();
+  assert.equal(between, "", "the hint must stay left of the first lane rule");
+});
+
 test("a poisoned state renders a fallback frame instead of throwing", () => {
   const theme = createTheme("none");
   const state = {

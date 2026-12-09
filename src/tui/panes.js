@@ -112,8 +112,10 @@ function renderBoard(canvas, region, cols, state, t, theme, flags, box) {
     }
   });
   if (shown === 0) {
-    // New repository: keep the pane tall but say why it is empty.
-    canvas.text(3, top + 1, truncate(t.emptyBoard, cols - 6), "dim", cols - 6);
+    // New repository: keep the pane tall but say why it is empty — inside the
+    // first lane, never across the lane rules.
+    const room = Math.max(4, cell - 2);
+    canvas.text(3, top + 1, truncate(t.emptyBoard, room), "dim", room);
   }
 }
 
