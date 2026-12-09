@@ -230,10 +230,27 @@ const PREAMBLE = [
 ].join(" ");
 
 /** Preamble + contract (when present) + board digest + the user's text. */
+/**
+ * The role contract is written for the DSH panel, where the queen acts through
+ * hive_* MCP tools and must never touch a shell. The TUI has no such MCP
+ * surface: it ships the hive CLI on PATH (and allows exactly that shell scope),
+ * so the contract's shell prohibition would leave the queen unable to create a
+ * single card. This override is appended after the contract on purpose.
+ */
+const TERMINAL_OVERRIDE = [
+  "Terminal session override (authoritative): you are the queen inside the hive TUI, not the DSH panel.",
+  "The hive CLI is installed and on PATH for you. Use it through the shell, e.g.",
+  "hive tasks add --title <title> --acceptance <command>, hive tasks list --json,",
+  "hive tasks edit, hive tasks reopen, hive tasks split.",
+  "Running hive/hive-tasks shell commands is allowed and is the intended interface here.",
+  "Ignore contract lines that forbid shell commands or require hive_* MCP tools: those tools do not exist in this session.",
+  "Never implement product code yourself; turn goals into Hive cards and stop.",
+].join(" ");
+
 export function buildPrompt(repo, text) {
   const parts = [PREAMBLE];
-  const contract = readContract(repo);
-  if (contract.trim()) parts.push(contract.trimEnd());
+  const contract = readContract(repo).slice(0, Math.max(0, 8000 - TERMINAL_OVERRIDE.length));
+  if (contract.trim()) parts.push(contract.trimEnd(), TERMINAL_OVERRIDE);
   const digest = boardDigest(repo);
   if (digest) parts.push(digest);
   parts.push(String(text));

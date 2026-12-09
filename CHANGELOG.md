@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.21] - 2026-12-09
+
+### Fixed
+
+- The TUI queen can create cards again: the role contract is written for the DSH panel (hive_* MCP
+  tools, no shell), which left a terminal queen unable to write anything ("blocked on Hive access").
+  The prompt now appends a terminal override naming the hive CLI as the interface and allowing the
+  hive/hive-tasks shell scope, while keeping the never-implement-code boundary.
+- Verified end to end with codex: "create one card" → hive tasks add runs, the card lands in git
+  refs (test-card-4261) and the queen reports it.
+
 ## [2.9.20] - 2026-12-09
 
 - The hint rule no longer repeats the project name (or the card title): the status bar already
