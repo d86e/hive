@@ -358,8 +358,27 @@ function renderPicker(canvas, cols, t, flags, layout, box) {
   }
 }
 
+/** Minimal frame used when rendering itself fails: the UI must never vanish. */
+function fallbackFrame({ cols, rows, t, error }) {
+  const lines = [];
+  const message = "hive: render error — " + (error && error.message ? error.message : String(error));
+  lines.push(truncate(message, Math.max(0, cols - 2)));
+  while (lines.length < Math.max(1, rows - 1)) lines.push("");
+  const prompt = (t && t.input) || "> ";
+  lines.push(truncate(prompt + (t && t.inputCursor ? t.inputCursor : "_"), Math.max(0, cols - 2)));
+  return lines.slice(0, Math.max(1, rows));
+}
+
 /** One full frame as lines (ANSI when the theme allows colour). */
-export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
+export function renderFrame(options) {
+  try {
+    return renderFrameUnsafe(options);
+  } catch (error) {
+    return fallbackFrame({ cols: options.cols, rows: options.rows, t: options.t, error });
+  }
+}
+
+function renderFrameUnsafe({ state, theme, cols, rows, t, flags = {} }) {
   // The interactive loop shows the real cursor at the prompt, so the snapshot
   // block is suppressed there (flags.cursorBlock === false).
   const canvas = new Canvas(cols, rows);

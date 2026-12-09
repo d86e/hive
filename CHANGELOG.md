@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-09
+
+### Added
+
+- **The interface cannot be killed by a bug.** Rendering has a fallback frame; a paint failure
+  degrades to one plain line; key handling, slash commands, passthrough calls and the monitor
+  all catch their own errors and print them in the chat; process-level
+  \`uncaughtException\`/\`unhandledRejection\` become chat messages instead of exits; cleanup is
+  idempotent and safe on any signal. A regression test feeds a poisoned state (null cards,
+  undefined titles) and asserts a 24-line, width-safe frame.
+
 ## [2.7.0] - 2026-12-09
 
 ### Added

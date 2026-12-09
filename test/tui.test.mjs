@@ -185,6 +185,22 @@ test("the conversation scrolls with an offset and says so", () => {
   assert.doesNotMatch(up, /message 39/);
 });
 
+test("a poisoned state renders a fallback frame instead of throwing", () => {
+  const theme = createTheme("none");
+  const state = {
+    repo: "demo",
+    status: {},
+    counts: {},
+    tasks: [null, { id: null, title: undefined, state: "pending", role: null, age: undefined }],
+    more: 0,
+    chat: [{ role: "queen", text: undefined }, null],
+    events: [],
+  };
+  const lines = renderFrame({ state, theme, cols: 80, rows: 24, t: messages("en"), flags: { input: { text: "", cursor: 0 } } });
+  assert.equal(lines.length, 24);
+  for (const line of lines) assert.ok(width(line) <= 80);
+});
+
 test("long English text never exceeds its width", () => {
   const text = "supercalifragilisticexpialidocious ".repeat(4) + "中".repeat(40);
   for (const max of [5, 12, 30, 71]) {

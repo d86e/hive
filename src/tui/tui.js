@@ -141,11 +141,21 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     } else {
       flags.menuIndex = 0;
     }
-    const body = frame().split("\n").map((line) => line + "\u001b[K").join("\r\n");
-    const cursorX = inputCursorX(flags.input, size.cols, t);
-    // Park the real cursor on the prompt: the IME draws its preedit there.
-    write(SYNC_ON + "\u001b[H" + body
-      + "\u001b[" + (promptRow(size.rows) + 1) + ";" + (cursorX + 1) + "H" + CURSOR_ON + SYNC_OFF);
+    // A paint failure must never kill the interface: degrade to one plain line.
+    try {
+      const lines = frame().split("\n").slice(0, size.rows);
+      const body = lines.map((line) => line + "\u001b[K").join("\r\n");
+      const cursorX = inputCursorX(flags.input, size.cols, t);
+      // Park the real cursor on the prompt: the IME draws its preedit there.
+      write(SYNC_ON + "\u001b[H" + body
+        + "\u001b[" + (promptRow(size.rows) + 1) + ";" + (cursorX + 1) + "H" + CURSOR_ON + SYNC_OFF);
+    } catch (error) {
+      try {
+        write("\u001b[H" + "hive: render error — " + (error && error.message ? error.message : String(error)) + "\u001b[K");
+      } catch {
+        // the terminal itself is gone; nothing else to do
+      }
+    }
   };
 
   // The monitor is created only after the first frame, so a slow first round
@@ -155,6 +165,11 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   const cleanup = () => {
     if (done) return;
     done = true;
+    if (onGlobalError) {
+      process.removeListener("uncaughtException", onGlobalError);
+      process.removeListener("unhandledRejection", onGlobalError);
+      onGlobalError = null;
+    }
     monitor?.stop();
     monitor = null;
     process.stdin.setRawMode?.(false);
@@ -164,6 +179,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
 
   let busy = false;
   let queen = null;
+  let onGlobalError = null;
   /** One adapter turn per submit; the reply is appended when it resolves. */
   const submit = (text) => {
     flags.chatScroll = 0;
@@ -445,16 +461,46 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     const [, name, ...rest] = trimmed.match(/^(\S+)\s*(.*)$/s) || [];
     const key = (name || "").toLowerCase();
     const command = COMMANDS[key];
-    if (command) { command(rest.join(" ")); return; }
+    if (command) {
+      try {
+        const result = command(rest.join(" "));
+        if (result && typeof result.then === "function") result.catch(reportInternal);
+      } catch (error) {
+        reportInternal(error);
+      }
+      return;
+    }
     const passthrough = PASSTHROUGH[key];
     if (passthrough) {
-      const args = splitArgs(rest.join(" "));
-      void runEcho("hive " + [key, ...args].join(" "), [...passthrough, ...args]);
+      try {
+        const args = splitArgs(rest.join(" "));
+        void runEcho("hive " + [key, ...args].join(" "), [...passthrough, ...args]).catch(reportInternal);
+      } catch (error) {
+        reportInternal(error);
+      }
       return;
     }
     state.chat.push({ role: "error", text: t.unknownCommand(name || "") });
   };
+  /** Any handler failure is reported in the chat, never fatal to the TUI. */
+  const reportInternal = (error) => {
+    try {
+      state.chat.push({ role: "error", text: "internal error: " + (error && error.message ? error.message : String(error)) });
+      draw();
+    } catch {
+      // keep the last good frame
+    }
+  };
+
   const onKey = (data) => {
+    try {
+      onKeyEvent(data);
+    } catch (error) {
+      reportInternal(error);
+    }
+  };
+
+  const onKeyEvent = (data) => {
     const key = data.toString();
     // A terminal may deliver a whole typed/pasted line in one chunk; handle it
     // character by character so Enter still triggers the command.
@@ -580,6 +626,11 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     draw();
   };
   process.stdout.on("resize", onResize);
+  // Last line of defence: a stray rejection or exception is a chat message,
+  // never an exit and never a half-drawn screen.
+  onGlobalError = (error) => reportInternal(error);
+  process.on("uncaughtException", onGlobalError);
+  process.on("unhandledRejection", onGlobalError);
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.once(signal, () => { cleanup(); process.exit(0); });
   }
