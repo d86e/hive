@@ -4,8 +4,6 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-<<<<<<< d0b2b68c6296788fc38cac7daeab13e003101ffe
-=======
 ## [2.9.13] - 2026-12-09
 
 ### Documentation
@@ -13,7 +11,6 @@ All notable changes to this project are documented here. The format follows
 - README (EN + zh-CN) shows the queen TUI: a rendered preview of the status bar, the four board
   lanes, the queen conversation, the event tail and the prompt, replacing the ASCII sketch.
 
->>>>>>> edf5aa61ed77ff61736d0b7eadb56039c803ff03
 ## [2.9.12] - 2026-12-09
 
 ### Documentation
