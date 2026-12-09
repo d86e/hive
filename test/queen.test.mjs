@@ -172,6 +172,13 @@ test("session ids are read from JSON streams and replies from the final event", 
   assert.equal(extractAnswer(dsh, "dsh"), "hello");
   assert.equal(extractSessionId(dsh), "session-1");
   assert.equal(extractAnswer("plain answer", "claude"), "plain answer");
+  // codex-style events: nested session id and an agent message object.
+  const codex = [
+    '{"type":"session_configured","conversation":{"session_id":"c-1"}}',
+    '{"type":"item.completed","msg":{"text":"done: 2 files"}}',
+  ].join("\n");
+  assert.equal(extractSessionId(codex), "c-1");
+  assert.equal(extractAnswer(codex, "codex"), "done: 2 files");
 });
 
 test("the second turn resumes the session the first turn stored", async () => {

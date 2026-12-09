@@ -2,7 +2,7 @@ import { createTheme, detectColor } from "./theme.js";
 import { messages, pickLanguage } from "./i18n.js";
 import { demoState } from "./demo.js";
 import { spawn } from "node:child_process";
-import { ADAPTER_ORDER, adapterStatus, deepSearchAdapter, findAdapter, isExecutable, setAdapter } from "./adapters.js";
+import { ADAPTER_ORDER, adapterStatus, deepSearchAdapter, findAdapter, getPreferredAdapter, isExecutable, setAdapter, setPreferredAdapter } from "./adapters.js";
 import { setupAdapter } from "./setup.js";
 import { loadLiveState } from "./live.js";
 import { inputCursorX, renderFrame } from "./panes.js";
@@ -33,6 +33,7 @@ function parseArgs(argv) {
     else if (arg === "--width") options.width = Number(argv[++i]);
     else if (arg === "--height") options.height = Number(argv[++i]);
     else if (arg === "--box") options.box = argv[++i] ?? null;
+    else if (arg === "--adapter") options.adapter = argv[++i] ?? null;
   }
   return options;
 }
@@ -66,6 +67,19 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   // Without an executor the queen cannot do anything, so the search runs before
   // the full-screen UI: a thorough lookup first, then an install/path choice.
   if (!options.demo && process.stdin.isTTY && process.stdout.isTTY) {
+    if (options.adapter) {
+      if (!ADAPTER_ORDER.includes(options.adapter)) {
+        process.stderr.write("hive tui: --adapter must be claude, codex or dsh\n");
+        return 1;
+      }
+      const wanted = deepSearchAdapter({ repo, adapter: options.adapter });
+      if (!wanted) {
+        process.stderr.write("hive tui: no " + options.adapter + " binary found; install it or pass /adapter " + options.adapter + " <path>\n");
+        return 1;
+      }
+      setAdapter(repo, options.adapter, wanted.path);
+      setPreferredAdapter(repo, options.adapter);
+    }
     let found = deepSearchAdapter({ repo });
     // Persist a hit outside PATH: the rest of the TUI resolves the adapter via
     // .hive/adapters.json.
@@ -270,11 +284,24 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   };
   /** /adapter <claude|codex|dsh> <path> — remember the binary in .hive/adapters.json */
   const setAdapterCommand = (arg) => {
-    const parts = arg.trim().split(/\s+/);
+    const parts = arg.trim().split(/\s+/).filter(Boolean);
     const name = parts[0];
     const binPath = parts.slice(1).join(" ");
-    if (!ADAPTER_ORDER.includes(name) || binPath === "") {
+    if (!ADAPTER_ORDER.includes(name)) {
       state.chat.push({ role: "error", text: t.adapterUsage });
+      return;
+    }
+    // "/adapter codex" alone means "use codex": find it and remember the choice.
+    if (binPath === "") {
+      const found = deepSearchAdapter({ repo, adapter: name });
+      if (!found) {
+        state.chat.push({ role: "error", text: t.adapterMissing(name) });
+        return;
+      }
+      setAdapter(repo, name, found.path);
+      setPreferredAdapter(repo, name);
+      refreshAdapter();
+      state.chat.push({ role: "queen", text: t.adapterSet(name, found.path) });
       return;
     }
     if (!isExecutable(binPath)) {
@@ -282,6 +309,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
       return;
     }
     setAdapter(repo, name, binPath);
+    setPreferredAdapter(repo, name);
     refreshAdapter();
     state.chat.push({ role: "queen", text: t.adapterSet(name, binPath) });
   };

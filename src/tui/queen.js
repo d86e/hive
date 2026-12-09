@@ -92,14 +92,27 @@ export function buildQueenArgs(adapter, prompt, model, session = null) {
 }
 
 /** The session id of an adapter run, when the adapter reports it. */
+/** Find a session id under any of the common keys, a few levels deep. */
+function deepSessionId(value, depth = 0) {
+  if (depth > 4 || value === null || typeof value !== "object") return null;
+  for (const key of ["sessionId", "session_id", "conversationId", "conversation_id", "threadId", "thread_id"]) {
+    const found = value[key];
+    if (typeof found === "string" && found !== "") return found;
+  }
+  for (const nested of Object.values(value)) {
+    const found = deepSessionId(nested, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function extractSessionId(stdout) {
   for (const line of String(stdout).split("\n")) {
     const trimmed = line.trim();
     if (!trimmed.startsWith("{")) continue;
     try {
-      const event = JSON.parse(trimmed);
-      const id = event.sessionId || event.session_id || (event.type === "session" && event.sessionId);
-      if (typeof id === "string" && id !== "") return id;
+      const id = deepSessionId(JSON.parse(trimmed));
+      if (id) return id;
     } catch {
       // not an event line
     }
@@ -115,17 +128,24 @@ export function extractAnswer(stdout, adapter) {
   if (lines.length === 0) return text.trim();
   let answer = "";
   const texts = [];
+  let lastMessage = "";
   for (const line of lines) {
     try {
       const event = JSON.parse(line);
       if (event && event.type === "final" && typeof event.text === "string") answer = event.text;
       else if (event && event.type === "text" && typeof event.text === "string") texts.push(event.text);
+      // codex-style streams: the agent message lives in a nested text field.
+      else if (event && typeof event === "object") {
+        const message = event.msg?.text || event.message || event.last_message || event.agent_message;
+        if (typeof message === "string" && message !== "") lastMessage = message;
+      }
     } catch {
       // ignore malformed line
     }
   }
   if (answer !== "") return answer;
   if (texts.length > 0) return texts.join("");
+  if (lastMessage !== "") return lastMessage;
   return text.trim();
 }
 

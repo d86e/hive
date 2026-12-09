@@ -30,6 +30,22 @@ export function readAdapterConfig(repo) {
   }
 }
 
+/** The adapter the user chose, when they chose one. */
+export function getPreferredAdapter(repo) {
+  const config = repo ? readAdapterConfig(repo) : {};
+  const value = config.preferred;
+  return typeof value === "string" && ADAPTER_ORDER.includes(value) ? value : null;
+}
+
+export function setPreferredAdapter(repo, adapter) {
+  if (!ADAPTER_ORDER.includes(adapter)) throw new Error("unknown adapter: " + adapter);
+  const config = readAdapterConfig(repo);
+  config.preferred = adapter;
+  fs.mkdirSync(path.dirname(configFile(repo)), { recursive: true });
+  fs.writeFileSync(configFile(repo), JSON.stringify(config, null, 2) + "\n");
+  return adapter;
+}
+
 /** Remember an adapter path so the next hive run finds it without env vars. */
 export function setAdapter(repo, adapter, bin) {
   const config = readAdapterConfig(repo);
@@ -75,7 +91,10 @@ function which(bin, env) {
  */
 export function findAdapter({ env = process.env, repo } = {}) {
   const config = repo ? readAdapterConfig(repo) : {};
-  for (const adapter of ADAPTER_ORDER) {
+  // An explicit choice wins over the default claude → codex → dsh order.
+  const preferred = getPreferredAdapter(repo);
+  const order = preferred ? [preferred, ...ADAPTER_ORDER.filter((name) => name !== preferred)] : ADAPTER_ORDER;
+  for (const adapter of order) {
     const configured = config[adapter];
     if (typeof configured === "string" && configured && isExecutable(configured)) {
       return { adapter, path: configured, source: "config" };
@@ -118,7 +137,10 @@ export function candidateDirs(env = process.env) {
 export function deepSearchAdapter({ repo, adapter = null, env = process.env } = {}) {
   const saved = findAdapter({ env, repo });
   if (saved) return saved;
-  const names = adapter ? [adapter] : ADAPTER_ORDER;
+  const preferred = repo ? getPreferredAdapter(repo) : null;
+  const names = adapter
+    ? [adapter]
+    : (preferred ? [preferred, ...ADAPTER_ORDER.filter((name) => name !== preferred)] : ADAPTER_ORDER);
   for (const name of names) {
     for (const dir of candidateDirs(env)) {
       const found = executableIn(dir, name);

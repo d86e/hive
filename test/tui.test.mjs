@@ -8,7 +8,7 @@ import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
 import { suggest } from "../src/tui/suggest.js";
 import { findTask, readLimits, setLimit, setPaused, splitArgs } from "../src/tui/actions.js";
-import { deepSearchAdapter } from "../src/tui/adapters.js";
+import { deepSearchAdapter, getPreferredAdapter, setPreferredAdapter } from "../src/tui/adapters.js";
 import { firstSelectable, groupTasks, nextSelectable } from "../src/tui/actions.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,6 +106,22 @@ test("boxes and lane rules never drift, whatever the size or glyphs", () => {
       }
     }
   }
+});
+
+test("an explicit adapter choice beats the default order", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "hive-pref-"));
+  t.after(() => { try { rmSync(repo, { recursive: true, force: true }); } catch { /* gone */ } });
+  const bin = join(repo, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(bin, "codex"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const env = { HOME: repo, PATH: "" };
+  assert.equal(deepSearchAdapter({ repo, env }).adapter, "claude");
+  // The picker stores the choice; detection and the thorough search honour it.
+  setPreferredAdapter(repo, "codex");
+  assert.equal(getPreferredAdapter(repo), "codex");
+  assert.equal(deepSearchAdapter({ repo, env }).adapter, "codex");
+  assert.equal(deepSearchAdapter({ repo, env, adapter: "codex" }).path, join(bin, "codex"));
 });
 
 test("the executor search reaches beyond PATH", (t) => {

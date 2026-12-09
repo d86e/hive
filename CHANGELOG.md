@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.3] - 2026-12-09
+
+### Added
+
+- **Choose the executor.** \`/adapter codex\` (no path) finds that binary and stores the choice as
+  \`preferred\` in \`.hive/adapters.json\`; \`hive tui --adapter codex\` does it for one launch.
+  Detection and the thorough startup search both honour the preference, so a machine that has
+  claude and codex can run the queen on codex.
+- codex JSON streams are parsed for nested session ids and agent-message fields.
+
 ## [2.9.2] - 2026-12-09
 
 ### Fixed
