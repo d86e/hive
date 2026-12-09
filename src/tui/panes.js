@@ -131,6 +131,10 @@ function chatLines(state, cols, t, flags) {
       out.push({ text: t.thinkingLive, style: "dim" });
       continue;
     }
+    if (message.role === "output") {
+      for (const line of wrap(message.text, inner - 2)) out.push({ text: "  " + line, style: "dim" });
+      continue;
+    }
     if (message.role === "error") {
       for (const line of wrap("! " + message.text, inner)) out.push({ text: line, style: "err" });
       continue;
@@ -258,10 +262,14 @@ function renderMenu(canvas, cols, t, flags, layout) {
   const names = flags.menu;
   if (!Array.isArray(names) || names.length === 0) return;
   const rows = Math.min(names.length, 8);
+  const index = flags.menuIndex ?? 0;
+  // Keep the selection visible while scrolling the (long) command list.
+  const start = Math.min(Math.max(0, index - 3), Math.max(0, names.length - rows));
   const top = Math.max(1, layout.footer.y - rows);
   for (let i = 0; i < rows; i++) {
-    const name = names[i];
-    const selected = i === (flags.menuIndex ?? 0);
+    const name = names[start + i];
+    if (!name) break;
+    const selected = start + i === index;
     const text = (selected ? "▸ " : "  ") + ("/" + name).padEnd(11) + (t.commands && t.commands[name] ? t.commands[name] : "");
     canvas.text(2, top + i, truncate(text, cols - 4), selected ? "boldAccent" : "dim", cols - 4);
   }

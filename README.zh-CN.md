@@ -532,7 +532,6 @@ hive run --once --agent w1 --adapter claude
 | `/collapse` | 折叠或展开对话 |
 | `/think` | 展开或折叠思考块 |
 | `/adapter <claude\|codex\|dsh> <path>` | 校验可执行文件并写入 `.hive/adapters.json` |
-| `/install <claude\|codex\|dsh>` | 后台 `npm install -g` 安装该 adapter，完成后重新探测 |
 | `/quit` | 退出 TUI |
 
 参数与环境变量：
@@ -556,7 +555,7 @@ hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
 
 探测顺序是 **claude → codex → dsh**；对每个 adapter 先看 `.hive/adapters.json` 里保存的路径，
 再看 `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` 覆盖，最后看 `PATH`。
-`/adapter <name> <path>` 写入仓库级路径（必须是可执行文件），`/install <name>` 执行
+`/adapter <name> <path>` 写入仓库级路径（必须是可执行文件）。进入全屏 UI 之前，TUI 会查 `.hive/adapters.json`、`HIVE_*_BIN`、`PATH`、`~/.local/bin`、npm `-g`/bun/pnpm/homebrew 前缀；都没有就给出 **claude / codex / dsh** 的安装选项，或让你填已有二进制路径——没有执行器不会进女王界面。
 `npm install -g @anthropic-ai/claude-code`、`@openai/codex` 或 `@deepseek-ai/dsh`。
 
 女王每条消息调用一次 adapter：`claude -p <prompt> --allowedTools Bash(hive:*)`（女王只能通过

@@ -88,6 +88,46 @@ export function findAdapter({ env = process.env, repo } = {}) {
   return null;
 }
 
+/** Locations a user-installed CLI commonly lands in, beyond PATH. */
+export function candidateDirs(env = process.env) {
+  const home = env.HOME || env.USERPROFILE || "";
+  const dirs = [
+    path.join(home, ".local", "bin"),
+    path.join(home, ".npm-global", "bin"),
+    path.join(home, ".bun", "bin"),
+    path.join(home, ".local", "share", "pnpm"),
+    path.join(home, "Library", "pnpm"),
+    path.join(home, ".claude", "local"),
+    path.join(home, ".codex", "bin"),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+  ];
+  if (env.npm_config_prefix) dirs.push(path.join(env.npm_config_prefix, "bin"));
+  for (const overridden of ["HIVE_CLAUDE_BIN", "HIVE_CODEX_BIN", "HIVE_DSH_BIN"]) {
+    const value = env[overridden];
+    if (typeof value === "string" && value !== "") dirs.unshift(path.dirname(value));
+  }
+  return dirs.filter((dir) => dir !== "" && dir !== ".");
+}
+
+/**
+ * Thorough search used before the queen UI starts: saved config, env, PATH,
+ * then the usual install prefixes (npm -g, bun, pnpm, homebrew, ~/.local/bin).
+ */
+export function deepSearchAdapter({ repo, adapter = null, env = process.env } = {}) {
+  const saved = findAdapter({ env, repo });
+  if (saved) return saved;
+  const names = adapter ? [adapter] : ADAPTER_ORDER;
+  for (const name of names) {
+    for (const dir of candidateDirs(env)) {
+      const found = executableIn(dir, name);
+      if (found) return { adapter: name, path: found, source: "search" };
+    }
+  }
+  return null;
+}
+
 /** One status-bar label plus the fix when nothing was found. */
 export function adapterStatus(found) {
   if (found) return { label: found.adapter, hint: found.path };

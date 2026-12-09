@@ -2,12 +2,14 @@ import { createTheme, detectColor } from "./theme.js";
 import { messages, pickLanguage } from "./i18n.js";
 import { demoState } from "./demo.js";
 import { spawn } from "node:child_process";
-import { ADAPTER_ORDER, INSTALL_PACKAGES, adapterStatus, findAdapter, isExecutable, setAdapter } from "./adapters.js";
+import { ADAPTER_ORDER, adapterStatus, deepSearchAdapter, findAdapter, isExecutable, setAdapter } from "./adapters.js";
+import { setupAdapter } from "./setup.js";
 import { loadLiveState } from "./live.js";
 import { inputCursorX, renderFrame } from "./panes.js";
 import { promptRow } from "./layout.js";
 import { createInput, handleKey } from "./input.js";
-import { COMMAND_NAMES, suggest } from "./suggest.js";
+import { COMMAND_NAMES, PASSTHROUGH, suggest } from "./suggest.js";
+import { findTask, runHive, setLimit, setPaused, splitArgs } from "./actions.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
 import { createMonitor } from "./monitor.js";
@@ -61,6 +63,21 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   configureWidth({ cjk: cjkLocale });
   const t = messages(lang);
   const theme = createTheme(options.color ?? detectColor());
+  // Without an executor the queen cannot do anything, so the search runs before
+  // the full-screen UI: a thorough lookup first, then an install/path choice.
+  if (!options.demo && process.stdin.isTTY && process.stdout.isTTY) {
+    let found = deepSearchAdapter({ repo });
+    // Persist a hit outside PATH: the rest of the TUI resolves the adapter via
+    // .hive/adapters.json.
+    if (found && found.source !== "config") setAdapter(repo, found.adapter, found.path);
+    if (!found) {
+      found = await setupAdapter({ repo, t });
+      if (!found) {
+        process.stderr.write(t.setupQuitMsg + "\n");
+        return 1;
+      }
+    }
+  }
   let state;
   if (options.demo) {
     state = demoState();
@@ -217,64 +234,109 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     refreshAdapter();
     state.chat.push({ role: "queen", text: t.adapterSet(name, binPath) });
   };
-  /** /install <claude|codex|dsh> — npm install -g in the background, then re-detect. */
-  const installCommand = (arg) => {
-    const name = arg.trim().toLowerCase();
-    const pkg = INSTALL_PACKAGES[name];
-    if (!pkg) {
-      state.chat.push({ role: "error", text: t.installUsage });
-      return;
-    }
-    state.chat.push({ role: "queen", text: t.installStart(pkg) });
-    draw();
-    const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-    const child = spawn(npm, ["install", "-g", pkg], { stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    child.stdout?.on("data", (chunk) => { output += chunk; });
-    child.stderr?.on("data", (chunk) => { output += chunk; });
-    child.on("error", (error) => {
-      state.chat.push({ role: "error", text: t.installFail(error.message) });
-      draw();
-    });
-    child.on("close", (code) => {
-      if (code !== 0) {
-        const tail = output.trim().split("\n").slice(-2).join(" ");
-        state.chat.push({ role: "error", text: t.installFail(tail || "npm exited " + code) });
-        draw();
-        return;
-      }
-      refreshAdapter();
-      state.chat.push({
-        role: "queen",
-        text: foundAdapter ? t.installDone(foundAdapter.adapter) : t.installFail("npm finished but no adapter is on PATH"),
-      });
-      draw();
-    });
-  };
+
   const helpText = () => {
     const lines = COMMAND_NAMES.map((name) => "/" + name + "  " + (t.commands[name] || ""));
     return lines.join("\n") + "\n" + t.hint;
   };
+  /** Append a line to the chat and repaint. */
+  const say = (role, text) => {
+    if (text === "" || text == null) return;
+    state.chat.push({ role, text });
+    draw();
+  };
+
+  /** Run one hive subcommand and echo its output as a dim block. */
+  const runEcho = async (label, argv) => {
+    say("output", "› " + label);
+    const result = await runHive(repo, argv);
+    const body = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n") || t.noOutput;
+    const prefix = result.code === 0 ? "" : "[" + (result.code ?? "error") + "] ";
+    say("output", prefix + body);
+  };
+
+  /** Resolve a card by id or unique title fragment. */
+  const findCard = async (needle) => {
+    const result = await runHive(repo, ["tasks", "list", "--json", "--limit", "200"]);
+    let tasks = [];
+    try {
+      const parsed = JSON.parse(result.stdout);
+      tasks = Array.isArray(parsed) ? parsed : parsed.items || [];
+    } catch {
+      say("error", result.stderr.trim() || t.boardUnreadable);
+      return null;
+    }
+    const found = findTask(tasks, needle);
+    if (found.kind === "one") return found.task;
+    if (found.kind === "many") {
+      say("error", t.ambiguousCard(found.tasks.slice(0, 5).map((task) => task.title).join(" / ")));
+      return null;
+    }
+    say("error", t.noSuchCard(needle));
+    return null;
+  };
+
+  const cardCommand = (verb, build) => async (arg) => {
+    const needle = (arg || "").trim();
+    if (!needle) return say("error", t.cmdCardNeedle);
+    const task = await findCard(needle);
+    if (task) await runEcho("hive tasks " + verb + " " + task.id, build(task));
+  };
+
+  const splitOnBar = (arg) => (arg || "").split("|").map((part) => part.trim());
+
   const COMMANDS = {
-    help: () => state.chat.push({ role: "queen", text: helpText() }),
-    board: () => { flags.fullBoard = !flags.fullBoard; },
-    events: () => { flags.eventsExpanded = !flags.eventsExpanded; },
-    collapse: () => { flags.chatCollapsed = !flags.chatCollapsed; },
-    think: () => { flags.thinkingExpanded = !flags.thinkingExpanded; },
+    help: () => say("queen", helpText()),
+    board: () => { flags.fullBoard = !flags.fullBoard; draw(); },
+    events: () => { flags.eventsExpanded = !flags.eventsExpanded; draw(); },
+    collapse: () => { flags.chatCollapsed = !flags.chatCollapsed; draw(); },
+    think: () => { flags.thinkingExpanded = !flags.thinkingExpanded; draw(); },
     quit: () => { cleanup(); process.exit(0); },
     adapter: (arg) => setAdapterCommand(arg),
-    install: (arg) => installCommand(arg),
+    add: async (arg) => {
+      const [title, acceptance] = splitOnBar(arg);
+      if (!title || !acceptance) return say("error", t.cmdAddUsage);
+      await runEcho("hive tasks add", ["tasks", "add", "--title", title, "--acceptance", acceptance]);
+    },
+    claim: cardCommand("claim", (task) => ["tasks", "claim", task.id, "--agent", "queen-tui"]),
+    done: cardCommand("done", (task) => ["tasks", "done", task.id]),
+    retry: cardCommand("retry", (task) => ["tasks", "retry", task.id]),
+    rm: cardCommand("rm", (task) => ["tasks", "rm", task.id]),
+    fail: async (arg) => {
+      const [title, reason] = splitOnBar(arg);
+      if (!title || !reason) return say("error", t.cmdFailUsage);
+      const task = await findCard(title);
+      if (task) await runEcho("hive tasks fail " + task.id, ["tasks", "fail", task.id, "--reason", reason]);
+    },
+    limit: (arg) => {
+      const [role, value] = splitArgs(arg);
+      const n = Number(value);
+      if (!role || !Number.isInteger(n) || n < 0) return say("error", t.cmdLimitUsage);
+      setLimit(repo, role, n);
+      say("queen", t.limitSet(role, n));
+    },
+    pause: (arg) => {
+      setPaused(repo, true, (arg || "").trim());
+      say("queen", t.paused((arg || "").trim()));
+    },
+    resume: () => { setPaused(repo, false); say("queen", t.resumed); },
+    archive: () => runEcho("hive tasks gc --archive", ["tasks", "gc", "--archive", "--before", new Date().toISOString()]),
   };
+
   /** Slash commands only: every plain letter is text, so nothing is eaten. */
   const runCommand = (line) => {
     const trimmed = line.trim();
     const [, name, ...rest] = trimmed.match(/^(\S+)\s*(.*)$/s) || [];
-    const command = COMMANDS[(name || "").toLowerCase()];
-    if (!command) {
-      state.chat.push({ role: "error", text: t.unknownCommand(name || "") });
+    const key = (name || "").toLowerCase();
+    const command = COMMANDS[key];
+    if (command) { command(rest.join(" ")); return; }
+    const passthrough = PASSTHROUGH[key];
+    if (passthrough) {
+      const args = splitArgs(rest.join(" "));
+      void runEcho("hive " + [key, ...args].join(" "), [...passthrough, ...args]);
       return;
     }
-    command(rest.join(" "));
+    state.chat.push({ role: "error", text: t.unknownCommand(name || "") });
   };
   const onKey = (data) => {
     const key = data.toString();

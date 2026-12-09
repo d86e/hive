@@ -355,7 +355,7 @@ Status: proposed | accepted | superseded by NNNN.
 
 - **终端 TUI（`hive` / `hive tui`）**：看板预览（最新 20 个任务）、对话、事件与输入框；所有
   可打印字符都是输入，命令走斜杠（`/help`、`/board`、`/events`、`/collapse`、`/think`、
-  `/adapter`、`/install`、`/quit`），tab 切焦点，enter 发送，ctrl-c 退出；思考默认折叠。
+  `/adapter`、`/quit`），tab 切焦点，enter 发送，ctrl-c 退出；思考默认折叠。
   内嵌循环每 15 秒用探测到的 adapter 跑一轮 `hive-runner supervise --once`。
 - **宿主绑定**：`hive init` 写 Claude Code 的 `.claude/commands/queen.md`（`/queen`）与 Codex
   的 `.codex/prompts/queen.md`（`/prompts:queen`），两者都要求女王只建任务、不实现。

@@ -614,10 +614,21 @@ Every printable character is prompt text — there are no bare-letter shortcuts.
 | `/collapse` | collapse or expand the conversation |
 | `/think` | expand or collapse thinking blocks |
 | `/adapter <claude\|codex\|dsh> <path>` | check the binary is executable and save it in `.hive/adapters.json` |
-| `/install <claude\|codex\|dsh>` | `npm install -g` the adapter in the background, then re-detect |
 | `/quit` | leave the TUI |
 
-Flags and environment:
+Typing `/` opens a palette (arrows select, tab/enter complete). Beyond the view commands it
+carries the daily panel actions and a passthrough for the hive verbs:
+
+| Command | What it does |
+|---|---|
+| `/add <title> \| <acceptance>` | create a card |
+| `/claim`, `/done`, `/fail <title> \| <reason>`, `/retry`, `/rm` | act on one card by id or unique title fragment |
+| `/limit <role> <n>` | write the role cap into `.hive/limits.json` |
+| `/pause [reason]`, `/resume` | stop or resume dispatch (the supervisor reads the same marker) |
+| `/archive` | archive finished cards |
+| `/<verb> ...` | passthrough for `tasks`, `intervene`, `review`, `anomalies`, `supervise`, `service`, `run`, `plan`, `gc`, `lesson`, `mode`, `guard`, `release`, `renew`, `verdict`, `recall`, `commit`, `stats`, `doctor`, `sync`, `nodes`, `watch`, `roles`, `init` |
+
+`Esc` leaves the full-board view. Flags and environment:
 
 ```bash
 hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
@@ -638,8 +649,10 @@ never replaced by a tick. Replies and thinking persist in `.hive/queen/chat.json
 Detection order is **claude → codex → dsh**; for each adapter the saved `.hive/adapters.json`
 path wins, then the `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` override, then the
 binary on `PATH`. `/adapter <name> <path>` writes the per-repository path (it must be an
-executable file), and `/install <name>` runs `npm install -g @anthropic-ai/claude-code`,
-`@openai/codex` or `@deepseek-ai/dsh`.
+executable file). Before the full-screen UI starts, the TUI searches `.hive/adapters.json`,
+`HIVE_*_BIN`, `PATH`, `~/.local/bin`, the npm `-g`/bun/pnpm/homebrew prefixes; when nothing is
+found it offers to install **claude**, **codex** or **dsh**, or to point at an existing binary —
+and it will not open the queen without one.
 
 The queen runs one adapter turn per message: `claude -p <prompt> --allowedTools Bash(hive:*)`
 (the queen acts through the hive CLI only), `codex exec [--model M] <prompt>`, or

@@ -7,6 +7,11 @@ import { renderFrame } from "../src/tui/panes.js";
 import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
 import { suggest } from "../src/tui/suggest.js";
+import { findTask, readLimits, setLimit, setPaused, splitArgs } from "../src/tui/actions.js";
+import { deepSearchAdapter } from "../src/tui/adapters.js";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { findAdapter, setAdapter } from "../src/tui/adapters.js";
 import { createInput, handleKey } from "../src/tui/input.js";
 import { mapTask, readChat, readEvents, relativeAge } from "../src/tui/live.js";
@@ -102,10 +107,54 @@ test("boxes and lane rules never drift, whatever the size or glyphs", () => {
   }
 });
 
+test("the executor search reaches beyond PATH", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "hive-search-"));
+  t.after(() => { try { rmSync(home, { recursive: true, force: true }); } catch { /* gone */ } });
+  const bin = join(home, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const found = deepSearchAdapter({ repo: join(home, "repo"), env: { HOME: home, PATH: "" } });
+  assert.equal(found && found.adapter, "claude");
+  assert.equal(deepSearchAdapter({ repo: join(home, "repo"), env: { HOME: join(home, "empty"), PATH: "" } }), null);
+});
+
+test("card lookup matches by id or unique title fragment", () => {
+  const tasks = [
+    { id: "t-1", title: "Add pagination" },
+    { id: "t-2", title: "Fix token refresh" },
+  ];
+  assert.deepEqual(findTask(tasks, "T-1"), { kind: "one", task: tasks[0] });
+  assert.deepEqual(findTask(tasks, "pagination"), { kind: "one", task: tasks[0] });
+  assert.equal(findTask(tasks, "fix").kind, "one");
+  assert.equal(findTask(tasks, "zzz").kind, "none");
+  assert.equal(findTask([...tasks, { id: "t-3", title: "Fix uploads" }], "fix").kind, "many");
+  assert.equal(findTask(tasks, "").kind, "none");
+});
+
+test("command tails split into argv with quotes", () => {
+  assert.deepEqual(splitArgs("add --title 'two words' --role coder"), ["add", "--title", "two words", "--role", "coder"]);
+  assert.deepEqual(splitArgs('a "b c" d'), ["a", "b c", "d"]);
+  assert.deepEqual(splitArgs("   "), []);
+});
+
+test("role caps and dispatch pause land in .hive", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "hive-tui-actions-"));
+  t.after(() => { try { rmSync(repo, { recursive: true, force: true }); } catch { /* gone */ } });
+  setLimit(repo, "coder", 3);
+  setLimit(repo, "tester", 0);
+  assert.deepEqual(readLimits(repo), { coder: 3, tester: 0 });
+  assert.equal(setPaused(repo, true, "release").paused, true);
+  assert.equal(JSON.parse(readFileSync(join(repo, ".hive", "supervise", "paused.json"), "utf8")).reason, "release");
+  assert.equal(setPaused(repo, false).paused, false);
+  assert.equal(existsSync(join(repo, ".hive", "supervise", "paused.json")), false);
+});
+
 test("the slash palette lists and filters commands", () => {
-  assert.deepEqual(suggest("/"), ["help", "board", "events", "collapse", "think", "adapter", "install", "quit"]);
+  const all = suggest("/");
+  assert.ok(all.includes("tasks") && all.includes("limit") && all.includes("archive"), "hive verbs are exposed");
+  assert.ok(!all.includes("install"), "/install was removed: executors are installed outside the TUI");
   assert.deepEqual(suggest("/bo"), ["board"]);
-  assert.deepEqual(suggest("/ad"), ["adapter"]);
+  assert.deepEqual(suggest("/ada"), ["adapter"]);
   assert.equal(suggest("hello"), null);
   assert.equal(suggest("/adapter claude"), null, "arguments close the palette");
 });

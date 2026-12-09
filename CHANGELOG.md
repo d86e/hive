@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.1] - 2026-12-09
+
+### Added
+
+- **Slash-command palette.** Typing `/` opens a filtered menu with a one-line description per
+  command (arrows scroll, tab/enter completes, escape closes). It covers the daily panel actions —
+  `/add`, `/claim`, `/done`, `/fail`, `/retry`, `/rm` by id or unique title fragment, `/limit`
+  (writes `.hive/limits.json`), `/pause`/`/resume` (the marker the supervisor reads) and
+  `/archive` — plus a passthrough for `tasks`, `intervene`, `review`, `anomalies`, `supervise`,
+  `service`, `run`, `plan`, `gc`, `lesson`, `mode`, `guard`, `release`, `renew`, `verdict`,
+  `recall`, `commit`, `stats`, `doctor`, `sync`, `nodes`, `watch`, `roles` and `init`.
+- **First-run executor gate.** Before the full-screen UI starts, the TUI searches
+  `.hive/adapters.json`, `HIVE_*_BIN`, `PATH`, `~/.local/bin`, and the npm `-g`/bun/pnpm/homebrew
+  prefixes. If no executor exists it offers to install claude/codex/dsh or to point at an existing
+  binary, then persists the result; it never opens the queen without one. `/install` is gone.
+
+### Changed
+
+- The top bar mirrors the DSH panel: repo, supervisor state, task total, oldest pending card, the
+  release badge, executor and anomaly count, with low-value segments dropped on narrow terminals.
+- The board renders as four kanban lanes with the panel's frozen order and labels
+  (`pending`, `In progress`, `done`, `failed` / 待办, 进行中, 已完成, 失败), cards show only the
+  task name, and the preview keeps about 2/5 of the window (min 5–7 rows, max 20).
+- `esc` leaves the full-board view.
+- Task ids never appear in the user-facing TUI; the queen refers to cards by title.
+
+### Fixed
+
+- Stable geometry: the minimum board height, zero-width handling for combining marks/emoji
+  modifiers, and a clear-on-resize repaint keep the lane rules and borders aligned at any size.
+- The demo fixture is neutral (no customer project names) and the queen decides routine splits
+  instead of asking permission.
+
 ## Unreleased
 
 ### Added
