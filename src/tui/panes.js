@@ -43,8 +43,12 @@ function renderStatus(canvas, state, cols, t) {
   canvas.text(Math.max(0, cols - width(right)), 0, right, "dim", cols);
 }
 
-/** Board order: work that needs attention first, history last. */
-const BOARD_STATES = ["failed", "claimed", "pending", "done"];
+/**
+ * Lane order is frozen by the DSH panel (dsh-hive-panel LANE_ORDER): pending,
+ * claimed, done, failed. The CLI must not invent its own order — a user moves
+ * between the panel and the terminal and expects the same board.
+ */
+const BOARD_STATES = ["pending", "claimed", "done", "failed"];
 
 function stateLabel(t, key) {
   if (key === "failed") return t.failed;

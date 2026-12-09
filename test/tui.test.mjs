@@ -62,7 +62,7 @@ test("the frame shows board, queen, counts and input", () => {
   const theme = createTheme("none");
   const text = renderFrame({ state: demoState(), theme, cols: 100, rows: 30, t: messages("en"), flags: {} }).join("\n");
   assert.match(text, /Tasks/);
-  assert.match(text, /PENDING 6/);
+  assert.match(text, /pending 6/);
   assert.match(text, /Queen/);
   assert.match(text, /> _/);
 });
@@ -119,6 +119,10 @@ test("zh-CN renders the same frame in Chinese", () => {
   const text = renderFrame({ state: demoState(), theme, cols: 100, rows: 30, t: messages("zh-CN"), flags: {} }).join("\n");
   assert.match(text, /看板/);
   assert.match(text, /待办 6/);
+  // Lane order is frozen by the DSH panel: pending, claimed, done, failed.
+  assert.ok(text.indexOf("待办") < text.indexOf("进行中"));
+  assert.ok(text.indexOf("进行中") < text.indexOf("已完成"));
+  assert.ok(text.indexOf("已完成") < text.indexOf("失败"));
   assert.match(text, /女王/);
 });
 
