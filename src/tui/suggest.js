@@ -9,14 +9,13 @@ export const COMMAND_NAMES = [
   // governance
   "limit", "pause", "resume", "archive",
   // short hive verbs (no long argument list)
-  "tasks", "supervise", "service", "anomalies", "doctor", "watch",
+  "tasks", "supervise", "anomalies", "doctor", "watch",
 ];
 
 /** Short hive verbs exposed 1:1 as /<name> <args>. */
 export const PASSTHROUGH = {
   tasks: ["tasks"],
   supervise: ["supervise"],
-  service: ["service"],
   anomalies: ["anomalies"],
   doctor: ["doctor"],
   watch: ["watch"],

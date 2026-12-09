@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.5] - 2026-12-09
+
+### Changed
+
+- Removed `/service` from the palette: the systemd/launchd unit is installed automatically on
+  headless start-up, it is not a TUI action.
+
 ## [2.5.4] - 2026-12-09
 
 ### Changed
