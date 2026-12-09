@@ -18,22 +18,29 @@ function boxOf(flags) {
   return flags.box === "ascii" ? BOX.ascii : BOX.unicode;
 }
 
+/** Gate phase in words, so the strip reads like a sentence, not a debug dump. */
+function gateWord(t, phase) {
+  if (phase === "base") return t.gateBase;
+  if (phase === "group") return t.gateGroup;
+  if (phase === "overall") return t.gateOverall;
+  if (phase === "released") return t.gateReleased;
+  if (phase === "no-overall") return t.gateNoOverall;
+  return null;
+}
+
 function renderStatus(canvas, state, cols, t) {
   const s = state.status;
-  const parts = ["hive", state.repo, s.state === "running" ? "● running" : "· idle"];
-  if (s.phase) parts.push("phase " + s.phase);
-  // The embedded round is what the monitor just did; the heartbeat counter is
-  // only shown before a monitor has produced a round.
-  if (s.lastRound) {
-    parts.push("round " + [s.lastRound.dispatched, s.lastRound.done, s.lastRound.failed].join("/"));
-  } else if (s.round) parts.push("round " + s.round);
-  if (s.since) parts.push(s.since + " ago");
-  parts.push("queue " + s.queue);
+  const parts = [state.repo, s.state === "running" ? t.stateRunning : t.stateIdle];
+  const gate = gateWord(t, s.phase);
+  if (gate) parts.push(gate);
+  // Only report a round that actually did something; a zero round is noise.
+  if (s.lastRound && s.lastRound.dispatched > 0) {
+    parts.push(t.round(s.lastRound.dispatched, s.lastRound.done, s.lastRound.failed));
+  }
   const rightParts = [];
-  if (s.adapter) rightParts.push(s.adapter);
-  if (s.coder && s.coder !== "-") rightParts.push("coder " + s.coder);
-  if (s.tester && s.tester !== "-") rightParts.push("tester " + s.tester);
-  if (s.anomalies) rightParts.push(s.anomalies + " anomaly");
+  if (s.adapter) rightParts.push(t.adapterLabel + " " + s.adapter);
+  if (s.coder && s.coder !== "-") rightParts.push(t.rolesLabel(s.coder, s.tester && s.tester !== "-" ? s.tester : "-"));
+  if (s.anomalies) rightParts.push(t.anomaly(s.anomalies));
   const left = " " + parts.join(" · ");
   const right = rightParts.join(" · ");
   // The right group owns its cells: truncate the left text so a long status
