@@ -203,12 +203,17 @@ function renderInput(canvas, y, cols, input, t, { block = true, prefix = null } 
 }
 
 function renderChat(canvas, region, cols, state, t, flags, box) {
-  titledRule(canvas, region.y, cols, t.queen, { focused: flags.focus === "chat", left: box.ml, right: box.mr, h: box.h });
-  const area = Math.max(0, region.height - 1);
+  // In a task sub-session the top bar already says which card this is, so the
+  // queen rule disappears and the conversation owns the region.
+  const rule = !flags.subTask;
+  if (rule) {
+    titledRule(canvas, region.y, cols, t.queen, { focused: flags.focus === "chat", left: box.ml, right: box.mr, h: box.h });
+  }
+  const area = Math.max(0, region.height - (rule ? 1 : 0));
   const lines = chatLines(state, cols, t, flags);
   const visible = lines.slice(-area);
   visible.forEach((line, index) => {
-    canvas.text(1, region.y + 1 + index, truncate(line.text, cols - 2), line.style);
+    canvas.text(1, region.y + (rule ? 1 : 0) + index, truncate(line.text, cols - 2), line.style);
   });
 }
 
@@ -253,7 +258,6 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   const raw = flags.input || { text: "", cursor: 0 };
   renderInput(canvas, inputY, cols, raw, t, {
     block: flags.cursorBlock !== false,
-    prefix: sub ? t.subPrefix || "task> " : null,
   });
 
   // Close the input box: the prompt sits between the hint rule and this border.
@@ -312,11 +316,12 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
     eventsExpanded: flags.eventsExpanded === true,
     chatCollapsed: flags.chatCollapsed === true,
     fullBoard: flags.fullBoard === true,
+    subSession: Boolean(flags.subTask),
     taskCount: Math.min(state.tasks.length, 20),
   });
   const box = boxOf(flags);
   renderStatus(canvas, state, cols, t, flags);
-  renderBoard(canvas, layout.board, cols, state, t, theme, flags, box);
+  if (layout.board.height > 0) renderBoard(canvas, layout.board, cols, state, t, theme, flags, box);
   if (!flags.fullBoard) {
     renderChat(canvas, layout.chat, cols, state, t, flags, box);
     renderEvents(canvas, layout.events, cols, state, t, flags, box);

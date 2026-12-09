@@ -314,7 +314,21 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     flags.subTask = card;
     say("queen", t.subOpened(card.title));
     void runHive(repo, ["tasks", "show", card.id, "--json"]).then((detail) => {
-      if (detail.code === 0 && detail.stdout.trim()) say("output", detail.stdout.trim());
+      if (detail.code !== 0 || !detail.stdout.trim()) return;
+      let parsed = null;
+      try { parsed = JSON.parse(detail.stdout); } catch { /* keep raw below */ }
+      if (!parsed || typeof parsed !== "object") {
+        say("output", detail.stdout.trim());
+        return;
+      }
+      const scope = Array.isArray(parsed.scope) ? parsed.scope.join(", ") : parsed.scope;
+      const lines = [
+        t.detailState(parsed.state || "") + (parsed.role ? " · " + t.detailRole(parsed.role) : ""),
+        scope ? t.detailScope(scope) : null,
+        parsed.acceptance ? t.detailAcceptance(parsed.acceptance) : null,
+        parsed.reason ? t.detailReason(parsed.reason) : null,
+      ].filter(Boolean);
+      for (const line of lines) say("output", line);
     });
   };
 

@@ -17,10 +17,23 @@ export function promptRow(height) {
   return Math.max(0, height - 2);
 }
 
-export function computeLayout({ height, eventsExpanded = false, chatCollapsed = false, fullBoard = false, taskCount = 20 }) {
+export function computeLayout({ height, eventsExpanded = false, chatCollapsed = false, fullBoard = false, subSession = false, taskCount = 20 }) {
   const events = eventsExpanded ? EVENTS_EXPANDED : EVENTS_COLLAPSED;
   const status = { y: 0, height: STATUS };
   const footer = { y: Math.max(0, height - FOOTER), height: FOOTER };
+
+  // A task sub-session hides the board: the whole window belongs to the
+  // conversation with that one card.
+  if (subSession) {
+    const chat = Math.max(3, footer.y - STATUS - events);
+    return {
+      status,
+      board: { y: STATUS, height: 0, rows: 0 },
+      chat: { y: STATUS, height: chat },
+      events: { y: STATUS + chat, height: events },
+      footer,
+    };
+  }
 
   if (fullBoard) {
     const rows = clamp(height - STATUS - FOOTER - BOARD_CHROME, BOARD_MIN_ROWS, BOARD_MAX_ROWS);

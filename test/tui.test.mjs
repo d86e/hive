@@ -203,7 +203,9 @@ test("a task sub-session is unmistakable and escape returns", () => {
   assert.match(lines[0], /子会话：Cover the export flow/);
   const text = lines.join("\n");
   assert.match(text, /esc 返回女王/);
-  assert.match(text, /任务> /);
+  assert.match(text, /\n > /, "the prompt keeps its plain prefix");
+  assert.ok(!/待办 6/.test(text), "the board is hidden inside a sub-session");
+  assert.ok(!/^[├┌] 女王/m.test(text), "the queen rule is gone inside a sub-session");
   assert.ok(suggest("/").includes("task"), "/task opens the sub-session");
 });
 
