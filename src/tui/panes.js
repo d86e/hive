@@ -178,6 +178,12 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   const text = raw && typeof raw.text === "string" ? raw.text : "";
   const cursor = raw && Number.isInteger(raw.cursor) ? raw.cursor : Array.from(text).length;
   renderInput(canvas, inputY, cols, { text, cursor }, t);
+
+  // Close the input box: the prompt sits between the hint rule and this border.
+  const bottomY = region.y + 2;
+  canvas.set(0, bottomY, box.bl, "border");
+  for (let x = 1; x < cols - 1; x++) canvas.set(x, bottomY, box.h, "border");
+  canvas.set(cols - 1, bottomY, box.br, "border");
 }
 
 /** One full frame as lines (ANSI when the theme allows colour). */
