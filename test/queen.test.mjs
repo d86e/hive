@@ -9,6 +9,8 @@ import {
   buildQueenArgs,
   chatFile,
   createQueen,
+  extractAnswer,
+  extractSessionId,
 } from "../src/tui/queen.js";
 import { readChat } from "../src/tui/live.js";
 
@@ -145,14 +147,58 @@ test("the adapter PATH carries a hive shim so the queen can act", async () => {
   }
 });
 
-test("adapter argv mirrors hive-runner's buildSpec", () => {
+test("adapter argv carries the continuing queen session", () => {
   assert.deepEqual(buildQueenArgs("claude", "P", null), ["-p", "P", "--allowedTools", "Bash(hive:*)"]);
   assert.deepEqual(buildQueenArgs("claude", "P", "m"), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--model", "m"]);
-  assert.deepEqual(buildQueenArgs("codex", "P", null), ["exec", "P"]);
-  assert.deepEqual(buildQueenArgs("codex", "P", "m"), ["exec", "--model", "m", "P"]);
-  assert.deepEqual(buildQueenArgs("dsh", "P", null), ["headless", "P"]);
-  assert.deepEqual(buildQueenArgs("dsh", "P", "m"), ["headless", "P"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", null, { id: "S" }), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--resume", "S"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", null, { newId: "N" }), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--session-id", "N", "--output-format", "text"]);
+  assert.deepEqual(buildQueenArgs("codex", "P", null), ["exec", "--json", "P"]);
+  assert.deepEqual(buildQueenArgs("codex", "P", "m"), ["exec", "--model", "m", "--json", "P"]);
+  assert.deepEqual(buildQueenArgs("codex", "P", null, { id: "S" }), ["exec", "resume", "S", "P"]);
+  assert.deepEqual(buildQueenArgs("dsh", "P", null), ["headless", "--json", "P"]);
+  assert.deepEqual(buildQueenArgs("dsh", "P", null, { id: "S" }), ["headless", "--session-id", "S", "P"]);
   assert.throws(() => buildQueenArgs("nope", "P", null), /unknown adapter/);
+});
+
+test("session ids are read from JSON streams and replies from the final event", () => {
+  assert.equal(extractSessionId('{"type":"session","sessionId":"session-abc"}'), "session-abc");
+  assert.equal(extractSessionId("plain text"), null);
+  const dsh = [
+    '{"type":"session","sessionId":"session-1"}',
+    '{"type":"text","text":"hel"}',
+    '{"type":"text","text":"lo"}',
+    '{"type":"final","text":"hello"}',
+  ].join("\n");
+  assert.equal(extractAnswer(dsh, "dsh"), "hello");
+  assert.equal(extractSessionId(dsh), "session-1");
+  assert.equal(extractAnswer("plain answer", "claude"), "plain answer");
+});
+
+test("the second turn resumes the session the first turn stored", async () => {
+  const dir = tempRepo();
+  const restoreTasks = stubTasks(path.join(dir, "no-tasks"));
+  const argvFile = path.join(dir, "argv.txt");
+  const previous = process.env.ARGV_OUT;
+  process.env.ARGV_OUT = argvFile;
+  try {
+    const bin = script(dir, "fake-session", 'printf "%s\\n" "$@" >> "$ARGV_OUT"\necho "OK"');
+    const queen = createQueen({ repo: dir, adapter: "claude", bin });
+    const first = await queen.send("remember 7");
+    assert.equal(first.text, "OK");
+    assert.match(first.sessionId, /^[0-9a-f-]{36}$/);
+    const stored = JSON.parse(fs.readFileSync(path.join(dir, ".hive", "queen", "session.json"), "utf8"));
+    assert.equal(stored.id, first.sessionId);
+
+    await queen.send("what number?");
+    const argv = fs.readFileSync(argvFile, "utf8");
+    assert.match(argv, /--session-id/);
+    assert.match(argv, new RegExp("--resume\n" + first.sessionId));
+  } finally {
+    restoreTasks();
+    if (previous === undefined) delete process.env.ARGV_OUT;
+    else process.env.ARGV_OUT = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a missing binary rejects cleanly and keeps the user turn", async () => {

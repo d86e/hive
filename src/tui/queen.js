@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -35,24 +36,97 @@ export function chatFile(repo) {
   return path.join(repo, ".hive", "queen", "chat.jsonl");
 }
 
+/** The continuing adapter session of this repository's queen. */
+export function sessionFile(repo) {
+  return path.join(repo, ".hive", "queen", "session.json");
+}
+
+export function readQueenSession(repo, adapter) {
+  try {
+    const value = JSON.parse(fs.readFileSync(sessionFile(repo), "utf8"));
+    if (value && value.adapter === adapter && typeof value.id === "string" && value.id !== "") return value.id;
+  } catch {
+    // no session yet
+  }
+  return null;
+}
+
+export function writeQueenSession(repo, adapter, id) {
+  const file = sessionFile(repo);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ adapter, id, updatedAt: new Date().toISOString() }, null, 2) + "\n");
+  return id;
+}
+
 /**
  * Adapter argv, mirroring /Users/admin/Codes/hive-runner/src/adapter.js when the
  * binary is an explicit path (the runner's resolveProgram then contributes no
  * prefix): claude -p <prompt> [--model m], codex exec [--model m] <prompt>,
  * dsh headless <prompt>. The prompt is always one argv element.
  */
-export function buildQueenArgs(adapter, prompt, model) {
+export function buildQueenArgs(adapter, prompt, model, session = null) {
+  const id = session && typeof session.id === "string" && session.id !== "" ? session.id : null;
+  const freshId = session && typeof session.newId === "string" ? session.newId : null;
   if (adapter === "claude") {
     // The queen acts through the hive CLI only; grant exactly that shell scope.
-    return ["-p", prompt, "--allowedTools", "Bash(hive:*)", ...(model ? ["--model", model] : [])];
+    // A queen conversation is one continuing session: the first turn claims a
+    // known id (--session-id), every later turn resumes it (--resume).
+    const args = ["-p", prompt, "--allowedTools", "Bash(hive:*)"];
+    if (model) args.push("--model", model);
+    if (id) args.push("--resume", id);
+    else if (freshId) args.push("--session-id", freshId, "--output-format", "text");
+    return args;
   }
   if (adapter === "codex") {
-    return ["exec", ...(model ? ["--model", model] : []), prompt];
+    if (id) return ["exec", "resume", id, ...(model ? ["--model", model] : []), prompt];
+    return ["exec", ...(model ? ["--model", model] : []), "--json", prompt];
   }
   if (adapter === "dsh") {
-    return ["headless", prompt];
+    const args = ["headless"];
+    if (id) args.push("--session-id", id);
+    else args.push("--json");
+    args.push(prompt);
+    return args;
   }
   throw new Error("unknown adapter: " + adapter);
+}
+
+/** The session id of an adapter run, when the adapter reports it. */
+export function extractSessionId(stdout) {
+  for (const line of String(stdout).split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    try {
+      const event = JSON.parse(trimmed);
+      const id = event.sessionId || event.session_id || (event.type === "session" && event.sessionId);
+      if (typeof id === "string" && id !== "") return id;
+    } catch {
+      // not an event line
+    }
+  }
+  return null;
+}
+
+/** Final answer from JSONL adapter output (dsh --json, codex --json). */
+export function extractAnswer(stdout, adapter) {
+  const text = String(stdout);
+  if (adapter === "claude") return text.trim();
+  const lines = text.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("{"));
+  if (lines.length === 0) return text.trim();
+  let answer = "";
+  const texts = [];
+  for (const line of lines) {
+    try {
+      const event = JSON.parse(line);
+      if (event && event.type === "final" && typeof event.text === "string") answer = event.text;
+      else if (event && event.type === "text" && typeof event.text === "string") texts.push(event.text);
+    } catch {
+      // ignore malformed line
+    }
+  }
+  if (answer !== "") return answer;
+  if (texts.length > 0) return texts.join("");
+  return text.trim();
 }
 
 /** The queen role contract, capped; an absent contract is simply empty. */
@@ -149,16 +223,30 @@ export function createQueen({ repo, adapter, bin, model, timeoutMs = 120000 }) {
       // the prompt in the conversation, never a reply without a question.
       appendChat(cwd, "user", message, new Date().toISOString());
 
-      const prompt = buildPrompt(cwd, message);
-      const args = buildQueenArgs(adapter, prompt, model);
-      const shim = ensureHiveShim();
-      const env = {
-        ...process.env,
-        ...(model ? { HIVE_MODEL: model } : {}),
-        ...(shim ? { PATH: shim + path.delimiter + (process.env.PATH || "") } : {}),
-      };
+      return turn(message, readQueenSession(cwd, adapter), false).catch((error) => {
+        // A dead/resumed-away session must not wedge the queen: start a new one.
+        if (!readQueenSession(cwd, adapter)) throw error;
+        return turn(message, null, true);
+      });
+    },
+  };
 
-      return new Promise((resolve, reject) => {
+  /**
+   * One adapter turn. With a known session it resumes; a fresh turn claims a
+   * new id (claude) or captures the id the adapter reports (dsh/codex).
+   */
+  function turn(message, sessionId, fresh) {
+    const prompt = buildPrompt(cwd, message);
+    const newId = adapter === "claude" && !sessionId ? randomUUID() : null;
+    const args = buildQueenArgs(adapter, prompt, model, { id: sessionId, newId });
+    const shim = ensureHiveShim();
+    const env = {
+      ...process.env,
+      ...(model ? { HIVE_MODEL: model } : {}),
+      ...(shim ? { PATH: shim + path.delimiter + (process.env.PATH || "") } : {}),
+    };
+
+    return new Promise((resolve, reject) => {
         let child;
         try {
           child = spawn(bin, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -197,14 +285,18 @@ export function createQueen({ repo, adapter, bin, model, timeoutMs = 120000 }) {
             finish(reject, new Error("adapter exited " + code + ": " + (stderr.trim() || stdout.trim() || bin)));
             return;
           }
-          const answer = stdout.trim();
+          // Keep the conversation going: remember the id this turn used, or the
+          // one the adapter reported (dsh/codex print it in their JSON stream).
+          const answer = extractAnswer(stdout, adapter);
+          const acknowledged = extractSessionId(stdout);
+          const session = newId || sessionId || acknowledged;
+          if (session) writeQueenSession(cwd, adapter, session);
           // stderr carries the adapter's progress/reasoning when it has any.
           const thinking = stderr.trim();
           appendChat(cwd, "thinking", thinking, new Date().toISOString());
           appendChat(cwd, "queen", answer, new Date().toISOString());
-          finish(resolve, { text: answer, thinking });
+          finish(resolve, { text: answer, thinking, sessionId: session });
         });
-      });
-    },
-  };
+    });
+  }
 }

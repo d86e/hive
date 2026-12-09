@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-09
+
+### Added
+
+- **The queen is a continuing session.** Instead of one-shot calls, each turn resumes the same
+  adapter session: claude claims a session id on the first turn (\`--session-id\`) and every
+  later turn uses \`--resume\`; dsh captures its \`sessionId\` from \`headless --json\` and resumes
+  with \`--session-id\`; codex uses \`exec resume\`. The id lives in
+  \`.hive/queen/session.json\`; a dead session falls back to a fresh one so the queen never
+  wedges. This keeps the multi-turn reasoning and context management the adapters are good at.
+- Worker cards keep one session across attempts too (hive-runner 1.7.0), so a retry or a
+  reopened card continues its earlier conversation.
+
 ## [2.6.6] - 2026-12-09
 
 ### Changed

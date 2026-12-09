@@ -1,6 +1,6 @@
 {
   "name": "@d86e/hive",
-  "version": "2.6.6",
+  "version": "2.7.0",
   "description": "One entry point for a Hive swarm: init, roles, sync, run, tasks, board, commit, stats, doctor and plan, routing to the four tools.",
   "type": "module",
   "bin": {
@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "hive-consensus": "^1.5.0",
-    "hive-runner": "^1.6.0",
+    "hive-runner": "^1.7.0",
     "hive-tasks": "^1.16.0",
     "merge-on-commit": "^1.0.28"
   },
