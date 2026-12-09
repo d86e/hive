@@ -6,7 +6,7 @@ import { createTheme } from "../src/tui/theme.js";
 import { renderFrame } from "../src/tui/panes.js";
 import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
-import { findAdapter } from "../src/tui/adapters.js";
+import { findAdapter, setAdapter } from "../src/tui/adapters.js";
 import { createInput, handleKey } from "../src/tui/input.js";
 import { mapTask, readChat, readEvents, relativeAge } from "../src/tui/live.js";
 import fs from "node:fs";
@@ -86,6 +86,18 @@ test("events and chat are read from .hive", () => {
   assert.deepEqual(readEvents(dir), [{ ts: "06:51", kind: "task_fail", text: "dsl-400 boom" }]);
   assert.deepEqual(readChat(dir), [{ role: "queen", text: "hi" }]);
   assert.equal(mapTask({ id: "t1", role: "coder", state: "pending", title: "x" }).id, "t1");
+});
+
+test("a saved adapter path wins and unexecutable paths are ignored", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "hive-adapter-cfg-"));
+  const bin = path.join(repo, "claude");
+  fs.writeFileSync(bin, "#!/bin/sh\n", { mode: 0o755 });
+  setAdapter(repo, "claude", bin);
+  const found = findAdapter({ repo, env: { PATH: "/nonexistent" } });
+  assert.equal(found.adapter, "claude");
+  assert.equal(found.source, "config");
+  setAdapter(repo, "claude", path.join(repo, "missing"));
+  assert.equal(findAdapter({ repo, env: { PATH: "/nonexistent" } }), null);
 });
 
 test("adapter resolution prefers the env override, then claude before codex", () => {

@@ -1,7 +1,8 @@
 import { createTheme, detectColor } from "./theme.js";
 import { messages, pickLanguage } from "./i18n.js";
 import { demoState } from "./demo.js";
-import { adapterStatus, findAdapter } from "./adapters.js";
+import { spawn } from "node:child_process";
+import { ADAPTER_ORDER, INSTALL_PACKAGES, adapterStatus, findAdapter, isExecutable, setAdapter } from "./adapters.js";
 import { loadLiveState } from "./live.js";
 import { renderFrame } from "./panes.js";
 import { createInput, handleKey } from "./input.js";
@@ -70,7 +71,9 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     }
     if (state.chat.length === 0) state.chat.push({ role: "queen", text: t.welcome(state.counts) });
   }
-  const foundAdapter = findAdapter();
+  let foundAdapter = findAdapter({ repo });
+  // No adapter is a first-run state, not an error: say what to do about it.
+  if (!options.demo && !foundAdapter) state.chat.push({ role: "queen", text: t.adapterHelp });
   const adapter = adapterStatus(foundAdapter);
   state.status.adapter = adapter.label;
   state.status.adapterHint = adapter.hint;
@@ -150,34 +153,127 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
       const at = state.chat.findIndex((message) => message.role === "waiting");
       if (at >= 0) state.chat.splice(at, 1);
       state.chat.push({ role: "error", text: String(error && error.message ? error.message : error) });
-    }).finally(() => { busy = false; draw(); });
+    }).finally(() => {
+      busy = false;
+      // Show what the queen just planned, then let the monitor dispatch it
+      // without waiting for the next scheduled round.
+      try {
+        const fresh = loadLiveState(repo);
+        state.counts = fresh.counts;
+        state.more = fresh.more;
+        state.tasks = fresh.tasks;
+        state.events = fresh.events;
+      } catch {
+        // a board that cannot be read keeps the previous frame
+      }
+      draw();
+      void monitor?.tick();
+    });
   };
 
   const focusOrder = ["chat", "board", "events"];
+  /** Re-detect the adapter and restart the monitor with the new executor. */
+  const refreshAdapter = () => {
+    foundAdapter = findAdapter({ repo });
+    const status = adapterStatus(foundAdapter);
+    state.status.adapter = status.label;
+    state.status.adapterHint = status.hint;
+    if (!options.demo && options.monitor) {
+      monitor?.stop();
+      monitor = null;
+      startMonitor();
+    }
+  };
+  /** /adapter <claude|codex|dsh> <path> — remember the binary in .hive/adapters.json */
+  const setAdapterCommand = (arg) => {
+    const parts = arg.trim().split(/\s+/);
+    const name = parts[0];
+    const binPath = parts.slice(1).join(" ");
+    if (!ADAPTER_ORDER.includes(name) || binPath === "") {
+      state.chat.push({ role: "error", text: t.adapterUsage });
+      return;
+    }
+    if (!isExecutable(binPath)) {
+      state.chat.push({ role: "error", text: t.adapterBad(binPath) });
+      return;
+    }
+    setAdapter(repo, name, binPath);
+    refreshAdapter();
+    state.chat.push({ role: "queen", text: t.adapterSet(name, binPath) });
+  };
+  /** /install <claude|codex|dsh> — npm install -g in the background, then re-detect. */
+  const installCommand = (arg) => {
+    const name = arg.trim().toLowerCase();
+    const pkg = INSTALL_PACKAGES[name];
+    if (!pkg) {
+      state.chat.push({ role: "error", text: t.installUsage });
+      return;
+    }
+    state.chat.push({ role: "queen", text: t.installStart(pkg) });
+    draw();
+    const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+    const child = spawn(npm, ["install", "-g", pkg], { stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout?.on("data", (chunk) => { output += chunk; });
+    child.stderr?.on("data", (chunk) => { output += chunk; });
+    child.on("error", (error) => {
+      state.chat.push({ role: "error", text: t.installFail(error.message) });
+      draw();
+    });
+    child.on("close", (code) => {
+      if (code !== 0) {
+        const tail = output.trim().split("\n").slice(-2).join(" ");
+        state.chat.push({ role: "error", text: t.installFail(tail || "npm exited " + code) });
+        draw();
+        return;
+      }
+      refreshAdapter();
+      state.chat.push({
+        role: "queen",
+        text: foundAdapter ? t.installDone(foundAdapter.adapter) : t.installFail("npm finished but no adapter is on PATH"),
+      });
+      draw();
+    });
+  };
+  const COMMANDS = {
+    help: () => state.chat.push({ role: "queen", text: t.help }),
+    board: () => { flags.fullBoard = !flags.fullBoard; },
+    events: () => { flags.eventsExpanded = !flags.eventsExpanded; },
+    collapse: () => { flags.chatCollapsed = !flags.chatCollapsed; },
+    think: () => { flags.thinkingExpanded = !flags.thinkingExpanded; },
+    quit: () => { cleanup(); process.exit(0); },
+    adapter: (arg) => setAdapterCommand(arg),
+    install: (arg) => installCommand(arg),
+  };
+  /** Slash commands only: every plain letter is text, so nothing is eaten. */
+  const runCommand = (line) => {
+    const trimmed = line.trim();
+    const [, name, ...rest] = trimmed.match(/^(\S+)\s*(.*)$/s) || [];
+    const command = COMMANDS[(name || "").toLowerCase()];
+    if (!command) {
+      state.chat.push({ role: "error", text: t.unknownCommand(name || "") });
+      return;
+    }
+    command(rest.join(" "));
+  };
   const onKey = (data) => {
     const key = data.toString();
-    // Single-letter commands only fire on an empty prompt, so b/e/c/q are
-    // ordinary text once the user starts typing (and q no longer quits).
-    const idle = flags.input.text === "";
-    if (idle && key === "q") { cleanup(); process.exit(0); return; }
-    if (idle && key === "b") flags.fullBoard = !flags.fullBoard;
-    else if (idle && key === "e") flags.eventsExpanded = !flags.eventsExpanded;
-    else if (idle && key === "c") flags.chatCollapsed = !flags.chatCollapsed;
-    else {
-      const result = handleKey(flags.input, key);
-      flags.input = result.state;
-      const action = result.action;
-      if (action && action.type === "quit") { cleanup(); process.exit(0); return; }
-      if (action && action.type === "cycle-focus") {
-        flags.focus = focusOrder[(focusOrder.indexOf(flags.focus) + 1) % focusOrder.length];
-      } else if (action && action.type === "submit") {
+    const result = handleKey(flags.input, key);
+    flags.input = result.state;
+    const action = result.action;
+    if (action && action.type === "quit") { cleanup(); process.exit(0); return; }
+    if (action && action.type === "cycle-focus") {
+      flags.focus = focusOrder[(focusOrder.indexOf(flags.focus) + 1) % focusOrder.length];
+    } else if (action && action.type === "submit") {
+      if (action.text.startsWith("/")) {
+        runCommand(action.text.slice(1));
+      } else {
         state.chat.push({ role: "user", text: action.text });
         submit(action.text);
-      } else if (key === "\r") {
-        // Enter on an empty prompt keeps its old job: expand or hide the
-        // most recent thinking block.
-        flags.thinkingExpanded = !flags.thinkingExpanded;
       }
+    } else if (key === "\r") {
+      // Enter on an empty prompt still expands or hides the thinking block.
+      flags.thinkingExpanded = !flags.thinkingExpanded;
     }
     draw();
   };
@@ -197,7 +293,10 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     process.once(signal, () => { cleanup(); process.exit(0); });
   }
   draw();
-  if (!options.demo && options.monitor) {
+
+  /** Create the supervisor loop for the current adapter (hoisted for /adapter). */
+  function startMonitor() {
+    if (options.demo || !options.monitor || monitor !== null) return;
     monitor = createMonitor({
       repo,
       // Use the CLI the user actually has (claude/codex/dsh) as the executor.
@@ -227,6 +326,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     });
     monitor.start();
   }
+  startMonitor();
   process.once("exit", () => { monitor?.stop(); });
   await new Promise((resolve) => process.stdin.once("end", resolve));
   cleanup();
