@@ -68,11 +68,11 @@ export function runHive(repo, argv, { timeoutMs = 120000 } = {}) {
  * Picker entries in board order (pending, claimed, done, failed): a header per
  * non-empty state followed by its cards. Selection skips the headers.
  */
-export function groupTasks(tasks, labels, limit = 60) {
-  const order = ["pending", "claimed", "done", "failed"];
+export function groupTasks(tasks, labels, limit = 60, states = null) {
+  const order = states && states.length ? states : ["pending", "claimed", "done", "failed"];
   const buckets = { pending: [], claimed: [], done: [], failed: [] };
   for (const task of Array.isArray(tasks) ? tasks : []) {
-    if (buckets[task.state]) buckets[task.state].push(task);
+    if (buckets[task.state] && order.includes(task.state)) buckets[task.state].push(task);
   }
   const entries = [];
   for (const state of order) {

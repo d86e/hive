@@ -166,6 +166,15 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   /** One adapter turn per submit; the reply is appended when it resolves. */
   const submit = (text) => {
     if (options.demo) { state.chat.push({ role: "error", text: t.demoHint }); return; }
+    // A pending /fail picker: the next line is the failure reason.
+    if (flags.pendingAction && flags.pendingAction.kind === "fail") {
+      const { task } = flags.pendingAction;
+      flags.pendingAction = null;
+      state.chat.push({ role: "you", text });
+      draw();
+      void runEcho("hive tasks fail " + task.id, ["tasks", "fail", task.id, "--reason", text]);
+      return;
+    }
     // Sub-session: the line goes to this task, not to the queen.
     if (flags.subTask) {
       const card = flags.subTask;
@@ -259,9 +268,11 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     state.chat.push({ role: "queen", text: t.adapterSet(name, binPath) });
   };
 
-  const helpText = () => {
-    const lines = COMMAND_NAMES.map((name) => "/" + name + "  " + (t.commands[name] || ""));
-    return lines.join("\n") + "\n" + t.hint;
+  /** Help is one chat line per command: wrapping never merges two commands. */
+  const helpMessages = () => {
+    const messages = COMMAND_NAMES.map((name) => ({ role: "output", text: "/" + name + "  " + (t.commands[name] || "") }));
+    messages.push({ role: "output", text: t.hint });
+    return messages;
   };
   /** Append a line to the chat and repaint. */
   const say = (role, text) => {
@@ -309,6 +320,22 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
 
   const splitOnBar = (arg) => (arg || "").split("|").map((part) => part.trim());
 
+  /** Load cards, filter by state and open the picker with a per-card action. */
+  const pickAndRun = async (states, run) => {
+    const result = await runHive(repo, ["tasks", "list", "--json", "--limit", "200"]);
+    let tasks = [];
+    try {
+      const parsed = JSON.parse(result.stdout);
+      tasks = Array.isArray(parsed) ? parsed : parsed.items || [];
+    } catch {
+      return say("error", result.stderr.trim() || t.boardUnreadable);
+    }
+    const entries = groupTasks(tasks, t, 60, states);
+    if (!entries.some((entry) => entry.kind === "task")) return say("error", t.noTasks);
+    flags.picker = { entries, index: firstSelectable(entries), run };
+    draw();
+  };
+
   /** Enter one card's sub-session (marked in the top bar and the prompt). */
   const openSubTask = (card) => {
     flags.subTask = card;
@@ -333,7 +360,10 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   };
 
   const COMMANDS = {
-    help: () => say("queen", helpText()),
+    help: () => {
+      for (const message of helpMessages()) state.chat.push(message);
+      draw();
+    },
     board: () => { flags.fullBoard = !flags.fullBoard; draw(); },
     events: () => { flags.eventsExpanded = !flags.eventsExpanded; draw(); },
     collapse: () => { flags.chatCollapsed = !flags.chatCollapsed; draw(); },
@@ -348,34 +378,49 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
         openSubTask(card);
         return;
       }
-      // No argument: a picker grouped like the board (pending first).
-      const result = await runHive(repo, ["tasks", "list", "--json", "--limit", "200"]);
-      let tasks = [];
-      try {
-        const parsed = JSON.parse(result.stdout);
-        tasks = Array.isArray(parsed) ? parsed : parsed.items || [];
-      } catch {
-        return say("error", result.stderr.trim() || t.boardUnreadable);
-      }
-      const entries = groupTasks(tasks, t);
-      if (!entries.some((entry) => entry.kind === "task")) return say("error", t.noTasks);
-      flags.picker = { entries, index: firstSelectable(entries) };
-      draw();
+      await pickAndRun(null, openSubTask);
     },
     add: async (arg) => {
       const [title, acceptance] = splitOnBar(arg);
       if (!title || !acceptance) return say("error", t.cmdAddUsage);
       await runEcho("hive tasks add", ["tasks", "add", "--title", title, "--acceptance", acceptance]);
     },
-    claim: cardCommand("claim", (task) => ["tasks", "claim", task.id, "--agent", "queen-tui"]),
-    done: cardCommand("done", (task) => ["tasks", "done", task.id]),
-    retry: cardCommand("retry", (task) => ["tasks", "retry", task.id]),
-    rm: cardCommand("rm", (task) => ["tasks", "rm", task.id]),
+    claim: async (arg) => {
+      if ((arg || "").trim()) return cardCommand("claim", (task) => ["tasks", "claim", task.id, "--agent", "queen-tui"])(arg);
+      await pickAndRun(["pending"], (task) => {
+        void runEcho("hive tasks claim " + task.id, ["tasks", "claim", task.id, "--agent", "queen-tui"]);
+      });
+    },
+    done: async (arg) => {
+      if ((arg || "").trim()) return cardCommand("done", (task) => ["tasks", "done", task.id])(arg);
+      await pickAndRun(["claimed"], (task) => {
+        void runEcho("hive tasks done " + task.id, ["tasks", "done", task.id]);
+      });
+    },
+    retry: async (arg) => {
+      if ((arg || "").trim()) return cardCommand("retry", (task) => ["tasks", "retry", task.id])(arg);
+      await pickAndRun(["failed"], (task) => {
+        void runEcho("hive tasks retry " + task.id, ["tasks", "retry", task.id]);
+      });
+    },
+    rm: async (arg) => {
+      if ((arg || "").trim()) return cardCommand("rm", (task) => ["tasks", "rm", task.id])(arg);
+      await pickAndRun(null, (task) => {
+        void runEcho("hive tasks rm " + task.id, ["tasks", "rm", task.id]);
+      });
+    },
     fail: async (arg) => {
-      const [title, reason] = splitOnBar(arg);
-      if (!title || !reason) return say("error", t.cmdFailUsage);
-      const task = await findCard(title);
-      if (task) await runEcho("hive tasks fail " + task.id, ["tasks", "fail", task.id, "--reason", reason]);
+      if ((arg || "").trim()) {
+        const [title, reason] = splitOnBar(arg);
+        if (!title || !reason) return say("error", t.cmdFailUsage);
+        const task = await findCard(title);
+        if (task) await runEcho("hive tasks fail " + task.id, ["tasks", "fail", task.id, "--reason", reason]);
+        return;
+      }
+      await pickAndRun(["claimed"], (task) => {
+        flags.pendingAction = { kind: "fail", task };
+        say("queen", t.failReasonPrompt(task.title));
+      });
     },
     limit: (arg) => {
       const [role, value] = splitArgs(arg);
@@ -409,6 +454,12 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   };
   const onKey = (data) => {
     const key = data.toString();
+    // A terminal may deliver a whole typed/pasted line in one chunk; handle it
+    // character by character so Enter still triggers the command.
+    if (key.length > 1 && !key.startsWith("\u001b")) {
+      for (const ch of key) onKey(Buffer.from(ch));
+      return;
+    }
     // The task picker owns the keys while it is open.
     if (flags.picker) {
       const picker = flags.picker;
@@ -420,7 +471,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
       if (key === "\r") {
         const entry = picker.entries[picker.index];
         flags.picker = null;
-        if (entry && entry.kind === "task") openSubTask(entry.task);
+        if (entry && entry.kind === "task") picker.run(entry.task);
         draw();
         return;
       }
@@ -436,6 +487,15 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
       if (key === "\u001b[A" || key === "\u001b[B") {
         const delta = key === "\u001b[A" ? -1 : 1;
         flags.menuIndex = (flags.menuIndex + delta + flags.menu.length) % flags.menu.length;
+        draw();
+        return;
+      }
+      if (key === "\r") {
+        // Enter runs the highlighted command: no two-step "complete then enter".
+        const selected = flags.menu[flags.menuIndex];
+        flags.input = createInput();
+        flags.menu = null;
+        runCommand("/" + selected);
         draw();
         return;
       }

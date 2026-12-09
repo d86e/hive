@@ -539,7 +539,7 @@ hive run --once --agent w1 --adapter claude
 | 命令 | 作用 |
 |---|---|
 | `/add <标题> \| <验收命令>` | 新建任务 |
-| `/claim`、`/done`、`/fail <标题> \| <原因>`、`/retry`、`/rm` | 按 ID 或唯一标题片段操作单张卡 |
+| `/claim`、`/done`、`/fail`、`/retry`、`/rm` | 从列表里选一张卡（↑↓、enter）；`/fail` 选完再输入原因 |
 | `/limit <角色> <数量>` | 写入 `.hive/limits.json` 的角色上限 |
 | `/pause [原因]`、`/resume` | 暂停/恢复派发（与监视器共用同一个标记） |
 | `/archive` | 归档已完成任务 |

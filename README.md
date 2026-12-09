@@ -622,7 +622,7 @@ carries the daily panel actions and a passthrough for the hive verbs:
 | Command | What it does |
 |---|---|
 | `/add <title> \| <acceptance>` | create a card |
-| `/claim`, `/done`, `/fail <title> \| <reason>`, `/retry`, `/rm` | act on one card by id or unique title fragment |
+| `/claim`, `/done`, `/fail`, `/retry`, `/rm` | pick one card from a list (↑↓, enter); `/fail` then asks for the reason |
 | `/limit <role> <n>` | write the role cap into `.hive/limits.json` |
 | `/pause [reason]`, `/resume` | stop or resume dispatch (the supervisor reads the same marker) |
 | `/archive` | archive finished cards |

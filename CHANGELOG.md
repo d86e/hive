@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.3] - 2026-12-09
+
+### Changed
+
+- `/claim`, `/done`, `/fail`, `/retry`, `/rm` pick the card from a list (↑↓, enter) like
+  `/task`; `/fail` asks for the reason after the pick.
+- Enter in the palette runs the highlighted command (no two-step completion), batched terminal
+  input is handled character by character, and `/help` prints one command per line.
+- Palette descriptions are rewritten shorter in both languages; long English text drops whole
+  words instead of showing a half word, and the frame never exceeds the terminal width.
+
 ## [2.6.2] - 2026-12-09
 
 ### Changed

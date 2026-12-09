@@ -280,8 +280,22 @@ function renderMenu(canvas, cols, t, flags, layout) {
     const name = names[start + i];
     if (!name) break;
     const selected = start + i === index;
-    const text = (selected ? "▸ " : "  ") + ("/" + name).padEnd(11) + (t.commands && t.commands[name] ? t.commands[name] : "");
-    canvas.text(2, top + i, truncate(text, cols - 4), selected ? "boldAccent" : "dim", cols - 4);
+    const label = (selected ? "▸ " : "  ") + ("/" + name).padEnd(11);
+    const description = t.commands && t.commands[name] ? t.commands[name] : "";
+    // Long descriptions drop by whole words, so English never shows a half word.
+    const room = cols - 4;
+    let text = label + description;
+    if (width(text) > room) {
+      const budget = room - width(label) - 1;
+      let kept = "";
+      for (const word of description.split(" ")) {
+        const next = kept ? kept + " " + word : word;
+        if (width(next) > budget) break;
+        kept = next;
+      }
+      text = kept ? label + kept : label.trimEnd();
+    }
+    canvas.text(2, top + i, truncate(text, room), selected ? "boldAccent" : "dim", room);
   }
 }
 
