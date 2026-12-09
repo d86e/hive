@@ -1,0 +1,128 @@
+/**
+ * Width-aware text for the terminal.
+ *
+ * A terminal cell is not a character: CJK, Hangul, kana, fullwidth forms and
+ * most emoji occupy two cells. Everything that draws must measure in cells or
+ * the right border drifts on any Chinese title.
+ *
+ * The wide ranges are the standard East Asian Wide/Fullwidth set (and the emoji
+ * planes); zero-width controls are dropped. This is deliberately a small table
+ * rather than a dependency.
+ */
+
+const WIDE = [
+  [0x1100, 0x115f], [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4dbf],
+  [0x4e00, 0x9fff], [0xa000, 0xa4cf], [0xa960, 0xa97f], [0xac00, 0xd7a3],
+  [0xf900, 0xfaff], [0xfe10, 0xfe19], [0xfe30, 0xfe6f], [0xff00, 0xff60],
+  [0xffe0, 0xffe6], [0x1f300, 0x1f64f], [0x1f900, 0x1f9ff],
+  [0x1fa70, 0x1faff], [0x20000, 0x2fffd], [0x30000, 0x3fffd],
+];
+
+/** Control characters (and DEL) contribute no cell. */
+function isZeroWidth(code) {
+  return code < 0x20 || (code >= 0x7f && code < 0xa0);
+}
+
+function isWide(code) {
+  for (const [start, end] of WIDE) {
+    if (code >= start && code <= end) return true;
+  }
+  return false;
+}
+
+/** One code point's cell width: 0 for controls, 2 for wide, 1 otherwise. */
+export function charWidth(ch) {
+  const code = ch.codePointAt(0);
+  if (code === undefined || isZeroWidth(code)) return 0;
+  return isWide(code) ? 2 : 1;
+}
+
+/** Display width of a string in terminal cells. */
+export function width(text) {
+  let total = 0;
+  for (const ch of String(text ?? "")) total += charWidth(ch);
+  return total;
+}
+
+/**
+ * Cut to at most `max` cells, appending an ellipsis when content was dropped.
+ * Never splits a wide character: one spare cell is left empty instead.
+ */
+export function truncate(text, max) {
+  const source = String(text ?? "");
+  if (max <= 0) return "";
+  if (width(source) <= max) return source;
+  if (max === 1) return "…";
+  const limit = max - 1;
+  let used = 0;
+  let out = "";
+  for (const ch of source) {
+    const w = charWidth(ch);
+    if (used + w > limit) break;
+    out += ch;
+    used += w;
+  }
+  return out + "…";
+}
+
+/** Right-pad with spaces to `max` cells (truncating when longer). */
+export function padEnd(text, max) {
+  const cut = truncate(text, max);
+  return cut + " ".repeat(Math.max(0, max - width(cut)));
+}
+
+/** Left-pad with spaces to `max` cells. */
+export function padStart(text, max) {
+  const cut = truncate(text, max);
+  return " ".repeat(Math.max(0, max - width(cut))) + cut;
+}
+
+/** Center within `max` cells (extra space goes right). */
+export function center(text, max) {
+  const cut = truncate(text, max);
+  const spare = Math.max(0, max - width(cut));
+  const left = Math.floor(spare / 2);
+  return " ".repeat(left) + cut + " ".repeat(spare - left);
+}
+
+/**
+ * Greedy wrap to `max` cells. Latin text prefers the last space on the line;
+ * CJK has no spaces, so it breaks between characters. A word longer than the
+ * line is hard-broken rather than overflowed.
+ */
+export function wrap(text, max) {
+  const source = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (source === "") return [""];
+  if (max <= 0) return [source];
+  const lines = [];
+  let line = "";
+  let used = 0;
+  let lastSpace = -1;
+  for (const ch of source) {
+    const w = charWidth(ch);
+    if (used + w > max && line !== "") {
+      if (ch === " ") continue;
+      if (lastSpace > 0) {
+        lines.push(line.slice(0, lastSpace));
+        line = line.slice(lastSpace + 1) + ch;
+        used = width(line);
+      } else {
+        lines.push(line);
+        line = ch;
+        used = w;
+      }
+      lastSpace = -1;
+      continue;
+    }
+    line += ch;
+    used += w;
+    if (ch === " ") lastSpace = line.length - 1;
+  }
+  if (line !== "") lines.push(line);
+  return lines.length > 0 ? lines : [""];
+}
+
+/** Strip ANSI escapes (tests and the plain (non-TTY) renderer). */
+export function stripAnsi(text) {
+  return String(text ?? "").replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "");
+}

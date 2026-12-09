@@ -5,6 +5,7 @@ import { coreInfo, resolveCore, route } from "./route.js";
 import { roles } from "./roles.js";
 import { nodes, sync } from "./sync.js";
 import { watch } from "./watch.js";
+import { runTui } from "./tui/tui.js";
 
 const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -28,6 +29,7 @@ const USAGE = [
   "  hive commit ...                  merge-on-commit",
   "  hive stats [--since 24h] [--json]",
   "  hive panel [--port 7717]         the read-only board",
+  "  hive tui [--demo] [--once]       the queen terminal interface",
   "  hive doctor                      check the wiring",
   "",
   "ENVIRONMENT",
@@ -36,8 +38,15 @@ const USAGE = [
 
 export async function main(argv) {
   const [first, ...rest] = argv;
+  const repo = process.cwd();
 
-  if (!first || first === "help" || first === "--help" || first === "-h") {
+  // Bare `hive` on a terminal is the queen; a pipe still gets plain usage.
+  if (!first) {
+    if (process.stdin.isTTY && process.stdout.isTTY) return runTui([], { repo });
+    process.stdout.write(USAGE + "\n");
+    return 0;
+  }
+  if (first === "help" || first === "--help" || first === "-h") {
     process.stdout.write(USAGE + "\n");
     return 0;
   }
@@ -45,8 +54,6 @@ export async function main(argv) {
     process.stdout.write(VERSION + "\n");
     return 0;
   }
-
-  const repo = process.cwd();
 
   if (first === "init") {
     return init(repo, { force: rest.includes("--force"), stealth: rest.includes("--stealth") });
@@ -56,6 +63,7 @@ export async function main(argv) {
   if (first === "sync") return sync(rest, repo);
   if (first === "nodes") return nodes(rest, repo);
   if (first === "watch") return watch(rest, repo);
+  if (first === "tui") return runTui(rest, { repo });
 
   const routed = route(argv);
   if (!routed) {

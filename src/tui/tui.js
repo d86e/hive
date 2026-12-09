@@ -5,6 +5,7 @@ import { adapterStatus, findAdapter } from "./adapters.js";
 import { loadLiveState } from "./live.js";
 import { renderFrame } from "./panes.js";
 import { createInput, handleKey } from "./input.js";
+import { createQueen } from "./queen.js";
 
 const ALT_ON = "\u001b[?1049h";
 const ALT_OFF = "\u001b[?1049l";
@@ -23,12 +24,26 @@ function parseArgs(argv) {
     else if (arg === "--lang") options.lang = argv[++i] ?? null;
     else if (arg === "--width") options.width = Number(argv[++i]);
     else if (arg === "--height") options.height = Number(argv[++i]);
+    else if (arg === "--box") options.box = argv[++i] ?? null;
   }
   return options;
 }
 
 function clampSize(value, fallback, low) {
   return Number.isFinite(value) && value >= low ? Math.floor(value) : fallback;
+}
+
+/**
+ * CJK-configured terminals commonly render box-drawing characters as
+ * double-width cells, which makes a rule wrapped from single cells take two
+ * lines. ASCII borders are one cell everywhere, so CJK locales default to them;
+ * HIVE_TUI_BOX or --box overrides either way.
+ */
+export function pickBox({ env = process.env, override } = {}) {
+  const explicit = override || env.HIVE_TUI_BOX;
+  if (explicit === "ascii" || explicit === "unicode") return explicit;
+  const tag = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
+  return /^(zh|ja|ko)/i.test(tag) ? "ascii" : "unicode";
 }
 
 export async function runTui(argv = [], { repo = process.cwd() } = {}) {
@@ -48,10 +63,19 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     }
     if (state.chat.length === 0) state.chat.push({ role: "queen", text: t.welcome(state.counts) });
   }
-  const adapter = adapterStatus(findAdapter());
+  const foundAdapter = findAdapter();
+  const adapter = adapterStatus(foundAdapter);
   state.status.adapter = adapter.label;
   state.status.adapterHint = adapter.hint;
-  const flags = { focus: "chat", thinkingExpanded: false, eventsExpanded: false, chatCollapsed: false, fullBoard: false, input: createInput() };
+  const flags = {
+    focus: "chat",
+    thinkingExpanded: false,
+    eventsExpanded: false,
+    chatCollapsed: false,
+    fullBoard: false,
+    input: createInput(),
+    box: pickBox({ override: options.box }),
+  };
   // One column short of the terminal: a line that exactly fills the last cell
   // can wrap on terminals that wrap eagerly, scrolling the whole frame up.
   // Never exceed the terminal: a frame as wide as the last column wraps on
@@ -86,6 +110,36 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     write(CURSOR_ON + ALT_OFF);
   };
 
+  let busy = false;
+  let queen = null;
+  /** One adapter turn per submit; the reply is appended when it resolves. */
+  const submit = (text) => {
+    if (options.demo) { state.chat.push({ role: "error", text: t.demoHint }); return; }
+    if (!foundAdapter) { state.chat.push({ role: "error", text: t.noAdapter }); return; }
+    if (busy) { state.chat.push({ role: "error", text: t.busy }); return; }
+    busy = true;
+    state.chat.push({ role: "waiting" });
+    draw();
+    queen ??= createQueen({ repo, adapter: foundAdapter.adapter, bin: foundAdapter.path });
+    queen.send(text).then(({ text: answer, thinking }) => {
+      const at = state.chat.findIndex((message) => message.role === "waiting");
+      if (at >= 0) state.chat.splice(at, 1);
+      if (answer) state.chat.push({ role: "queen", text: answer });
+      if (thinking) {
+        state.chat.push({
+          role: "thinking",
+          text: thinking,
+          seconds: 0,
+          segments: thinking.split("\n").length,
+        });
+      }
+    }).catch((error) => {
+      const at = state.chat.findIndex((message) => message.role === "waiting");
+      if (at >= 0) state.chat.splice(at, 1);
+      state.chat.push({ role: "error", text: String(error && error.message ? error.message : error) });
+    }).finally(() => { busy = false; draw(); });
+  };
+
   const focusOrder = ["chat", "board", "events"];
   const onKey = (data) => {
     const key = data.toString();
@@ -105,14 +159,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
         flags.focus = focusOrder[(focusOrder.indexOf(flags.focus) + 1) % focusOrder.length];
       } else if (action && action.type === "submit") {
         state.chat.push({ role: "user", text: action.text });
-        // The reducer already cleared the buffer, so the next draw shows an
-        // empty prompt.
-        //
-        // queen hook: this is where a reply will arrive. A queen adapter runs
-        // on submit and appends { role: "queen", text } (or a thinking row) to
-        // state.chat, then asks for a redraw. Do not call an adapter from the
-        // TUI key handler.
-        // TODO(queen hook): dispatch action.text to the queen and append its reply.
+        submit(action.text);
       } else if (key === "\r") {
         // Enter on an empty prompt keeps its old job: expand or hide the
         // most recent thinking block.

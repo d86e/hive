@@ -14,6 +14,10 @@ const EN = {
   thinking: (s, n) => "▸ thinking " + s + "s · " + n + " segments (enter to expand)",
   hint: "tab focus · b all tasks · e events · c chat · q quit",
   unknownTitle: "(no title)",
+  thinkingLive: "▸ queen thinking…",
+  noAdapter: "no claude/codex/dsh adapter found · install one or set HIVE_CLAUDE_BIN / HIVE_CODEX_BIN",
+  busy: "the queen is still working on the previous message",
+  demoHint: "demo mode: no adapter is called",
   welcome: (c) => "Here. " + (c.pending + c.claimed) + " open (" + c.failed + " failed, " + c.done + " done). What should we do?",
 };
 
@@ -32,6 +36,10 @@ const ZH = {
   thinking: (s, n) => "▸ 思考 " + s + "s · " + n + " 段（enter 展开）",
   hint: "tab 焦点 · b 全部任务 · e 事件 · c 对话 · q 退出",
   unknownTitle: "(无标题)",
+  thinkingLive: "▸ 女王思考中…",
+  noAdapter: "没找到 claude/codex/dsh · 安装一个，或设置 HIVE_CLAUDE_BIN / HIVE_CODEX_BIN",
+  busy: "女王还在处理上一条消息",
+  demoHint: "演示模式：不调用 adapter",
   welcome: (c) => "在。待办 " + c.pending + " · 进行 " + c.claimed + " · 失败 " + c.failed + " · 完成 " + c.done + "。要做什么？",
 };
 

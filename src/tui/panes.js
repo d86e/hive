@@ -4,6 +4,20 @@ import { charWidth, padEnd, padStart, truncate, width, wrap } from "./text.js";
 
 const GLYPH = { pending: "○", claimed: "●", failed: "✖", done: "✔" };
 
+/**
+ * Border glyphs. CJK-configured terminals often render box-drawing characters
+ * as double-width cells, so a rule measured in single cells wraps and takes two
+ * lines; ASCII is one cell everywhere. The caller picks the set.
+ */
+export const BOX = {
+  unicode: { h: "─", v: "│", tl: "┌", tr: "┐", ml: "├", mr: "┤", bl: "└", br: "┘" },
+  ascii: { h: "-", v: "|", tl: "+", tr: "+", ml: "+", mr: "+", bl: "+", br: "+" },
+};
+
+function boxOf(flags) {
+  return flags.box === "ascii" ? BOX.ascii : BOX.unicode;
+}
+
 function renderStatus(canvas, state, cols, t) {
   const s = state.status;
   const parts = ["hive", state.repo, s.state === "running" ? "● running" : "· idle"];
@@ -21,8 +35,8 @@ function renderStatus(canvas, state, cols, t) {
   canvas.text(Math.max(0, cols - width(right)), 0, right, "dim", cols);
 }
 
-function renderBoard(canvas, region, cols, state, t, theme, flags) {
-  titledRule(canvas, region.y, cols, t.tasks, { focused: flags.focus === "board", left: "┌", right: "┐" });
+function renderBoard(canvas, region, cols, state, t, theme, flags, box) {
+  titledRule(canvas, region.y, cols, t.tasks, { focused: flags.focus === "board", left: box.tl, right: box.tr, h: box.h });
   const labels = [t.pending, t.claimed, t.failed, t.done];
   const keys = ["pending", "claimed", "failed", "done"];
   const slot = Math.floor(cols / 4);
@@ -58,6 +72,14 @@ function chatLines(state, cols, t, flags) {
       } else {
         out.push({ text: t.thinking(message.seconds, message.segments), style: "dim" });
       }
+      continue;
+    }
+    if (message.role === "waiting") {
+      out.push({ text: t.thinkingLive, style: "dim" });
+      continue;
+    }
+    if (message.role === "error") {
+      for (const line of wrap("! " + message.text, inner)) out.push({ text: line, style: "err" });
       continue;
     }
     const label = message.role === "queen" ? t.queen : t.you;
@@ -105,8 +127,8 @@ function renderInput(canvas, y, cols, input, t) {
   if (!drawn) canvas.text(x + (cursorCell - startCell), y, t.inputCursor || "_", "accent", 1);
 }
 
-function renderChat(canvas, region, cols, state, t, flags) {
-  titledRule(canvas, region.y, cols, t.queen, { focused: flags.focus === "chat", left: "├" });
+function renderChat(canvas, region, cols, state, t, flags, box) {
+  titledRule(canvas, region.y, cols, t.queen, { focused: flags.focus === "chat", left: box.ml, right: box.mr, h: box.h });
   const inputY = region.y + region.height - 1;
   const area = Math.max(0, inputY - region.y - 1);
   const lines = chatLines(state, cols, t, flags);
@@ -120,14 +142,14 @@ function renderChat(canvas, region, cols, state, t, flags) {
   renderInput(canvas, inputY, cols, { text, cursor }, t);
 }
 
-function renderEvents(canvas, region, cols, state, t, flags) {
+function renderEvents(canvas, region, cols, state, t, flags, box) {
   const last = state.events[state.events.length - 1];
   if (region.height <= 1) {
     const text = last ? "· " + t.events + "  " + last.ts + " " + last.kind + " " + last.text : "";
     canvas.text(1, region.y, truncate(text, cols - 2), "dim");
     return;
   }
-  titledRule(canvas, region.y, cols, t.events, { focused: flags.focus === "events", left: "├" });
+  titledRule(canvas, region.y, cols, t.events, { focused: flags.focus === "events", left: box.ml, right: box.mr, h: box.h });
   const rows = Math.max(0, region.height - 1);
   state.events.slice(-rows).forEach((event, index) => {
     const y = region.y + 1 + index;
@@ -137,17 +159,17 @@ function renderEvents(canvas, region, cols, state, t, flags) {
   });
 }
 
-function renderFooter(canvas, region, cols, t, state) {
+function renderFooter(canvas, region, cols, t, state, box) {
   const missing = state.status.adapter === "no adapter" && state.status.adapterHint;
   const hint = missing ? state.status.adapterHint + " · " + t.hint : t.hint;
   const right = state.repo;
-  canvas.set(0, region.y, "└", "border");
+  canvas.set(0, region.y, box.bl, "border");
   const hintText = truncate(hint, Math.max(0, cols - 6));
   canvas.text(2, region.y, hintText, "dim");
   const rightX = Math.max(2, cols - width(right) - 2);
   canvas.text(rightX, region.y, right, "dim");
-  for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, region.y, "─", "border");
-  canvas.set(cols - 1, region.y, "┘", "border");
+  for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, region.y, box.h, "border");
+  canvas.set(cols - 1, region.y, box.br, "border");
 }
 
 /** One full frame as lines (ANSI when the theme allows colour). */
@@ -160,12 +182,13 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
     fullBoard: flags.fullBoard === true,
     taskCount: Math.min(state.tasks.length, 20),
   });
+  const box = boxOf(flags);
   renderStatus(canvas, state, cols, t);
-  renderBoard(canvas, layout.board, cols, state, t, theme, flags);
+  renderBoard(canvas, layout.board, cols, state, t, theme, flags, box);
   if (!flags.fullBoard) {
-    renderChat(canvas, layout.chat, cols, state, t, flags);
-    renderEvents(canvas, layout.events, cols, state, t, flags);
+    renderChat(canvas, layout.chat, cols, state, t, flags, box);
+    renderEvents(canvas, layout.events, cols, state, t, flags, box);
   }
-  renderFooter(canvas, layout.footer, cols, t, state);
+  renderFooter(canvas, layout.footer, cols, t, state, box);
   return canvas.toLines(theme, { color: theme.level !== "none" });
 }
