@@ -543,7 +543,7 @@ hive run --once --agent w1 --adapter claude
 | `/limit <角色> <数量>` | 写入 `.hive/limits.json` 的角色上限 |
 | `/pause [原因]`、`/resume` | 暂停/恢复派发（与监视器共用同一个标记） |
 | `/archive` | 归档已完成任务 |
-| `/<verb> ...` | 透传给 `tasks`、`supervise`、`anomalies`、`doctor`、`watch` |
+| `/<verb> ...` | 透传给 `doctor`、`watch` |
 
 `Esc` 退出全屏看板。参数与环境变量：
 

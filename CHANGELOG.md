@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.6] - 2026-12-09
+
+### Changed
+
+- The palette now holds only what a human actually does in the TUI: views, executor path, the
+  card actions, `/limit`, `/pause`, `/resume`, `/archive`, plus `/doctor` and `/watch`.
+  Queen-only work (intervene, review, plan, run, supervise, service, tasks/anomalies passthrough)
+  stays on the CLI and in the queen's own tool surface.
+
 ## [2.5.5] - 2026-12-09
 
 ### Changed
