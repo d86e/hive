@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.4] - 2026-12-09
+
+### Added / Fixed
+
+- \`hive --adapter codex\` works at the top level (it used to be an unknown command); it opens the
+  queen on that executor.
+- \`/adapter\` with no argument opens a picker of the executors found on the machine instead of
+  asking the user to type a name and a path.
+
 ## [2.9.3] - 2026-12-09
 
 ### Added

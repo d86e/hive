@@ -669,7 +669,8 @@ path wins, then the `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` overri
 binary on `PATH`. `/adapter <name> <path>` writes the per-repository path (it must be an
 executable file). `/adapter codex` without a path means "use codex": the TUI finds that binary
 and stores the choice as `preferred` in `.hive/adapters.json`, so later launches pick codex even
-when claude is also installed (`hive tui --adapter codex` does the same for one launch).
+when claude is also installed. `hive --adapter codex` opens the queen on codex directly;
+`/adapter` with no argument shows a picker of the executors found on the machine.
 Before the full-screen UI starts, the TUI searches `.hive/adapters.json`,
 `HIVE_*_BIN`, `PATH`, `~/.local/bin`, the npm `-g`/bun/pnpm/homebrew prefixes; when nothing is
 found it offers to install **claude**, **codex** or **dsh**, or to point at an existing binary —

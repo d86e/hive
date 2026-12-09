@@ -283,10 +283,40 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     }
   };
   /** /adapter <claude|codex|dsh> <path> — remember the binary in .hive/adapters.json */
+  /** A picker of the executors that exist on this machine (↑↓, enter). */
+  const chooseAdapter = () => {
+    const options = [];
+    for (const name of ADAPTER_ORDER) {
+      const found = deepSearchAdapter({ repo, adapter: name });
+      if (found) options.push({ id: name, adapter: name, path: found.path, title: name + "  " + found.path, state: "pending" });
+    }
+    if (options.length === 0) {
+      state.chat.push({ role: "error", text: t.adapterMissing("claude / codex / dsh") });
+      return;
+    }
+    flags.picker = {
+      entries: [{ kind: "header", state: "pending", text: t.adapterPickHeader }].concat(
+        options.map((option) => ({ kind: "task", state: "pending", task: option })),
+      ),
+      index: 1,
+      run: (option) => {
+        setAdapter(repo, option.adapter, option.path);
+        setPreferredAdapter(repo, option.adapter);
+        refreshAdapter();
+        say("queen", t.adapterSet(option.adapter, option.path));
+      },
+    };
+    draw();
+  };
+
   const setAdapterCommand = (arg) => {
     const parts = arg.trim().split(/\s+/).filter(Boolean);
     const name = parts[0];
     const binPath = parts.slice(1).join(" ");
+    if (parts.length === 0) {
+      chooseAdapter();
+      return;
+    }
     if (!ADAPTER_ORDER.includes(name)) {
       state.chat.push({ role: "error", text: t.adapterUsage });
       return;

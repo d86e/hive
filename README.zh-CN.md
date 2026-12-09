@@ -574,7 +574,7 @@ worker 的每张卡也保留一个会话，存在 `.hive/runs/sessions/<card>.js
 
 探测顺序是 **claude → codex → dsh**；对每个 adapter 先看 `.hive/adapters.json` 里保存的路径，
 再看 `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` 覆盖，最后看 `PATH`。
-`/adapter <name> <path>` 写入仓库级路径（必须是可执行文件）。只写名字（如 `/adapter codex`）表示直接选用该执行器：TUI 自己找路径并把选择存成 `.hive/adapters.json` 里的 `preferred`，以后即使 claude 也装着也优先用 codex；`hive tui --adapter codex` 则是单次指定。进入全屏 UI 之前，TUI 会查 `.hive/adapters.json`、`HIVE_*_BIN`、`PATH`、`~/.local/bin`、npm `-g`/bun/pnpm/homebrew 前缀；都没有就给出 **claude / codex / dsh** 的安装选项，或让你填已有二进制路径——没有执行器不会进女王界面。
+`/adapter <name> <path>` 写入仓库级路径（必须是可执行文件）。只写名字（如 `/adapter codex`）表示直接选用该执行器：TUI 自己找路径并把选择存成 `.hive/adapters.json` 里的 `preferred`，以后即使 claude 也装着也优先用 codex。`hive --adapter codex` 直接以 codex 启动女王；`/adapter` 不带参数会弹出本机已安装执行器的选择列表。进入全屏 UI 之前，TUI 会查 `.hive/adapters.json`、`HIVE_*_BIN`、`PATH`、`~/.local/bin`、npm `-g`/bun/pnpm/homebrew 前缀；都没有就给出 **claude / codex / dsh** 的安装选项，或让你填已有二进制路径——没有执行器不会进女王界面。
 `npm install -g @anthropic-ai/claude-code`、`@openai/codex` 或 `@deepseek-ai/dsh`。
 
 女王每条消息调用一次 adapter：`claude -p <prompt> --allowedTools Bash(hive:*)`（女王只能通过

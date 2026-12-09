@@ -179,6 +179,21 @@ export async function main(argv) {
   if (first === "sync") return sync(rest, repo);
   if (first === "nodes") return nodes(rest, repo);
   if (first === "watch") return watch(rest, repo);
+  // `hive --adapter codex` is the short way into the queen on a chosen executor.
+  if (first === "--adapter") {
+    const name = rest[0];
+    if (!name) {
+      process.stderr.write("hive: --adapter needs claude, codex or dsh\n");
+      return 2;
+    }
+    const ready = ensureCores(["tasks", "run"], { root: repo, log: (line) => process.stderr.write("hive: " + line + "\n") });
+    if (!ready.ok && process.stdin.isTTY) {
+      const names = ready.missing.map((core) => CORES[core] || core);
+      process.stderr.write("hive: cannot start the queen without " + names.join(", ") + "\n");
+      return 1;
+    }
+    return runTui(["--adapter", name, ...rest.slice(1)], { repo });
+  }
   if (first === "tui") {
     const ready = ensureCores(["tasks", "run"], { root: repo, log: (line) => process.stderr.write("hive: " + line + "\n") });
     if (!ready.ok && (process.stdin.isTTY && process.stdout.isTTY)) {

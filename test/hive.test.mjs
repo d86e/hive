@@ -465,6 +465,13 @@ test("a missing core binary gets a human error instead of a raw spawn failure", 
   assert.match(result.stderr, /HIVE_TASKS_BIN/);
 });
 
+test("hive --adapter <name> opens the TUI instead of failing as an unknown command", () => {
+  const { dir, env } = fixture();
+  const result = hive(dir, env, ["--adapter", "codex", "--demo", "--once"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Tasks|看板|no tasks yet|还没有任务/);
+});
+
 test("help lists the gc and lesson routes", () => {
   const { dir, env } = fixture();
   const result = hive(dir, env, ["--help"]);
