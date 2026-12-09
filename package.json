@@ -1,6 +1,6 @@
 {
   "name": "@d86e/hive",
-  "version": "2.9.5",
+  "version": "2.9.6",
   "description": "One entry point for a Hive swarm: init, roles, sync, run, tasks, board, commit, stats, doctor and plan, routing to the four tools.",
   "type": "module",
   "bin": {
@@ -12,6 +12,7 @@
     "templates",
     "README.md",
     "README.zh-CN.md",
+    "docs",
     "SPEC.md",
     "LICENSE"
   ],

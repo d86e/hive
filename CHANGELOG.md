@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.6] - 2026-12-09
+
+### Documentation
+
+- README (EN + zh-CN) is now a user guide: advantages, the three install commands, the first five
+  minutes, the queen TUI at a glance, the three modes, common commands and links. It fits on one
+  screenful of scrolling instead of reading like a whitepaper.
+- Every deep chapter moved verbatim into docs/REFERENCE.md and docs/REFERENCE.zh-CN.md (state in
+  git refs, architecture, pipeline, modes, headless service, stealth, distributed, full command
+  list, roles, verification, token discipline, limits) — nothing was dropped.
+- The docs directory ships with the npm package, so README links resolve on npm too.
+
 ## [2.9.5] - 2026-12-09
 
 ### Fixed
