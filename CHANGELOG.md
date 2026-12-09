@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.20] - 2026-12-09
+
+- The hint rule no longer repeats the project name (or the card title): the status bar already
+  shows it, so the bottom line is just the key hints and a plain border.
+### Fixed
+
+- The TUI queen no longer answers "permission was not granted" when the executor is claude: the
+  headless claude turn now allows the hive MCP tools (mcp__hive, mcp__hive__*) and the read-only
+  inspection tools, alongside Bash(hive:*). Verified end to end: the queen calls the hive board MCP
+  tool and reports the board instead of asking for permission.
+- codex turns run with --dangerously-bypass-approvals-and-sandbox, so MCP tool calls and git are not
+  denied by headless defaults; the queen's contract still limits it to hive work.
+- hive / hive tui / hive init refuse the user's home or filesystem root and explain how to proceed,
+  instead of auto-creating .git/.hive there.
+
 ## [2.9.19] - 2026-12-09
 
 ### Fixed

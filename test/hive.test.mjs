@@ -645,3 +645,16 @@ test("without an install resolveCore falls back to PATH command names, never to 
     restore();
   }
 });
+test("hive refuses to initialise the user's home directory", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "hive-home-"));
+  const env = { ...process.env, HOME: home };
+  try {
+    const result = hive(home, env, ["init"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /home \(or root\) directory/);
+    assert.ok(!fs.existsSync(path.join(home, ".git")), "no repository created in home");
+    assert.ok(!fs.existsSync(path.join(home, ".hive")), "no hive state created in home");
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

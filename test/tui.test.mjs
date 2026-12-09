@@ -652,3 +652,13 @@ test("thinking lines never render undefined metrics", () => {
   assert.ok(!text.includes("undefined"), "no undefined in the thinking line");
   assert.ok(text.includes("2.3s"), "stored metrics still render");
 });
+
+test("the hint rule does not repeat the project name already in the status bar", () => {
+  const theme = createTheme("none");
+  const state = demoState("en");
+  state.repo = "queen-sandbox";
+  const lines = renderFrame({ state, theme, cols: 100, rows: 28, t: messages("en"), flags: { input: { text: "", cursor: 0 }, box: "unicode" } });
+  const hintRow = lines.find((line) => line.includes("commands"));
+  assert.ok(hintRow, "hint rule rendered");
+  assert.ok(!hintRow.includes("queen-sandbox"), "repository name stays only in the status bar");
+});

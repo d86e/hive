@@ -148,13 +148,13 @@ test("the adapter PATH carries a hive shim so the queen can act", async () => {
 });
 
 test("adapter argv carries the continuing queen session", () => {
-  assert.deepEqual(buildQueenArgs("claude", "P", null), ["-p", "P", "--allowedTools", "Bash(hive:*)"]);
-  assert.deepEqual(buildQueenArgs("claude", "P", "m"), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--model", "m"]);
-  assert.deepEqual(buildQueenArgs("claude", "P", null, { id: "S" }), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--resume", "S"]);
-  assert.deepEqual(buildQueenArgs("claude", "P", null, { newId: "N" }), ["-p", "P", "--allowedTools", "Bash(hive:*)", "--session-id", "N", "--output-format", "text"]);
-  assert.deepEqual(buildQueenArgs("codex", "P", null), ["exec", "--json", "P"]);
-  assert.deepEqual(buildQueenArgs("codex", "P", "m"), ["exec", "--model", "m", "--json", "P"]);
-  assert.deepEqual(buildQueenArgs("codex", "P", null, { id: "S" }), ["exec", "resume", "S", "P"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", null), ["-p", "P", "--allowedTools", "Bash(hive:*)", "mcp__hive", "mcp__hive__*", "Read", "Grep", "Glob"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", "m"), ["-p", "P", "--allowedTools", "Bash(hive:*)", "mcp__hive", "mcp__hive__*", "Read", "Grep", "Glob", "--model", "m"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", null, { id: "S" }), ["-p", "P", "--allowedTools", "Bash(hive:*)", "mcp__hive", "mcp__hive__*", "Read", "Grep", "Glob", "--resume", "S"]);
+  assert.deepEqual(buildQueenArgs("claude", "P", null, { newId: "N" }), ["-p", "P", "--allowedTools", "Bash(hive:*)", "mcp__hive", "mcp__hive__*", "Read", "Grep", "Glob", "--session-id", "N", "--output-format", "text"]);
+  assert.deepEqual(buildQueenArgs("codex", "P", null), ["exec", "--json", "--dangerously-bypass-approvals-and-sandbox", "P"]);
+  assert.deepEqual(buildQueenArgs("codex", "P", "m"), ["exec", "--model", "m", "--json", "--dangerously-bypass-approvals-and-sandbox", "P"]);
+  assert.deepEqual(buildQueenArgs("codex", "P", null, { id: "S" }), ["exec", "resume", "S", "--dangerously-bypass-approvals-and-sandbox", "P"]);
   assert.deepEqual(buildQueenArgs("dsh", "P", null), ["headless", "--json", "P"]);
   assert.deepEqual(buildQueenArgs("dsh", "P", null, { id: "S" }), ["headless", "--session-id", "S", "P"]);
   assert.throws(() => buildQueenArgs("nope", "P", null), /unknown adapter/);

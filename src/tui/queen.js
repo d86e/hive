@@ -71,15 +71,25 @@ export function buildQueenArgs(adapter, prompt, model, session = null) {
     // The queen acts through the hive CLI only; grant exactly that shell scope.
     // A queen conversation is one continuing session: the first turn claims a
     // known id (--session-id), every later turn resumes it (--resume).
-    const args = ["-p", prompt, "--allowedTools", "Bash(hive:*)"];
+    // The queen works through the hive CLI and the hive MCP server that
+    // `hive init` writes into .mcp.json; read-only inspection tools are safe.
+    // Without these grants a headless `claude -p` denies the tools and the
+    // queen answers "permission was not granted" instead of doing the work.
+    const allowed = ["Bash(hive:*)", "mcp__hive", "mcp__hive__*", "Read", "Grep", "Glob"];
+    const args = ["-p", prompt, "--allowedTools", ...allowed];
     if (model) args.push("--model", model);
     if (id) args.push("--resume", id);
     else if (freshId) args.push("--session-id", freshId, "--output-format", "text");
     return args;
   }
   if (adapter === "codex") {
-    if (id) return ["exec", "resume", id, ...(model ? ["--model", model] : []), prompt];
-    return ["exec", ...(model ? ["--model", model] : []), "--json", prompt];
+    // Headless codex otherwise denies MCP tools (hive's board/tasks surface) and
+    // read-only sandbox blocks git, so the queen answers "permission was not
+    // granted" instead of working. The queen's contract limits it to hive work,
+    // so bypass approval/sandbox for this adapter exactly like the executor.
+    const bypass = "--dangerously-bypass-approvals-and-sandbox";
+    if (id) return ["exec", "resume", id, bypass, ...(model ? ["--model", model] : []), prompt];
+    return ["exec", ...(model ? ["--model", model] : []), "--json", bypass, prompt];
   }
   if (adapter === "dsh") {
     const args = ["headless"];

@@ -257,14 +257,14 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   const scrolled = Number(flags.chatScroll) > 0;
   const baseHint = sub ? t.subHint : (missing ? state.status.adapterHint + " · " + t.hint : t.hint);
   const hint = scrolled ? baseHint + " · " + t.scrollHint(flags.chatScroll) : baseHint;
-  const right = sub ? t.subBadge(sub.title) : state.repo;
 
+  // The status bar already names the repository (and the card, in a task
+  // sub-session): repeating it on the hint rule is noise, so the rule stays a
+  // plain border with only the key hints.
   canvas.set(0, ruleY, box.bl, "border");
-  const rightX = Math.max(2, cols - width(right) - 4);
-  const hintText = truncate(hint, Math.max(0, rightX - 4));
+  const hintText = truncate(hint, Math.max(0, cols - 6));
   canvas.text(2, ruleY, hintText, "dim");
-  canvas.text(rightX, ruleY, right, "dim");
-  for (let x = 2 + width(hintText) + 2; x < rightX - 1; x++) canvas.set(x, ruleY, box.h, "border");
+  for (let x = 2 + width(hintText) + 2; x < cols - 1; x++) canvas.set(x, ruleY, box.h, "border");
   canvas.set(cols - 1, ruleY, box.br, "border");
 
   const raw = flags.input || { text: "", cursor: 0 };

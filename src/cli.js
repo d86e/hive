@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { homedir } from "node:os";
 
 import { anomaliesCli, interveneCli, reviewCli, superviseCli } from "./commands.js";
 import { spawnInherit } from "./exec.js";
@@ -22,7 +24,32 @@ const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../pa
  * One command should be enough: if the repository was never wired, do it now
  * (quietly) instead of asking the user to run `hive init` first.
  */
+/** Home and filesystem root are never projects: refuse to initialise them. */
+function isHomeOrRoot(repo) {
+  let home = "";
+  try {
+    home = homedir();
+  } catch {
+    home = "";
+  }
+  const resolve = (value) => {
+    try {
+      return fs.realpathSync(value);
+    } catch {
+      return value;
+    }
+  };
+  const real = resolve(repo);
+  if (real === "/") return true;
+  return home !== "" && real === resolve(home);
+}
+
 function ensureGitRepo(repo, lang) {
+  if (isHomeOrRoot(repo)) {
+    return { ok: false, error: lang === "zh-CN"
+      ? "这是你的主目录（或根目录），请先 cd 到项目目录再运行 hive"
+      : "this is your home (or root) directory; cd into a project folder first" };
+  }
   const probe = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: repo, encoding: "utf8" });
   if (probe.status === 0) return { ok: true };
   if (probe.error) {
@@ -41,6 +68,11 @@ function ensureGitRepo(repo, lang) {
 }
 
 function ensureWired(repo, lang) {
+  if (isHomeOrRoot(repo)) {
+    return { ok: false, error: lang === "zh-CN"
+      ? "这是你的主目录（或根目录），请先 cd 到项目目录再运行 hive"
+      : "this is your home (or root) directory; cd into a project folder first" };
+  }
   if (isInitialized(repo)) return { ok: true };
   const git = ensureGitRepo(repo, lang);
   if (!git.ok) return git;
@@ -246,7 +278,7 @@ export async function main(argv) {
     if (process.stdin.isTTY) {
       const wired = ensureWired(repo, lang);
       if (!wired.ok) {
-        process.stderr.write("hive: cannot initialize this repository\n");
+        process.stderr.write("hive: cannot initialize this repository" + (wired.error ? " (" + wired.error + ")" : "") + "\n");
         return 1;
       }
     }
@@ -263,7 +295,7 @@ export async function main(argv) {
     if (process.stdin.isTTY && process.stdout.isTTY) {
       const wired = ensureWired(repo, lang);
       if (!wired.ok) {
-        process.stderr.write("hive: cannot initialize this repository\n");
+        process.stderr.write("hive: cannot initialize this repository" + (wired.error ? " (" + wired.error + ")" : "") + "\n");
         return 1;
       }
     }
