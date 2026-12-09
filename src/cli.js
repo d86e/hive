@@ -22,7 +22,7 @@ const USAGE = [
   "  hive nodes list [--json]         nodes derived from leases and the board",
   "  hive watch <list|add|rm> ...     read-only cross-repo watches in .hive/watch.json",
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
-  "  hive intervene --action A --card ID --reason R [--cards JSON]",
+  "  hive intervene --action A --card|--task ID --reason R [--cards JSON]",
   "                                   queen remediation recorded against a task:",
   "                                   reopen, split, supersede, retry, remove, fail,",
   "                                   reassign, rebuild, pause, resume, escalate,",

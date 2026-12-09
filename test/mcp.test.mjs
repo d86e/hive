@@ -370,6 +370,15 @@ test("review appends one arch_review event and validates verdict and findings", 
     assert.equal(failedEvent.summary, "");
     assert.equal(failedEvent.actor, "reviewer-1");
 
+    const blankFindings = hive(dir, ["review", "--task", "t1", "--verdict", "fail", "--findings", " ; "], env);
+    assert.equal(blankFindings.status, 2);
+    assert.match(blankFindings.stderr, /needs at least one finding/);
+
+    const jsonFindings = hive(dir, ["review", "--task", "t1", "--verdict", "fail", "--findings", '["json finding"]'], env);
+    assert.equal(jsonFindings.status, 0, jsonFindings.stderr);
+    const jsonEvent = JSON.parse(fs.readFileSync(events, "utf8").trim().split("\n")[2]);
+    assert.deepEqual(jsonEvent.findings, ["json finding"]);
+
     const rejected = hive(dir, ["review", "--task", "t1", "--verdict", "reject"], env);
     assert.equal(rejected.status, 2);
     assert.match(rejected.stderr, /must be pass or fail/);
@@ -385,7 +394,7 @@ test("review appends one arch_review event and validates verdict and findings", 
     const notFound = hive(dir, ["review", "--task", "missing", "--verdict", "pass"], env);
     assert.equal(notFound.status, 2);
     assert.match(notFound.stderr, /review task not found: missing/);
-    assert.equal(fs.readFileSync(events, "utf8").trim().split("\n").length, 2, "a rejected review must not append a line");
+    assert.equal(fs.readFileSync(events, "utf8").trim().split("\n").length, 3, "a rejected review must not append a line");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -466,22 +475,36 @@ test("mcp tools/call review and intervene_abort succeed", async () => {
     assert.equal(reviewed.result.isError, false, reviewed.result.content[0].text);
     assert.deepEqual(JSON.parse(reviewed.result.content[0].text), { task: "t1", verdict: "pass" });
 
-    const notFound = await client.request({
+    const noFindings = await client.request({
       jsonrpc: "2.0", id: 4, method: "tools/call",
+      params: { name: "review", arguments: { task: "t1", verdict: "fail" } },
+    });
+    assert.equal(noFindings.result.isError, true);
+    assert.match(noFindings.result.content[0].text, /needs at least one finding/);
+
+    const notFound = await client.request({
+      jsonrpc: "2.0", id: 5, method: "tools/call",
       params: { name: "review", arguments: { task: "missing", verdict: "pass" } },
     });
     assert.equal(notFound.result.isError, true);
     assert.match(notFound.result.content[0].text, /review task not found: missing/);
 
     const aborted = await client.request({
-      jsonrpc: "2.0", id: 5, method: "tools/call",
+      jsonrpc: "2.0", id: 6, method: "tools/call",
       params: { name: "intervene_abort", arguments: { task: "t2", reason: "stuck" } },
     });
     assert.equal(aborted.result.isError, false, aborted.result.content[0].text);
     assert.equal(JSON.parse(aborted.result.content[0].text).action, "abort");
 
+    const abortNoReason = await client.request({
+      jsonrpc: "2.0", id: 7, method: "tools/call",
+      params: { name: "intervene_abort", arguments: { task: "t2" } },
+    });
+    assert.equal(abortNoReason.result.isError, true);
+    assert.match(abortNoReason.result.content[0].text, /needs --reason/);
+
     const guided = await client.request({
-      jsonrpc: "2.0", id: 6, method: "tools/call",
+      jsonrpc: "2.0", id: 8, method: "tools/call",
       params: { name: "intervene_guide", arguments: { task: "t3", reason: "please use config" } },
     });
     assert.equal(guided.result.isError, false, guided.result.content[0].text);
