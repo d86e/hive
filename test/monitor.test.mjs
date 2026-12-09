@@ -107,7 +107,8 @@ test("one tick runs one supervised round and hands back the reloaded board", asy
   assert.deepEqual(state.tasks.map((task) => task.id), ["t1", "t2"]);
 
   const recorded = readCalls(calls);
-  assert.deepEqual(recorded, ["supervise --once --json"]);
+  // supervise refuses to run without an identity, so the TUI always passes one.
+  assert.deepEqual(recorded, ["supervise --once --json --agent " + (process.env.HIVE_AGENT || "hive-tui")]);
 });
 
 test("a second tick while one is running does not spawn a second round", async () => {

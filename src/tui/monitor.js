@@ -109,7 +109,9 @@ function runRound(binary, cwd, timeoutMs, onChild) {
     let timer = null;
     let stdout = "";
     let stderr = "";
-    const child = spawn(binary.command, [...binary.args, "supervise", "--once", "--json"], {
+    // supervise refuses to run without an identity; the TUI is the dispatcher here.
+  const agent = process.env.HIVE_AGENT || "hive-tui";
+  const child = spawn(binary.command, [...binary.args, "supervise", "--once", "--json", "--agent", agent], {
       cwd,
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],

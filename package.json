@@ -25,7 +25,7 @@
     "merge-on-commit": "^1.0.28"
   },
   "scripts": {
-    "test": "node --test test/hive.test.mjs test/roles.test.mjs test/stealth.test.mjs test/sync.test.mjs test/watch.test.mjs test/tui.test.mjs test/queen.test.mjs test/bindings.test.mjs",
+    "test": "node --test test/hive.test.mjs test/roles.test.mjs test/stealth.test.mjs test/sync.test.mjs test/watch.test.mjs test/tui.test.mjs test/queen.test.mjs test/bindings.test.mjs test/monitor.test.mjs",
     "test:e2e": "node --test test/e2e.test.mjs"
   },
   "keywords": [

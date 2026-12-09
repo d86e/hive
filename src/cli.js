@@ -1,6 +1,8 @@
+import { anomaliesCli, interveneCli, reviewCli, superviseCli } from "./commands.js";
 import { spawnInherit } from "./exec.js";
 import { doctor } from "./doctor.js";
 import { init } from "./init.js";
+import { MCP_USAGE, startMcp } from "./mcp.js";
 import { coreInfo, resolveCore, route } from "./route.js";
 import { roles } from "./roles.js";
 import { nodes, sync } from "./sync.js";
@@ -20,6 +22,19 @@ const USAGE = [
   "  hive nodes list [--json]         nodes derived from leases and the board",
   "  hive watch <list|add|rm> ...     read-only cross-repo watches in .hive/watch.json",
   "  hive tasks <cmd> ...             task cards (add, ready, next, claim, done, ...)",
+  "  hive intervene --action A --card ID --reason R [--cards JSON]",
+  "                                   queen remediation recorded against a task:",
+  "                                   reopen, split, supersede, retry, remove, fail,",
+  "                                   reassign, rebuild, pause, resume, escalate;",
+  "                                   abort and guide need a live host worker session",
+  "  hive review --card ID --verdict pass|reject [--findings JSON]",
+  "                                   architecture review; unavailable until a Hive",
+  "                                   CLI can append an arch_review event",
+  "  hive anomalies <list|ack> [--json] [--all] [--ids a,b]",
+  "                                   pending digest in .hive/anomalies.jsonl",
+  "  hive supervise <status|pause|resume> [--json] [--reason R]",
+  "                                   pause writes .hive/supervise/paused.json",
+  "  hive mcp                         queen tool surface over stdio (JSON-RPC 2.0)",
   "  hive run [--once] ...            one round of agent work",
   "  hive plan --goal \"...\" [--apply]  the queen writes plan.json",
   "  hive gc --archive | --list      archive or trim local state (hive-tasks);",
@@ -35,6 +50,13 @@ const USAGE = [
   "ENVIRONMENT",
   "  HIVE_TASKS_BIN, HIVE_BIN, HIVE_RUN_BIN, MOC_BIN, HIVE_PANEL_BIN",
 ].join("\n");
+
+/** Print a command result and return its exit code. */
+function emit(result) {
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  return result.code;
+}
 
 export async function main(argv) {
   const [first, ...rest] = argv;
@@ -64,6 +86,17 @@ export async function main(argv) {
   if (first === "nodes") return nodes(rest, repo);
   if (first === "watch") return watch(rest, repo);
   if (first === "tui") return runTui(rest, { repo });
+  if (first === "intervene") return emit(interveneCli(rest, repo));
+  if (first === "review") return emit(reviewCli(rest, repo));
+  if (first === "anomalies") return emit(anomaliesCli(rest, repo));
+  if (first === "supervise") return emit(superviseCli(rest, repo));
+  if (first === "mcp") {
+    if (rest.includes("--help") || rest.includes("-h")) {
+      process.stdout.write(MCP_USAGE + "\n");
+      return 0;
+    }
+    return startMcp({ repo });
+  }
 
   const routed = route(argv);
   if (!routed) {
