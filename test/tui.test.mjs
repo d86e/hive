@@ -101,6 +101,11 @@ test("boxes and lane rules never drift, whatever the size or glyphs", () => {
   }
 });
 
+test("the demo queen decides instead of asking permission", () => {
+  const chat = demoState().chat.map((message) => message.text).join(" ");
+  assert.ok(!/要我|要不要|should I|shall I/i.test(chat), "the queen must not ask whether to split work");
+});
+
 test("the frame shows board, queen, counts and input", () => {
   const theme = createTheme("none");
   const text = renderFrame({ state: demoState(), theme, cols: 100, rows: 30, t: messages("en"), flags: {} }).join("\n");

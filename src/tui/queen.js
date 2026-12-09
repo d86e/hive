@@ -111,6 +111,7 @@ const PREAMBLE = [
   "Never edit source files, never commit, never claim a task yourself: the supervisor dispatches workers.",
   "Reply in the language the user writes; default English.",
   "Never show task ids to the user: refer to cards by their title, and discover ids only to pass them to hive commands.",
+  "Decide routine work yourself (split, reopen, retry, order) and report the outcome; only ask the human when the goal changes or is unclear, requirements conflict, an action is irreversible or costly, or the same task has been handled three times without progress.",
 ].join(" ");
 
 /** Preamble + contract (when present) + board digest + the user's text. */

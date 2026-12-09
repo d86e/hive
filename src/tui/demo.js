@@ -21,10 +21,9 @@ export function demoState() {
     tasks,
     more: 87,
     chat: [
-      { role: "queen", text: "收到。这一轮还差 1 张：发布检查清单。要我拆了它再往下推吗？" },
-      { role: "thinking", seconds: 2.3, segments: 3, text: "先查门禁相位，再看失败卡的重试预算，然后比较拆分方案。" },
-      { role: "user", text: "拆" },
-      { role: "queen", text: "已拆成两张（各有验收），下一轮派发。" },
+      { role: "user", text: "把发布检查清单补上" },
+      { role: "thinking", seconds: 2.3, segments: 3, text: "清单太长、无法一次验收，拆成两张更合适。" },
+      { role: "queen", text: "已拆成两张（各有验收）：补清单、跑一次演练。下一轮派发，完成后我回报结果。" },
     ],
     events: [
       { ts: "10:31:02", kind: "round done", text: "2 done / 0 failed" },
