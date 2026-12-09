@@ -253,6 +253,20 @@ function renderFooter(canvas, region, cols, t, state, box, flags) {
   canvas.set(cols - 1, bottomY, box.br, "border");
 }
 
+/** Slash-command palette, drawn just above the prompt. */
+function renderMenu(canvas, cols, t, flags, layout) {
+  const names = flags.menu;
+  if (!Array.isArray(names) || names.length === 0) return;
+  const rows = Math.min(names.length, 8);
+  const top = Math.max(1, layout.footer.y - rows);
+  for (let i = 0; i < rows; i++) {
+    const name = names[i];
+    const selected = i === (flags.menuIndex ?? 0);
+    const text = (selected ? "▸ " : "  ") + ("/" + name).padEnd(11) + (t.commands && t.commands[name] ? t.commands[name] : "");
+    canvas.text(2, top + i, truncate(text, cols - 4), selected ? "boldAccent" : "dim", cols - 4);
+  }
+}
+
 /** One full frame as lines (ANSI when the theme allows colour). */
 export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
   // The interactive loop shows the real cursor at the prompt, so the snapshot
@@ -273,5 +287,6 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
     renderEvents(canvas, layout.events, cols, state, t, flags, box);
   }
   renderFooter(canvas, layout.footer, cols, t, state, box, flags);
+  renderMenu(canvas, cols, t, flags, layout);
   return canvas.toLines(theme, { color: theme.level !== "none" });
 }

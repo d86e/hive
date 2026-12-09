@@ -6,6 +6,7 @@ import { createTheme } from "../src/tui/theme.js";
 import { renderFrame } from "../src/tui/panes.js";
 import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
+import { suggest } from "../src/tui/suggest.js";
 import { findAdapter, setAdapter } from "../src/tui/adapters.js";
 import { createInput, handleKey } from "../src/tui/input.js";
 import { mapTask, readChat, readEvents, relativeAge } from "../src/tui/live.js";
@@ -99,6 +100,22 @@ test("boxes and lane rules never drift, whatever the size or glyphs", () => {
       }
     }
   }
+});
+
+test("the slash palette lists and filters commands", () => {
+  assert.deepEqual(suggest("/"), ["help", "board", "events", "collapse", "think", "adapter", "install", "quit"]);
+  assert.deepEqual(suggest("/bo"), ["board"]);
+  assert.deepEqual(suggest("/ad"), ["adapter"]);
+  assert.equal(suggest("hello"), null);
+  assert.equal(suggest("/adapter claude"), null, "arguments close the palette");
+});
+
+test("the frame draws the palette above the prompt", () => {
+  const theme = createTheme("none");
+  const flags = { input: { text: "/", cursor: 1 }, menu: suggest("/"), menuIndex: 0 };
+  const text = renderFrame({ state: demoState(), theme, cols: 90, rows: 26, t: messages("zh-CN"), flags }).join("\n");
+  assert.match(text, /\/help/);
+  assert.match(text, /全屏看板/);
 });
 
 test("the demo queen decides instead of asking permission", () => {

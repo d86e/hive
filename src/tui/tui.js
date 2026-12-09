@@ -7,6 +7,7 @@ import { loadLiveState } from "./live.js";
 import { inputCursorX, renderFrame } from "./panes.js";
 import { promptRow } from "./layout.js";
 import { createInput, handleKey } from "./input.js";
+import { suggest } from "./suggest.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
 import { createMonitor } from "./monitor.js";
@@ -112,6 +113,14 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   // Autowrap off: an accidental write in the last column (or an IME preedit
   // wider than the remaining cells) must never scroll the whole frame up.
   const draw = () => {
+    // The palette opens on "/" and closes once arguments are typed.
+    const closedFor = flags.input.text === flags.menuClosedFor;
+    flags.menu = closedFor ? null : suggest(flags.input.text);
+    if (flags.menu && flags.menu.length > 0) {
+      flags.menuIndex = Math.min(Math.max(0, flags.menuIndex || 0), flags.menu.length - 1);
+    } else {
+      flags.menuIndex = 0;
+    }
     const body = frame().split("\n").map((line) => line + "\u001b[K").join("\r\n");
     const cursorX = inputCursorX(flags.input, size.cols, t);
     // Park the real cursor on the prompt: the IME draws its preedit there.
@@ -265,6 +274,29 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   };
   const onKey = (data) => {
     const key = data.toString();
+    // While the palette is open it owns the arrows, Tab, Enter and Escape.
+    if (flags.menu && flags.menu.length > 0) {
+      if (key === "\u001b[A" || key === "\u001b[B") {
+        const delta = key === "\u001b[A" ? -1 : 1;
+        flags.menuIndex = (flags.menuIndex + delta + flags.menu.length) % flags.menu.length;
+        draw();
+        return;
+      }
+      if (key === "\t" || key === "\r" || key === "\u001b[C") {
+        const name = flags.menu[flags.menuIndex];
+        const text = "/" + name + " ";
+        flags.input = { text, cursor: text.length, history: flags.input.history, historyIndex: -1 };
+        flags.menu = null;
+        flags.menuIndex = 0;
+        draw();
+        return;
+      }
+      if (key === "\u001b") {
+        flags.menuClosedFor = flags.input.text;
+        draw();
+        return;
+      }
+    }
     const result = handleKey(flags.input, key);
     flags.input = result.state;
     const action = result.action;

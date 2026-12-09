@@ -21,6 +21,16 @@ const EN = {
   gateOverall: "overall gate",
   gateReleased: "ready to release",
   supervisorLabel: "supervisor",
+  commands: {
+    help: "list the commands",
+    board: "toggle the full board",
+    events: "expand the event log",
+    collapse: "collapse the queen pane",
+    think: "expand the thinking blocks",
+    adapter: "set the executor binary",
+    install: "install an executor with npm",
+    quit: "leave the TUI",
+  },
   cards: (n) => n + (n === 1 ? " task" : " tasks"),
   oldest: (d) => "oldest " + d,
   duration: (ms) => {
@@ -76,6 +86,16 @@ const ZH = {
   gateOverall: "整体验收中",
   gateReleased: "可以发布",
   supervisorLabel: "监视器",
+  commands: {
+    help: "列出所有命令",
+    board: "全屏看板",
+    events: "展开事件",
+    collapse: "折叠女王对话",
+    think: "展开思考内容",
+    adapter: "设置执行器路径",
+    install: "用 npm 安装执行器",
+    quit: "退出 TUI",
+  },
   cards: (n) => n + " 个任务",
   oldest: (d) => "最久待办 " + d,
   duration: (ms) => {
