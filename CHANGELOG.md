@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.0] - 2026-12-09
+
+### Added
+
+- **Missing cores repair themselves.** Before the queen starts (and before any routed command)
+  the router verifies hive-tasks/hive-runner (and hive-consensus/merge-on-commit when those verbs
+  are used). A missing core is installed in place with \`npm install --no-save\` at the declared
+  version; a read-only tree (local \`npm i -D\`, root-owned global) falls back to
+  \`~/.hive/tools\` and the router points at it through \`HIVE_*_BIN\`. A broken env override is
+  reported as such instead of being silently reinstalled. Local installs are told to use
+  \`npx hive\` when npm's PATH rules leave them without a global bin.
+
 ## [2.8.0] - 2026-12-09
 
 ### Added

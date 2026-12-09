@@ -1,5 +1,6 @@
 import { anomaliesCli, interveneCli, reviewCli, superviseCli } from "./commands.js";
 import { spawnInherit } from "./exec.js";
+import { CORES, ensureCores } from "./deps.js";
 import { doctor } from "./doctor.js";
 import { pickLanguage, t } from "./i18n.js";
 import { init } from "./init.js";
@@ -144,7 +145,16 @@ export async function main(argv) {
 
   // Bare `hive` on a terminal is the queen; a pipe still gets plain usage.
   if (!first) {
-    if (process.stdin.isTTY && process.stdout.isTTY) return runTui([], { repo });
+    if (process.stdin.isTTY && process.stdout.isTTY) {
+      const ready = ensureCores(["tasks", "run"], { root: repo, log: (line) => process.stderr.write("hive: " + line + "\n") });
+      if (!ready.ok) {
+        const names = ready.missing.map((name) => CORES[name] || name);
+        process.stderr.write("hive: cannot start the queen without " + names.join(", ")
+          + (ready.error ? " (" + ready.error + ")" : "") + "\n");
+        return 1;
+      }
+      return runTui([], { repo });
+    }
     process.stdout.write(usage + "\n");
     return 0;
   }
@@ -169,7 +179,16 @@ export async function main(argv) {
   if (first === "sync") return sync(rest, repo);
   if (first === "nodes") return nodes(rest, repo);
   if (first === "watch") return watch(rest, repo);
-  if (first === "tui") return runTui(rest, { repo });
+  if (first === "tui") {
+    const ready = ensureCores(["tasks", "run"], { root: repo, log: (line) => process.stderr.write("hive: " + line + "\n") });
+    if (!ready.ok && (process.stdin.isTTY && process.stdout.isTTY)) {
+      const names = ready.missing.map((name) => CORES[name] || name);
+      process.stderr.write("hive: cannot start the queen without " + names.join(", ")
+        + (ready.error ? " (" + ready.error + ")" : "") + "\n");
+      return 1;
+    }
+    return runTui(rest, { repo });
+  }
   if (first === "intervene") return emit(interveneCli(rest, repo));
   if (first === "review") return emit(reviewCli(rest, repo));
   if (first === "anomalies") return emit(anomaliesCli(rest, repo));
@@ -192,6 +211,15 @@ export async function main(argv) {
     return 2;
   }
 
+  // A routed core that is missing is repaired here (npm install --no-save into
+  // the umbrella's own tree), so the user never has to install hive-tasks etc.
+  const ready = ensureCores([routed.core], { root: repo, log: (line) => process.stderr.write("hive: " + line + "\n") });
+  if (!ready.ok) {
+    const names = ready.missing.map((name) => CORES[name] || name);
+    process.stderr.write("hive: cannot run " + routed.core + ": missing " + names.join(", ")
+      + (ready.error ? " (" + ready.error + ")" : "") + "\n");
+    return 1;
+  }
   const binary = resolveCore(routed.core, repo);
   try {
     return await spawnInherit(binary.command, [...binary.args, ...routed.args], {

@@ -33,6 +33,10 @@ infrastructure:
 - **No migrations or backup operations** — refs travel with git; a clone/fetch with one refspec brings the state back.
 - **No extra account system** — repository permissions are the permissions; whoever can push can take part.
 - **No third-party runtime dependencies** — Node built-ins only, and `npx` is enough to start.
+- **Which command do I type?** `npx -y @d86e/hive` always means *this* package (no install needed);
+  `npm i -g @d86e/hive` gives you a plain `hive`; a local `npm i -D @d86e/hive` exposes it as
+  `npx hive` (the bin name) — prefer the scoped spec with `npx` so npm cannot resolve another
+  package named `hive`.
 
 Lightness is not only about what is absent — it also shows up in how the swarm runs and how you
 use it:
@@ -78,7 +82,7 @@ re-dispatches in-flight tasks. There is no daemon to babysit because there is no
 In a project you already have under git:
 
 ```bash
-npx @d86e/hive init
+npx -y @d86e/hive init
 ```
 
 This installs the hooks, the coordination state and the role contracts, writes the `AGENTS.md` block and the Claude Code guard hook, then prints what it wired.
@@ -222,14 +226,14 @@ Details: [Day-two operations](#day-two-operations) and [docs/OPERATIONS.md](docs
 - **Resident in DSH (mode A):** `dsh-hive-runner` keeps a supervisor ticking (5-minute patrol,
   gate order, per-role concurrency), and `dsh-hive-panel` puts the same board in the DSH Hive
   tab, where a task opens down to its worker conversation.
-- **Host takeover (mode B):** `npx @d86e/hive init` writes the host bindings — `/queen` in
+- **Host takeover (mode B):** `npx -y @d86e/hive init` writes the host bindings — `/queen` in
   Claude Code, `/prompts:queen` in Codex — the `.claude/settings.json` guard hook, the
   `AGENTS.md` block and the role contracts; `hive tasks` and `hive run` drive the work, and
   nothing runs while you are not running a command.
 
 All three read and write the same `.hive/` task tree, event log and roles.
 
-> Check it: `npx @d86e/hive init`, then look at `.claude/commands/queen.md`, `.codex/prompts/queen.md`,
+> Check it: `npx -y @d86e/hive init`, then look at `.claude/commands/queen.md`, `.codex/prompts/queen.md`,
 > `.claude/settings.json`, `AGENTS.md` and `.hive/roles/`.
 
 ### A pipeline, not a task list
@@ -301,7 +305,7 @@ Hive takes the opposite bet: **everything a swarm must agree on already fits in 
 | --- | --- | --- |
 | Process to run | server + queue + workers | none; a CLI you invoke |
 | State | database | refs and one JSONL file |
-| Install | service, credentials, ports | `npx @d86e/hive init` |
+| Install | service, credentials, ports | `npx -y @d86e/hive init` |
 | Failure mode | the control plane is down | git still works; every command is local |
 | Where coordination lives | beside the repo | in the repo, and travels with `git push` |
 

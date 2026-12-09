@@ -460,9 +460,8 @@ test("a missing core binary gets a human error instead of a raw spawn failure", 
   const { dir, env } = fixture();
   const broken = { ...env, HIVE_TASKS_BIN: path.join(dir, "missing", "hive-tasks") };
   const result = hive(dir, broken, ["tasks", "list"]);
-  assert.equal(result.status, 127);
-  assert.match(result.stderr, /hive-tasks is not installed or not on PATH/);
-  assert.match(result.stderr, /npm i -g hive-tasks/);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot run tasks: missing hive-tasks/);
   assert.match(result.stderr, /HIVE_TASKS_BIN/);
 });
 
