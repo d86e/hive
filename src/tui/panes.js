@@ -31,8 +31,8 @@ function gateWord(t, phase) {
 function renderStatus(canvas, state, cols, t) {
   const s = state.status;
   const parts = [state.repo, s.state === "running" ? t.stateRunning : t.stateIdle];
-  const gate = gateWord(t, s.phase);
-  if (gate) parts.push(gate);
+  // Only "ready to release" is actionable; the other phases are internal detail.
+  if (s.phase === "released") parts.push(t.gateReleased);
   // Only report a round that actually did something; a zero round is noise.
   if (s.lastRound && s.lastRound.dispatched > 0) {
     parts.push(t.round(s.lastRound.dispatched, s.lastRound.done, s.lastRound.failed));
@@ -42,7 +42,6 @@ function renderStatus(canvas, state, cols, t) {
   const left = " " + parts.join(" · ");
   const rightParts = [];
   if (s.adapter) rightParts.push(t.adapterLabel + " " + s.adapter);
-  if (s.coder && s.coder !== "-") rightParts.push(t.rolesLabel(s.coder, s.tester && s.tester !== "-" ? s.tester : "-"));
   if (s.anomalies) rightParts.push(t.anomaly(s.anomalies));
   // Drop the right group (adapter first) until the whole left sentence fits:
   // a half-word like "基础…" hides exactly what the strip is for.
