@@ -67,14 +67,27 @@ function runOnce(binary, args, cwd) {
     child.stdout?.on("data", (chunk) => { stdout += chunk; });
     child.stderr?.on("data", (chunk) => { stderr += chunk; });
     // A round may fail cards; the binary still prints the summary and exits 1.
+    // hive-runner pretty-prints its --json payload, so parse the whole stdout
+    // (falling back to the last balanced object) instead of a single line.
     child.on("close", () => {
-      const line = stdout.split("\n").reverse().find((entry) => entry.trim().startsWith("{"));
-      if (!line) return resolve({ error: stderr.trim() || "no round summary" });
+      const text = stdout.trim();
+      if (text === "") return resolve({ error: stderr.trim() || "no round summary" });
       try {
-        resolve(JSON.parse(line));
+        resolve(JSON.parse(text));
+        return;
       } catch {
-        resolve({ error: "unreadable round summary" });
+        // fall through to the substring attempt
       }
+      const start = text.lastIndexOf("{");
+      if (start >= 0) {
+        try {
+          resolve(JSON.parse(text.slice(start)));
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      resolve({ error: "unreadable round summary" });
     });
     child.on("error", (error) => resolve({ error: error.message }));
   });

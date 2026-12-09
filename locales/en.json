@@ -9,7 +9,7 @@
   "usage.tasks": "task cards (add, ready, next, claim, done, ...)",
   "usage.run": "one round of agent work",
   "usage.plan": "the queen writes plan.json",
-  "usage.gc": "archive or trim local state (hive-tasks)",
+  "usage.gc": "archive or trim local state (hive-tasks); --before ISO, --keep-events-mb N",
   "usage.lesson": "lessons in hive-consensus",
   "usage.board": "board, mode, claim, guard, release, renew, verdict, recall, events",
   "usage.commit": "merge-on-commit",

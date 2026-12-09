@@ -74,10 +74,10 @@ test("servicePlan returns a path under the repo and systemd install steps", (t) 
   const plan = servicePlan({ repo, platform: "systemd", name: "hive-service" });
   assert.equal(plan.path, path.join(repo, ".hive", "service", "hive-service.service"));
   assert.ok(plan.path.startsWith(repo + path.sep));
-  assert.match(plan.install[0], /^sudo cp /);
-  assert.match(plan.install[0], /\/etc\/systemd\/system\/hive-service\.service$/);
-  assert.equal(plan.install[1], "sudo systemctl daemon-reload");
-  assert.match(plan.install[2], /^sudo systemctl enable --now /);
+  assert.match(plan.install[0], /^cp /);
+  assert.match(plan.install[2], /^systemctl --user enable --now /);
+  assert.match(plan.install[0], /\.config\/systemd\/user\/hive-service\.service$/);
+  assert.equal(plan.install[1], "systemctl --user daemon-reload");
 });
 
 test("servicePlan returns launchd install steps", (t) => {
@@ -85,7 +85,7 @@ test("servicePlan returns launchd install steps", (t) => {
   const plan = servicePlan({ repo, platform: "launchd", name: "hive-service" });
   assert.ok(plan.path.startsWith(repo + path.sep));
   assert.match(plan.install[0], /Library\/LaunchAgents\/com\.hive\.hive-service\.plist$/);
-  assert.match(plan.install[1], /^launchctl load /);
+  assert.match(plan.install[1], /^launchctl bootstrap /);
 });
 
 test("unknown platforms throw", (t) => {

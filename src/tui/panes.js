@@ -43,29 +43,61 @@ function renderStatus(canvas, state, cols, t) {
   canvas.text(Math.max(0, cols - width(right)), 0, right, "dim", cols);
 }
 
+/** Board order: work that needs attention first, history last. */
+const BOARD_STATES = ["failed", "claimed", "pending", "done"];
+
+function stateLabel(t, key) {
+  if (key === "failed") return t.failed;
+  if (key === "claimed") return t.claimed;
+  if (key === "pending") return t.pending;
+  return t.done;
+}
+
+function drawTaskRow(canvas, y, cols, task, theme) {
+  const style = theme.stateStyle(task.state);
+  canvas.text(3, y, GLYPH[task.state] || "·", style);
+  canvas.text(5, y, padEnd(task.id, 14), "text", 14);
+  canvas.text(20, y, padEnd(task.role, 7), "dim", 7);
+  canvas.text(28, y, truncate(task.title, Math.max(0, cols - 35)), "text");
+  canvas.text(Math.max(0, cols - 7), y, padStart(task.age, 5), "dim", 5);
+}
+
+/**
+ * Grouped preview: one header per non-empty state (failed, claimed, pending,
+ * done) followed by its newest cards, so a glance tells "what is what" without
+ * reading glyphs. The last line carries the "N more · /board" hint.
+ */
 function renderBoard(canvas, region, cols, state, t, theme, flags, box) {
   titledRule(canvas, region.y, cols, t.tasks, { focused: flags.focus === "board", left: box.tl, right: box.tr, h: box.h });
-  const labels = [t.pending, t.claimed, t.failed, t.done];
-  const keys = ["pending", "claimed", "failed", "done"];
-  const slot = Math.floor(cols / 4);
-  keys.forEach((key, index) => {
-    const text = labels[index] + " " + state.counts[key];
-    const x = 1 + index * slot;
-    canvas.text(x, region.y + 1, text, theme.stateStyle(key), slot - 1);
-  });
-  const rows = Math.min(region.rows, state.tasks.length);
-  for (let i = 0; i < rows; i++) {
-    const task = state.tasks[i];
-    const y = region.y + 2 + i;
-    const style = theme.stateStyle(task.state);
-    canvas.text(1, y, GLYPH[task.state] || "·", style);
-    canvas.text(3, y, padEnd(task.id, 14), "text", 14);
-    canvas.text(18, y, padEnd(task.role, 7), "dim", 7);
-    canvas.text(26, y, truncate(task.title, Math.max(0, cols - 33)), "text");
-    canvas.text(Math.max(0, cols - 7), y, padStart(task.age, 5), "dim", 5);
+  const groups = { failed: [], claimed: [], pending: [], done: [] };
+  for (const task of state.tasks) {
+    if (groups[task.state]) groups[task.state].push(task);
   }
-  const hidden = state.more + Math.max(0, state.tasks.length - rows);
-  canvas.text(1, region.y + 2 + rows, hidden > 0 ? t.more(hidden) : "", "dim", cols - 2);
+  const present = BOARD_STATES.filter((key) => groups[key].length > 0);
+  const contentTop = region.y + 1;
+  if (present.length === 0) {
+    canvas.text(1, contentTop, "—", "dim");
+    return;
+  }
+
+  // One line per header, one line reserved for the "more" hint.
+  let budget = Math.max(0, region.rows - present.length);
+  let y = contentTop;
+  let shown = 0;
+  for (const key of present) {
+    canvas.text(1, y, (box.v || "|") + " " + stateLabel(t, key) + " " + state.counts[key], theme.stateStyle(key), cols - 2);
+    y += 1;
+    for (const task of groups[key]) {
+      if (budget <= 0) break;
+      drawTaskRow(canvas, y, cols, task, theme);
+      y += 1;
+      budget -= 1;
+      shown += 1;
+    }
+  }
+  const total = state.counts.pending + state.counts.claimed + state.counts.failed + state.counts.done;
+  const hidden = Math.max(0, total - shown);
+  canvas.text(1, region.y + region.height - 1, hidden > 0 ? t.more(hidden) : "", "dim", cols - 2);
 }
 
 function chatLines(state, cols, t, flags) {
