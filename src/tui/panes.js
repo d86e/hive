@@ -33,10 +33,8 @@ function renderStatus(canvas, state, cols, t) {
   const parts = [state.repo, s.state === "running" ? t.stateRunning : t.stateIdle];
   // Only "ready to release" is actionable; the other phases are internal detail.
   if (s.phase === "released") parts.push(t.gateReleased);
-  // Only report a round that actually did something; a zero round is noise.
-  if (s.lastRound && s.lastRound.dispatched > 0) {
-    parts.push(t.round(s.lastRound.dispatched, s.lastRound.done, s.lastRound.failed));
-  }
+  // Round counts are deliberately absent: the lanes already show how many
+  // cards sit in each state, and the strip only answers "is it running".
   // Right group, lowest value first so it can be dropped when the window is
   // narrow: the queen's conversation matters more than the executor's name.
   const left = " " + parts.join(" · ");
