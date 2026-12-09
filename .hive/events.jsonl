@@ -1,0 +1,2 @@
+{"ts":"2026-12-09T07:45:32.460Z","actor":"toolguard@m2.local","kind":"commit_announce","op":"commit","paths":["CHANGELOG.md","README.md","README.zh-CN.md","docs/queen-tui.png","package.json"],"overlaps":[]}
+{"ts":"2026-12-09T07:49:26.562Z","actor":"toolguard@m2.local","kind":"commit_announce","op":"commit","paths":["CHANGELOG.md","package.json"],"overlaps":[]}
