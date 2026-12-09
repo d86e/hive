@@ -64,6 +64,45 @@ export function runHive(repo, argv, { timeoutMs = 120000 } = {}) {
   });
 }
 
+/**
+ * Picker entries in board order (pending, claimed, done, failed): a header per
+ * non-empty state followed by its cards. Selection skips the headers.
+ */
+export function groupTasks(tasks, labels, limit = 60) {
+  const order = ["pending", "claimed", "done", "failed"];
+  const buckets = { pending: [], claimed: [], done: [], failed: [] };
+  for (const task of Array.isArray(tasks) ? tasks : []) {
+    if (buckets[task.state]) buckets[task.state].push(task);
+  }
+  const entries = [];
+  for (const state of order) {
+    const list = buckets[state];
+    if (list.length === 0) continue;
+    entries.push({ kind: "header", state, text: (labels[state] || state) + " " + list.length });
+    for (const task of list) {
+      if (entries.filter((entry) => entry.kind === "task").length >= limit) break;
+      entries.push({ kind: "task", state, task });
+    }
+  }
+  return entries;
+}
+
+/** First selectable index (skip headers). */
+export function firstSelectable(entries, from = 0, step = 1) {
+  for (let i = from; i >= 0 && i < entries.length; i += step) {
+    if (entries[i].kind === "task") return i;
+  }
+  return -1;
+}
+
+/** Move to the next selectable entry, skipping headers. */
+export function nextSelectable(entries, from, step) {
+  for (let i = from + step; i >= 0 && i < entries.length; i += step) {
+    if (entries[i].kind === "task") return i;
+  }
+  return from;
+}
+
 /** Find one card by exact id or by a unique title fragment. */
 export function findTask(tasks, needle) {
   const query = String(needle ?? "").trim().toLowerCase();

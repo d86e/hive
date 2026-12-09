@@ -281,6 +281,27 @@ function renderMenu(canvas, cols, t, flags, layout) {
   }
 }
 
+/** Task picker: headers per lane (pending first), cards under them. */
+function renderPicker(canvas, cols, t, flags, layout) {
+  const picker = flags.picker;
+  if (!picker || !Array.isArray(picker.entries) || picker.entries.length === 0) return;
+  const rows = Math.min(picker.entries.length, 10);
+  const index = picker.index ?? 0;
+  const start = Math.min(Math.max(0, index - 4), Math.max(0, picker.entries.length - rows));
+  const top = Math.max(1, layout.footer.y - rows - 1);
+  canvas.text(2, top - 1, truncate(t.pickerHint, cols - 4), "dim", cols - 4);
+  for (let i = 0; i < rows; i += 1) {
+    const entry = picker.entries[start + i];
+    if (!entry) break;
+    if (entry.kind === "header") {
+      canvas.text(2, top + i, truncate(entry.text, cols - 4), "boldAccent", cols - 4);
+      continue;
+    }
+    const selected = start + i === index;
+    canvas.text(2, top + i, truncate((selected ? "▸ " : "  ") + entry.task.title, cols - 4), selected ? "boldAccent" : "text", cols - 4);
+  }
+}
+
 /** One full frame as lines (ANSI when the theme allows colour). */
 export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
   // The interactive loop shows the real cursor at the prompt, so the snapshot
@@ -302,5 +323,6 @@ export function renderFrame({ state, theme, cols, rows, t, flags = {} }) {
   }
   renderFooter(canvas, layout.footer, cols, t, state, box, flags);
   renderMenu(canvas, cols, t, flags, layout);
+  renderPicker(canvas, cols, t, flags, layout);
   return canvas.toLines(theme, { color: theme.level !== "none" });
 }

@@ -9,6 +9,7 @@ import { messages } from "../src/tui/i18n.js";
 import { suggest } from "../src/tui/suggest.js";
 import { findTask, readLimits, setLimit, setPaused, splitArgs } from "../src/tui/actions.js";
 import { deepSearchAdapter } from "../src/tui/adapters.js";
+import { firstSelectable, groupTasks, nextSelectable } from "../src/tui/actions.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -170,6 +171,28 @@ test("the slash palette lists and filters commands", () => {
   assert.deepEqual(suggest("/ada"), ["adapter"]);
   assert.equal(suggest("hello"), null);
   assert.equal(suggest("/adapter claude"), null, "arguments close the palette");
+});
+
+test("the task picker groups cards in board order", () => {
+  const labels = { pending: "pending", claimed: "In progress", done: "done", failed: "failed" };
+  const tasks = [
+    { id: "a", title: "A", state: "failed" },
+    { id: "b", title: "B", state: "claimed" },
+    { id: "c", title: "C", state: "pending" },
+    { id: "d", title: "D", state: "done" },
+    { id: "e", title: "E", state: "pending" },
+  ];
+  const entries = groupTasks(tasks, labels);
+  assert.deepEqual(entries.map((entry) => (entry.kind === "header" ? "#" + entry.state : entry.task.id)), [
+    "#pending", "c", "e",
+    "#claimed", "b",
+    "#done", "d",
+    "#failed", "a",
+  ]);
+  const first = firstSelectable(entries);
+  assert.equal(entries[first].task.id, "c");
+  assert.equal(entries[nextSelectable(entries, first, 1)].task.id, "e");
+  assert.equal(entries[nextSelectable(entries, entries.length - 1, 1)].kind, "task");
 });
 
 test("a task sub-session is unmistakable and escape returns", () => {

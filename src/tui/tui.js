@@ -9,7 +9,7 @@ import { inputCursorX, renderFrame } from "./panes.js";
 import { promptRow } from "./layout.js";
 import { createInput, handleKey } from "./input.js";
 import { COMMAND_NAMES, PASSTHROUGH, suggest } from "./suggest.js";
-import { findTask, runHive, setLimit, setPaused, splitArgs } from "./actions.js";
+import { findTask, firstSelectable, groupTasks, nextSelectable, runHive, setLimit, setPaused, splitArgs } from "./actions.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
 import { createMonitor } from "./monitor.js";
@@ -103,6 +103,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     chatCollapsed: false,
     fullBoard: false,
     subTask: null,
+    picker: null,
     input: createInput(),
     box: pickBox({ override: options.box }),
   };
@@ -308,6 +309,15 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
 
   const splitOnBar = (arg) => (arg || "").split("|").map((part) => part.trim());
 
+  /** Enter one card's sub-session (marked in the top bar and the prompt). */
+  const openSubTask = (card) => {
+    flags.subTask = card;
+    say("queen", t.subOpened(card.title));
+    void runHive(repo, ["tasks", "show", card.id, "--json"]).then((detail) => {
+      if (detail.code === 0 && detail.stdout.trim()) say("output", detail.stdout.trim());
+    });
+  };
+
   const COMMANDS = {
     help: () => say("queen", helpText()),
     board: () => { flags.fullBoard = !flags.fullBoard; draw(); },
@@ -318,13 +328,24 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     adapter: (arg) => setAdapterCommand(arg),
     task: async (arg) => {
       const needle = (arg || "").trim();
-      if (!needle) return say("error", t.cmdCardNeedle);
-      const card = await findCard(needle);
-      if (!card) return;
-      flags.subTask = card;
-      say("queen", t.subOpened(card.title));
-      const detail = await runHive(repo, ["tasks", "show", card.id, "--json"]);
-      if (detail.code === 0 && detail.stdout.trim()) say("output", detail.stdout.trim());
+      if (needle) {
+        const card = await findCard(needle);
+        if (!card) return;
+        openSubTask(card);
+        return;
+      }
+      // No argument: a picker grouped like the board (pending first).
+      const result = await runHive(repo, ["tasks", "list", "--json", "--limit", "200"]);
+      let tasks = [];
+      try {
+        const parsed = JSON.parse(result.stdout);
+        tasks = Array.isArray(parsed) ? parsed : parsed.items || [];
+      } catch {
+        return say("error", result.stderr.trim() || t.boardUnreadable);
+      }
+      const entries = groupTasks(tasks, t);
+      if (!entries.some((entry) => entry.kind === "task")) return say("error", t.noTasks);
+      flags.picker = { entries, index: firstSelectable(entries) };
       draw();
     },
     add: async (arg) => {
@@ -374,6 +395,28 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   };
   const onKey = (data) => {
     const key = data.toString();
+    // The task picker owns the keys while it is open.
+    if (flags.picker) {
+      const picker = flags.picker;
+      if (key === "\u001b[A" || key === "\u001b[B") {
+        picker.index = nextSelectable(picker.entries, picker.index, key === "\u001b[A" ? -1 : 1);
+        draw();
+        return;
+      }
+      if (key === "\r") {
+        const entry = picker.entries[picker.index];
+        flags.picker = null;
+        if (entry && entry.kind === "task") openSubTask(entry.task);
+        draw();
+        return;
+      }
+      if (key === "\u001b") {
+        flags.picker = null;
+        draw();
+        return;
+      }
+      return;
+    }
     // While the palette is open it owns the arrows, Tab, Enter and Escape.
     if (flags.menu && flags.menu.length > 0) {
       if (key === "\u001b[A" || key === "\u001b[B") {
