@@ -130,6 +130,8 @@ DSH has a native panel for Hive: a board, the queen conversation and per-role ag
 ships with a resident supervisor, so tasks keep running inside the DSH host while the panel or the
 window is closed.
 
+> **`@d86e/hive` is the CLI, not a DSH plugin.** The tab inside DSH comes from two small plugin packages: `dsh-hive-panel` (browser half + host half) and `dsh-hive-runner` (resident supervisor). They call the `hive` CLI from PATH, so install `@d86e/hive` once, then add both plugins to the DSH profile.
+
 Two ways to install it into the DSH profile:
 
 **Command line** (`dsh` and `pnpm` on PATH; quit DSH Desktop first — the desktop profile is

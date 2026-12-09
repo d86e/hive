@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.12] - 2026-12-09
+
+### Documentation
+
+- The DSH panel section now says plainly that @d86e/hive is the CLI and the tab comes from the two plugin packages (dsh-hive-panel + dsh-hive-runner) that call it.
+
 ## [2.9.11] - 2026-12-09
 
 ### Documentation

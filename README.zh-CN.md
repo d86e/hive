@@ -119,6 +119,8 @@ Software · 监视器 运行中 · 12 个任务 · 最久待办 3 分钟        
 DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上限。它附带常驻 supervisor——面板或
 窗口关掉后，任务仍在 DSH 宿主里继续跑。
 
+> **`@d86e/hive` 是 CLI，不是 DSH 插件。** DSH 里的蜂群标签页由两个小插件提供：`dsh-hive-panel`（浏览器端 + 宿主端）和 `dsh-hive-runner`（常驻 supervisor）。它们调用 PATH 上的 `hive` CLI——所以 `@d86e/hive` 装一次，再把这两个插件加进 DSH profile。
+
 往 DSH profile 里装，有两种方式：
 
 **命令行**（`dsh` 和 `pnpm` 在 PATH 上；先完全退出 DSH Desktop，desktop profile 在运行时是锁住的）：
