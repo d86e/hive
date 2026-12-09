@@ -175,16 +175,21 @@ moc train --onto main --range main..feature --layer commit   # 退回逐提交
 
 细节见[日常运维](#日常运维)与 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
-### 两种模式，同一仓库
+### 三种模式，同一仓库
 
+- **女王 TUI（模式 C）：** 在仓库里直接跑 `hive` 就在终端打开女王——看板、对话和输入框；
+  `hive tui` 是显式写法。它是前台进程：退出就什么都不剩。
 - **DSH 里常驻（模式 A）：** `dsh-hive-runner` 常驻 supervisor 每 5 分钟巡检、按门禁顺序派发、
   按角色控制并发；`dsh-hive-panel` 把同一块看板放进 DSH 的 Hive 标签页，任务能下钻到对应
   智能体的会话。
-- **Claude Code 里零守护进程（模式 B）：** `npx @d86e/hive init` 写好 `.claude/settings.json`
-  的 guard 钩子、`AGENTS.md` 区块和角色契约，用 `hive tasks` / `hive run` 自己驱动；不敲命令
-  时没有任何东西在跑。
+- **宿主接管（模式 B）：** `npx @d86e/hive init` 写好宿主绑定——Claude Code 的 `/queen`、
+  Codex 的 `/prompts:queen`——以及 `.claude/settings.json` 的 guard 钩子、`AGENTS.md` 区块和
+  角色契约，用 `hive tasks` / `hive run` 自己驱动；不敲命令时没有任何东西在跑。
 
-> 验证：`npx @d86e/hive init`，然后看 `.claude/settings.json`、`AGENTS.md`、`.hive/roles/`。
+三种模式读写同一份 `.hive/` 任务树、事件日志和角色。
+
+> 验证：`npx @d86e/hive init`，然后看 `.claude/commands/queen.md`、`.codex/prompts/queen.md`、
+> `.claude/settings.json`、`AGENTS.md`、`.hive/roles/`。
 
 ### 流水线，而不是任务清单
 
@@ -492,6 +497,99 @@ hive run --once --agent w1 --adapter claude
 
 **最小 5 分钟清单：** `hive init` → 检查 `.claude/settings.json` → `export HIVE_AGENT=you` → 加一个任务 → `hive tasks ready` → `hive run --once --adapter claude`。
 
+## 模式 C —— 女王 TUI
+
+在终端里直接跑 `hive` 就为当前仓库打开女王界面；`hive tui` 是显式写法。它不需要 DSH
+会话，也不需要常驻 supervisor：进程自己渲染界面、跑内嵌的派发循环，退出即结束。
+
+从上到下依次是：状态行（仓库、状态、上一轮、队列、adapter、角色、异常数）、看板预览、女王
+对话、事件尾部、提示规则行，最后一行是输入框。看板预览显示**最新 20 个任务**（按状态变更时间
+倒序），带各状态计数和「… 还有 N 条」行；`/board` 切换全屏看板。**思考块默认折叠**，在空
+输入框按 enter 或 `/think` 展开。
+
+### 按键与命令
+
+所有可打印字符都输入到提示框——没有裸字母快捷键。
+
+| 按键 | 动作 |
+| --- | --- |
+| 可打印字符 | 插入到光标处（CJK 与 emoji 按整字符移动） |
+| tab | 循环焦点：对话 → 看板 → 事件 |
+| enter | 发送提示；输入框为空时展开/折叠思考块 |
+| ↑ / ↓ | 浏览输入历史 |
+| ← / → | 移动光标 |
+| ctrl-c | 退出（SIGINT/SIGTERM/SIGHUP 同样清理退出） |
+| 粘贴 | 插入首行；粘贴内容包含换行时直接发送该行 |
+
+| 斜杠命令 | 动作 |
+| --- | --- |
+| `/help` | 按键与命令帮助 |
+| `/board` | 切换全屏看板 |
+| `/events` | 展开或收起事件面板 |
+| `/collapse` | 折叠或展开对话 |
+| `/think` | 展开或折叠思考块 |
+| `/adapter <claude\|codex\|dsh> <path>` | 校验可执行文件并写入 `.hive/adapters.json` |
+| `/install <claude\|codex\|dsh>` | 后台 `npm install -g` 安装该 adapter，完成后重新探测 |
+| `/quit` | 退出 TUI |
+
+参数与环境变量：
+
+```bash
+hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
+         [--width N] [--height N] [--box unicode|ascii]
+```
+
+- `--once` 只渲染一帧就退出；stdout 不是 TTY 时同样如此，可作为无头快照。
+- `--height` / `--width` 指定画面大小；最小 12 行 / 40 列。
+- `HIVE_LANG`（或 `--lang`）决定界面语言；`HIVE_TUI_BOX`（或 `--box`）决定边框字符集。CJK
+  区域默认用 ASCII 边框，因为制表符在那里是歧义宽度。
+- `--no-monitor` 关掉内嵌派发循环；`--demo` 用固定示例数据、不调用 adapter。
+
+内嵌循环每 15 秒 tick 一次：用探测到的 adapter 跑一轮
+`hive-runner supervise --once --json --agent hive-tui`，然后重载看板与事件。对话属于当前
+会话，不会被 tick 替换。回复与思考持久化在 `.hive/queen/chat.jsonl`。
+
+### Adapter
+
+探测顺序是 **claude → codex → dsh**；对每个 adapter 先看 `.hive/adapters.json` 里保存的路径，
+再看 `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` 覆盖，最后看 `PATH`。
+`/adapter <name> <path>` 写入仓库级路径（必须是可执行文件），`/install <name>` 执行
+`npm install -g @anthropic-ai/claude-code`、`@openai/codex` 或 `@deepseek-ai/dsh`。
+
+女王每条消息调用一次 adapter：`claude -p <prompt> --allowedTools Bash(hive:*)`（女王只能通过
+hive CLI 行动）、`codex exec [--model M] <prompt>` 或 `dsh headless <prompt>`。stdout 是回复，
+stderr 存为思考。没有 adapter 时看板与命令照常可用，TUI 会提示如何设置或安装。
+
+## 无头服务
+
+hive 内部没有守护进程，也从不自己 daemonize。无头派发是一个**前台循环**，由操作系统的服务
+管理器持有：
+
+```bash
+hive supervise run [--once|--watch] [--interval 15s] [--adapter claude|codex|dsh] [--json]
+```
+
+它一次只跑一轮 `hive-runner supervise --once`，轮与轮之间休眠；`--once` 只跑一轮，`--watch`
+循环，SIGTERM 在当前轮结束后停止，不会留下孤儿 worker。`hive service` 把这个循环变成用户级服务：
+
+```bash
+hive service install [--platform systemd|launchd] [--name N] [--dry-run]
+hive service status  [--platform systemd|launchd] [--name N]
+hive service uninstall [--platform systemd|launchd] [--name N]
+```
+
+`install` 用 `templates/service/` 里的模板渲染单元（渲染器是 `src/service.js`），在
+`.hive/service/<name>.service`（systemd）或 `.hive/service/<name>.plist`（launchd）留一份参考
+副本，写入用户 unit，设为开机启用并立即启动——systemd `--user`
+（`~/.config/systemd/user/hive-<name>.service`）或 launchd
+（`~/Library/LaunchAgents/com.hive.<name>.plist`）——不需要 sudo。`--dry-run` 只打印计划、
+不安装。默认名字取仓库目录名并转成文件安全的形式。
+
+unit 执行 `node <hive> supervise run --watch`，`WorkingDirectory` 指向仓库，失败自动重启
+（systemd `Restart=on-failure` / launchd `KeepAlive`）；输出进 journal（systemd）或
+`.hive/logs/<name>.out.log`、`.hive/logs/<name>.err.log`（launchd）。`hive init --service`
+先做正常 init，再安装该 unit。
+
 ## 无痕运行：在别人的仓库里使用 Hive
 
 `hive init --stealth` 在一个不属于你的仓库里提供完整本地能力，上游零污染。模式 A（DSH 内常驻
@@ -574,12 +672,19 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 
 | 命令 | 去向 |
 | --- | --- |
-| `hive init [--force] [--stealth]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色；`--stealth` 无痕本地安装，不污染上游 |
+| `hive` / `hive tui [--demo] [--once]` | 当前仓库的女王 TUI（模式 C） |
+| `hive init [--force] [--stealth] [--service]` | 三个 init、`.hive/roles.yaml`（四个内置角色）、角色契约；`--force` 刷新内置契约并补齐缺失的内置角色；`--stealth` 无痕本地安装，不污染上游；`--service` 额外把无头 supervisor 装成用户服务 |
 | `hive roles <list\|add\|rm>` | `.hive/roles.yaml` 里的角色——列出、新增或更新、删除 |
 | `hive sync <init\|once\|loop>` | 通过 SSH 与 hub 做分布式 ref 同步（中心星型模式） |
 | `hive nodes list [--json]` | 从未过期租约与看板推导节点 |
 | `hive watch <list\|add\|rm>` | `.hive/watch.json` 里的跨仓只读订阅；`add --name --repo --ref --paths [--create-tasks]`（格式见 [docs/OPERATIONS.md](docs/OPERATIONS.md)） |
-| `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、rm、stats |
+| `hive tasks <cmd>` | add、edit、split、supersede、list、show、ready、next、claim、renew、plan、done、fail、retry、reopen、unstick、rm、stats |
+| `hive intervene --action A --card\|--task ID --reason R` | 针对任务记录女王处置（见下） |
+| `hive review --task ID --verdict pass\|fail` | 架构复审写入 `.hive/events.jsonl` |
+| `hive anomalies <list\|ack>` | `.hive/anomalies.jsonl` 里的待处理异常摘要 |
+| `hive supervise <status\|pause\|resume\|run>` | supervisor 状态、暂停标记或无头前台循环 |
+| `hive service <install\|uninstall\|status>` | 无头 supervisor 的用户级 systemd/launchd unit |
+| `hive mcp` | 通过 stdio 提供女王工具面（见下） |
 | `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | 归档或清理本地状态（hive-tasks） |
 | `hive run <cmd>` | 一轮；`--concurrency`、`--budget`、`--shadow`、`--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | 女王写细粒度 plan.json（默认 50 个任务，`0` = 不限）；`--apply` 才创建任务 |
@@ -591,6 +696,36 @@ hive nodes list [--json]          # 从 lease + board 推导节点
 | `hive stats [--since 24h]` | 任务与执行的聚合 |
 | `hive panel [--port 7717]` | 只读看板 |
 | `hive doctor` | git、HEAD、二进制、task ref、角色、钩子 |
+
+### 女王动词与 MCP
+
+- **`hive tasks unstick [--agent A] [--json]`** —— 路由到 hive-tasks：重开 TTL 已过期的认领
+  （运行进程死掉却没释放认领时的恢复手段）。
+- **`hive intervene --action A --card ID --reason R [--cards JSON]`** —— 与宿主无关的女王处置面。
+  `reopen`、`retry`、`supersede`、`remove`、`fail`、`split`、`reassign`、`rebuild` 走
+  hive-tasks；`split` 至少需要两个 `--cards`，其余动作一个；`reassign`/`rebuild` 先按
+  `--cards` 建任务，再重开或删除原任务。`pause` / `resume` 写入或删除
+  `.hive/supervise/paused.json`（reason 可选）。`escalate` 追加到
+  `.hive/supervise/escalations.jsonl`。`guide` 追加 `queen_intervention` 事件并带 reason
+  重开任务，reason 会出现在下一次 worker 提示词顶部。`abort` 只记事件：CLI 无法通知正在运行的
+  宿主 worker 会话，需要到宿主里停止它。
+- **`hive review --task ID --verdict pass|fail [--summary S] [--findings "a;b;c"]`** —— 向
+  `.hive/events.jsonl` 追加 `arch_review` 事件。任务必须存在；`fail` 至少要有一条 finding。
+- **`hive anomalies list|ack [--json] [--all] [--ids a,b]`** —— 读
+  `.hive/anomalies.jsonl`（同 id 以最新记录为准）；`ack` 追加一条 `delivered` 记录，不改写历史。
+- **`hive supervise status|pause|resume [--json] [--reason R]`** —— 从 `.hive/supervise/`、
+  任务计数和待处理异常数合成状态。
+
+`hive mcp` 是无依赖的 stdio 服务器：每行一条 JSON-RPC 2.0 消息，支持 `initialize` /
+`notifications/initialized` / `ping` / `tools/list` / `tools/call`，stdout 只输出回复。
+它暴露 **20 个工具**：`board`、`status`、九个 `tasks_*` 动词（list、show、add、edit、split、
+supersede、reopen、retry、rm）、`intervene`、`intervene_abort`、`intervene_guide`、
+`review`、`anomalies_list`、`anomalies_ack`、`supervise_status`、`supervise_pause` 和
+`supervise_resume`。`hive init` 会把这条配置合并进 `.mcp.json`：
+
+```json
+{ "mcpServers": { "hive": { "command": "npx", "args": ["-y", "@d86e/hive", "mcp"] } } }
+```
 
 ## 角色
 

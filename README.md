@@ -214,16 +214,23 @@ queue — the cost is one config entry plus one git read.
 
 Details: [Day-two operations](#day-two-operations) and [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-### Two modes, one repository
+### Three modes, one repository
 
+- **Queen TUI (mode C):** bare `hive` in a repository opens the queen in the terminal — the
+  board, the conversation and a prompt; `hive tui` does the same explicitly. It is a foreground
+  process: quit it and nothing is left running.
 - **Resident in DSH (mode A):** `dsh-hive-runner` keeps a supervisor ticking (5-minute patrol,
   gate order, per-role concurrency), and `dsh-hive-panel` puts the same board in the DSH Hive
   tab, where a task opens down to its worker conversation.
-- **Claude Code, no daemon (mode B):** `npx @d86e/hive init` writes the `.claude/settings.json`
-  guard hook, the `AGENTS.md` block and the role contracts; `hive tasks` and `hive run` drive
-  the work, and nothing runs while you are not running a command.
+- **Host takeover (mode B):** `npx @d86e/hive init` writes the host bindings — `/queen` in
+  Claude Code, `/prompts:queen` in Codex — the `.claude/settings.json` guard hook, the
+  `AGENTS.md` block and the role contracts; `hive tasks` and `hive run` drive the work, and
+  nothing runs while you are not running a command.
 
-> Check it: `npx @d86e/hive init`, then look at `.claude/settings.json`, `AGENTS.md` and `.hive/roles/`.
+All three read and write the same `.hive/` task tree, event log and roles.
+
+> Check it: `npx @d86e/hive init`, then look at `.claude/commands/queen.md`, `.codex/prompts/queen.md`,
+> `.claude/settings.json`, `AGENTS.md` and `.hive/roles/`.
 
 ### A pipeline, not a task list
 
@@ -570,6 +577,103 @@ hive run --once --agent w1 --adapter claude
 
 **Five-minute checklist:** `hive init` → check `.claude/settings.json` → `export HIVE_AGENT=you` → add one task → `hive tasks ready` → `hive run --once --adapter claude`.
 
+## Mode C — the queen TUI
+
+Bare `hive` on a terminal opens the queen interface for the current repository; `hive tui` is
+the explicit form. It needs no DSH session and no resident supervisor: the process renders a
+frame, runs the embedded dispatch loop, and exits when you quit.
+
+Layout, top to bottom: a status line (repository, state, last round, queue, adapter, roles,
+anomalies), a board preview, the queen conversation, the event tail, a hint rule, and the
+prompt box as the last row. The board preview shows the **20 newest tasks**, newest state change
+first, with per-state counts and an "… and N more" row; `/board` toggles the full board.
+**Thinking is folded by default** and expands with Enter on an empty prompt or `/think`.
+
+### Keys and commands
+
+Every printable character is prompt text — there are no bare-letter shortcuts.
+
+| Key | Action |
+| --- | --- |
+| printable characters | insert at the cursor (CJK and emoji move as one cell each) |
+| tab | cycle focus: conversation → board → events |
+| enter | send the prompt; on an empty prompt, expand/collapse thinking |
+| up / down | browse prompt history |
+| left / right | move the cursor |
+| ctrl-c | quit (SIGINT/SIGTERM/SIGHUP clean up the same way) |
+| paste | insert the first line and send it when the paste completed that line |
+
+| Slash command | Action |
+| --- | --- |
+| `/help` | keys and commands |
+| `/board` | toggle the full board |
+| `/events` | expand or collapse the event pane |
+| `/collapse` | collapse or expand the conversation |
+| `/think` | expand or collapse thinking blocks |
+| `/adapter <claude\|codex\|dsh> <path>` | check the binary is executable and save it in `.hive/adapters.json` |
+| `/install <claude\|codex\|dsh>` | `npm install -g` the adapter in the background, then re-detect |
+| `/quit` | leave the TUI |
+
+Flags and environment:
+
+```bash
+hive tui [--demo] [--once] [--no-monitor] [--no-color] [--lang en|zh-CN] \
+         [--width N] [--height N] [--box unicode|ascii]
+```
+
+- `--once` renders one frame and exits; a non-TTY stdout does the same, so it is the headless snapshot.
+- `--height` / `--width` set the frame; the minimum is 12 rows / 40 columns.
+- `HIVE_LANG` (or `--lang`) picks the UI language; `HIVE_TUI_BOX` (or `--box`) picks the border set. CJK locales default to ASCII borders because box-drawing characters are ambiguous-width there.
+- `--no-monitor` disables the embedded dispatch loop; `--demo` shows fixture state without an adapter.
+
+The embedded loop ticks every 15 seconds: one `hive-runner supervise --once --json --agent hive-tui`
+round with the detected adapter, then a board/event reload. Chat belongs to the session and is
+never replaced by a tick. Replies and thinking persist in `.hive/queen/chat.jsonl`.
+
+### Adapters
+
+Detection order is **claude → codex → dsh**; for each adapter the saved `.hive/adapters.json`
+path wins, then the `HIVE_CLAUDE_BIN` / `HIVE_CODEX_BIN` / `HIVE_DSH_BIN` override, then the
+binary on `PATH`. `/adapter <name> <path>` writes the per-repository path (it must be an
+executable file), and `/install <name>` runs `npm install -g @anthropic-ai/claude-code`,
+`@openai/codex` or `@deepseek-ai/dsh`.
+
+The queen runs one adapter turn per message: `claude -p <prompt> --allowedTools Bash(hive:*)`
+(the queen acts through the hive CLI only), `codex exec [--model M] <prompt>`, or
+`dsh headless <prompt>`. Stdout is the reply, stderr is stored as thinking. Without an adapter
+the board and commands still work and the TUI prints how to set or install one.
+
+## Headless service
+
+There is no daemon inside hive and it never daemonizes itself. The headless dispatcher is a
+**foreground loop** owned by the operating system's service manager:
+
+```bash
+hive supervise run [--once|--watch] [--interval 15s] [--adapter claude|codex|dsh] [--json]
+```
+
+It runs one gated `hive-runner supervise --once` round at a time and sleeps between rounds;
+`--once` runs a single round, `--watch` repeats, and SIGTERM stops after the current round so
+no worker is orphaned. `hive service` turns that loop into a user service:
+
+```bash
+hive service install [--platform systemd|launchd] [--name N] [--dry-run]
+hive service status  [--platform systemd|launchd] [--name N]
+hive service uninstall [--platform systemd|launchd] [--name N]
+```
+
+`install` renders the unit from the templates in `templates/service/` (the renderer is
+`src/service.js`), keeps a reference copy under `.hive/service/<name>.service` (systemd) or
+`.hive/service/<name>.plist` (launchd), writes the user unit, enables it at boot and starts it
+now — systemd `--user` (`~/.config/systemd/user/hive-<name>.service`) or launchd
+(`~/Library/LaunchAgents/com.hive.<name>.plist`) — with no sudo. `--dry-run` prints the plan
+without installing. The default name is the repository basename, made file-safe.
+
+The unit execs `node <hive> supervise run --watch`, sets `WorkingDirectory` to the repository,
+restarts on failure (systemd `Restart=on-failure` / launchd `KeepAlive`), and sends output to
+the journal (systemd) or `.hive/logs/<name>.out.log` and `.hive/logs/<name>.err.log` (launchd).
+`hive init --service` performs the normal init and then installs the unit.
+
 ## Stealth: use Hive in someone else's repository
 
 `hive init --stealth` gives you the full local setup in a repository you do not own, with zero
@@ -667,12 +771,19 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 
 | Command | Goes to |
 | --- | --- |
-| `hive init [--force] [--stealth]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins; `--stealth` keeps everything untracked (local-only) |
+| `hive` / `hive tui [--demo] [--once]` | the queen TUI (mode C) in the current repository |
+| `hive init [--force] [--stealth] [--service]` | the three inits, `.hive/roles.yaml` with the four built-in roles, role contracts; `--force` refreshes the built-in contracts and backfills missing built-ins; `--stealth` keeps everything untracked (local-only); `--service` also installs the headless supervisor as a user service |
 | `hive roles <list\|add\|rm>` | roles in `.hive/roles.yaml` — list, add or update, remove |
 | `hive sync <init\|once\|loop>` | distributed ref sync with a hub over SSH (hub-and-spoke) |
 | `hive nodes list [--json]` | nodes derived from unexpired leases and the board |
 | `hive watch <list\|add\|rm>` | read-only cross-repo watches in `.hive/watch.json`; `add --name --repo --ref --paths [--create-tasks]` (format in [docs/OPERATIONS.md](docs/OPERATIONS.md)) |
-| `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, rm, stats |
+| `hive tasks <cmd>` | add, edit, split, supersede, list, show, ready, next, claim, renew, plan, done, fail, retry, reopen, unstick, rm, stats |
+| `hive intervene --action A --card\|--task ID --reason R` | queen remediation recorded against a task (see below) |
+| `hive review --task ID --verdict pass\|fail` | architecture review appended to `.hive/events.jsonl` |
+| `hive anomalies <list\|ack>` | pending anomaly digest in `.hive/anomalies.jsonl` |
+| `hive supervise <status\|pause\|resume\|run>` | supervisor state, the pause marker, or the foreground dispatch loop |
+| `hive service <install\|uninstall\|status>` | user systemd/launchd unit for the headless supervisor |
+| `hive mcp` | the queen tool surface over stdio (see below) |
 | `hive gc --archive [--before ISO] [--keep-events-mb N]` / `hive gc --list` | archive or trim local state (hive-tasks) |
 | `hive run <cmd>` | one round; `--concurrency`, `--budget`, `--shadow`, `--timeout` |
 | `hive plan --goal ... [--max-cards 50] [--apply]` | the queen writes a fine-grained plan.json (default 50 tasks, `0` = unlimited); `--apply` creates the tasks |
@@ -684,6 +795,39 @@ why it stays unimplemented, is in [docs/DISTRIBUTED.md](docs/DISTRIBUTED.md).
 | `hive stats [--since 24h]` | tasks and runs, aggregated |
 | `hive panel [--port 7717]` | the read-only board |
 | `hive doctor` | git, HEAD, binaries, the task ref, roles, the hook |
+
+### Queen verbs and MCP
+
+- **`hive tasks unstick [--agent A] [--json]`** — routed to hive-tasks: reopen claims whose TTL
+  expired (recovery for a run that died without releasing them).
+- **`hive intervene --action A --card ID --reason R [--cards JSON]`** — the host-agnostic queen
+  remediation surface. `reopen`, `retry`, `supersede`, `remove`, `fail`, `split`,
+  `reassign` and `rebuild` go through hive-tasks; `split` needs at least two `--cards` and
+  the others one; `reassign`/`rebuild` add the `--cards` first and reopen/remove the original.
+  `pause` / `resume` write or remove `.hive/supervise/paused.json` (reason optional).
+  `escalate` appends to `.hive/supervise/escalations.jsonl`. `guide` appends a
+  `queen_intervention` event and reopens the task with the reason, which opens the next worker
+  prompt. `abort` records the event only: a CLI cannot signal a live host worker session, so
+  stop that session from the host.
+- **`hive review --task ID --verdict pass|fail [--summary S] [--findings "a;b;c"]`** — appends
+  an `arch_review` event to `.hive/events.jsonl`. The task must exist; `fail` needs at least
+  one finding.
+- **`hive anomalies list|ack [--json] [--all] [--ids a,b]`** — reads `.hive/anomalies.jsonl`
+  (newest record per id wins); `ack` appends a `delivered` record instead of rewriting history.
+- **`hive supervise status|pause|resume [--json] [--reason R]`** — composes state from
+  `.hive/supervise/`, the task counts and the pending anomaly count.
+
+`hive mcp` is a dependency-free stdio server: one newline-delimited JSON-RPC 2.0 message per
+line, `initialize` / `notifications/initialized` / `ping` / `tools/list` / `tools/call`,
+and stdout carries replies only. It exposes **20 tools**: `board`, `status`, the nine
+`tasks_*` verbs (list, show, add, edit, split, supersede, reopen, retry, rm), `intervene`,
+`intervene_abort`, `intervene_guide`, `review`, `anomalies_list`, `anomalies_ack`,
+`supervise_status`, `supervise_pause` and `supervise_resume`. `hive init` merges this entry
+into `.mcp.json`:
+
+```json
+{ "mcpServers": { "hive": { "command": "npx", "args": ["-y", "@d86e/hive", "mcp"] } } }
+```
 
 ## Roles
 

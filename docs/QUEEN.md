@@ -348,3 +348,23 @@ Status: proposed | accepted | superseded by NNNN.
 - `dsh-hive-panel` 0.3+ 在初始化后自动把当前会话设为女王，并注入 `.hive/roles/queen.md`
   作为角色契约；`/queen off` 退出。
 - 命令细节与可复制示例见 `.dsh/skills/hive-queen/SKILL.md`。
+
+## 8. 本地与宿主无关的女王入口
+
+不走 DSH 插件时，同一套女王动作有四个入口（细节见 [README 的「模式 C」与「无头服务」](../README.md#mode-c--the-queen-tui)）：
+
+- **终端 TUI（`hive` / `hive tui`）**：看板预览（最新 20 个任务）、对话、事件与输入框；所有
+  可打印字符都是输入，命令走斜杠（`/help`、`/board`、`/events`、`/collapse`、`/think`、
+  `/adapter`、`/install`、`/quit`），tab 切焦点，enter 发送，ctrl-c 退出；思考默认折叠。
+  内嵌循环每 15 秒用探测到的 adapter 跑一轮 `hive-runner supervise --once`。
+- **宿主绑定**：`hive init` 写 Claude Code 的 `.claude/commands/queen.md`（`/queen`）与 Codex
+  的 `.codex/prompts/queen.md`（`/prompts:queen`），两者都要求女王只建任务、不实现。
+- **MCP（`hive mcp`）**：stdio、每行一条 JSON-RPC 2.0 消息，暴露 20 个工具（`board`、
+  `status`、`tasks_*`、`intervene`/`intervene_abort`/`intervene_guide`、`review`、
+  `anomalies_*`、`supervise_*`）；`hive init` 用 `npx -y @d86e/hive mcp` 合并进 `.mcp.json`。
+- **无头服务（`hive supervise run --watch` + `hive service install` / `hive init --service`）**：
+  前台循环，由 systemd `--user` 或 launchd 持有；单元模板在 `templates/service/`，参考副本写
+  `.hive/service/`，hive 从不自己 daemonize。
+
+CLI 动词与 DSH 工具语义一致：`hive intervene` 对应 `queen_intervention`，`hive review`
+写 `arch_review`，`hive anomalies` 处理异常摘要，`hive supervise pause|resume` 写暂停标记。

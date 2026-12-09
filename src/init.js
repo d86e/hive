@@ -5,6 +5,7 @@ import { resolveCore } from "./route.js";
 import { syncAgentsMd } from "./agents-md.js";
 import { installClaudeHook } from "./hooks.js";
 import { BUILTIN_ROLES, backfillBuiltinRoles } from "./roles.js";
+import { installService } from "./service-install.js";
 import { addGitExcludes, displayPath, isTracked } from "./stealth.js";
 
 const ROLE_FILES = BUILTIN_ROLES;
@@ -53,7 +54,7 @@ function mergeMcpServer(target, entry) {
   return "merged (hive MCP server added)";
 }
 
-export function init(repo, { force = false, quiet = false, stealth = false } = {}) {
+export function init(repo, { force = false, quiet = false, stealth = false, service = false } = {}) {
   const steps = [];
   const stateDir = path.join(repo, ".hive");
   const excluded = [];
@@ -197,6 +198,13 @@ export function init(repo, { force = false, quiet = false, stealth = false } = {
       code: excludeResult.file ? 0 : 1,
       note: excludeResult.file ? "excluded " + excluded.length + " path(s)" : "could not resolve .git/info/exclude",
     });
+  }
+
+  // --service finishes the headless setup: unit generated, installed into the
+  // user's service manager, enabled at boot and started now.
+  if (service) {
+    const installed = installService({ repo });
+    steps.push({ label: "service", code: installed.ok ? 0 : 1, note: installed.platform + " " + installed.unitPath });
   }
 
   if (!quiet) {

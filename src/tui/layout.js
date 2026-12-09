@@ -11,6 +11,11 @@ const EVENTS_EXPANDED = 9;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
+/** 0-based row of the prompt: hint rule, gap, prompt, bottom border. */
+export function promptRow(height) {
+  return Math.max(0, height - 2);
+}
+
 export function computeLayout({ height, eventsExpanded = false, chatCollapsed = false, fullBoard = false, taskCount = 20 }) {
   const events = eventsExpanded ? EVENTS_EXPANDED : EVENTS_COLLAPSED;
   const status = { y: 0, height: STATUS };

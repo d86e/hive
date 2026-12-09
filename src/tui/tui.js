@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { ADAPTER_ORDER, INSTALL_PACKAGES, adapterStatus, findAdapter, isExecutable, setAdapter } from "./adapters.js";
 import { loadLiveState } from "./live.js";
 import { inputCursorX, renderFrame } from "./panes.js";
+import { promptRow } from "./layout.js";
 import { createInput, handleKey } from "./input.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
@@ -115,7 +116,7 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     const cursorX = inputCursorX(flags.input, size.cols, t);
     // Park the real cursor on the prompt: the IME draws its preedit there.
     write(SYNC_ON + "\u001b[H" + body
-      + "\u001b[" + size.rows + ";" + (cursorX + 1) + "H" + CURSOR_ON + SYNC_OFF);
+      + "\u001b[" + (promptRow(size.rows) + 1) + ";" + (cursorX + 1) + "H" + CURSOR_ON + SYNC_OFF);
   };
 
   // The monitor is created only after the first frame, so a slow first round

@@ -168,13 +168,15 @@ export function servicePlan({ repo, platform = "systemd", name = DEFAULT_NAME } 
   const serviceName = requireName(name);
   const kind = resolvePlatform(platform);
   const file = serviceFilePath(root, kind, serviceName);
+  // User-level only: no sudo, matching what `hive service install` does.
   if (kind === "systemd") {
     return {
       path: file,
+      unitPath: "~/.config/systemd/user/" + serviceName + ".service",
       install: [
-        "sudo cp " + shellQuote(file) + " /etc/systemd/system/" + serviceName + ".service",
-        "sudo systemctl daemon-reload",
-        "sudo systemctl enable --now " + serviceName + ".service",
+        "cp " + shellQuote(file) + " ~/.config/systemd/user/" + serviceName + ".service",
+        "systemctl --user daemon-reload",
+        "systemctl --user enable --now " + serviceName + ".service",
       ],
     };
   }
@@ -182,9 +184,11 @@ export function servicePlan({ repo, platform = "systemd", name = DEFAULT_NAME } 
   const destination = "~/Library/LaunchAgents/" + label + ".plist";
   return {
     path: file,
+    unitPath: destination,
     install: [
       "cp " + shellQuote(file) + " " + destination,
-      "launchctl load " + destination,
+      "launchctl bootstrap gui/$(id -u) " + destination,
+      "launchctl enable gui/$(id -u)/" + label,
     ],
   };
 }
