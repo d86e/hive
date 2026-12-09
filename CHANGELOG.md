@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.24] - 2026-12-09
+
+### Documentation
+
+- The Chinese README says 任务 everywhere a task is meant: 多张卡/每张卡/一张卡/该卡 are gone, so
+  the wording matches the CLI and the TUI (only 卡在/卡住 as the ordinary verb "stuck" remains).
+
 ## [2.9.23] - 2026-12-09
 
 ### Documentation
