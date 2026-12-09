@@ -7,7 +7,7 @@ import { loadLiveState } from "./live.js";
 import { inputCursorX, renderFrame } from "./panes.js";
 import { promptRow } from "./layout.js";
 import { createInput, handleKey } from "./input.js";
-import { suggest } from "./suggest.js";
+import { COMMAND_NAMES, suggest } from "./suggest.js";
 import { configureWidth } from "./text.js";
 import { createQueen } from "./queen.js";
 import { createMonitor } from "./monitor.js";
@@ -251,8 +251,12 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
       draw();
     });
   };
+  const helpText = () => {
+    const lines = COMMAND_NAMES.map((name) => "/" + name + "  " + (t.commands[name] || ""));
+    return lines.join("\n") + "\n" + t.hint;
+  };
   const COMMANDS = {
-    help: () => state.chat.push({ role: "queen", text: t.help }),
+    help: () => state.chat.push({ role: "queen", text: helpText() }),
     board: () => { flags.fullBoard = !flags.fullBoard; },
     events: () => { flags.eventsExpanded = !flags.eventsExpanded; },
     collapse: () => { flags.chatCollapsed = !flags.chatCollapsed; },
@@ -296,6 +300,12 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
         draw();
         return;
       }
+    }
+    // Escape leaves the full-board view (the palette above consumes it first).
+    if (key === "\u001b" && flags.fullBoard) {
+      flags.fullBoard = false;
+      draw();
+      return;
     }
     const result = handleKey(flags.input, key);
     flags.input = result.state;
