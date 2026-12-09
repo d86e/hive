@@ -2,11 +2,23 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
-**Turn a repository into a team of agents that cannot step on each other.**
+**Several agents on one repository, with git as the state.**
 
-Hive is one command that wires Claude Code, Codex and DeepSeek Harness into a single, git-native
-swarm: a queen plans and dispatches, workers implement and verify, and every decision lives in git
-refs instead of a database. No daemon, no control plane, no service to babysit.
+Hive wires Claude Code, Codex and DeepSeek Harness into one swarm. "Lightweight" is not a slogan —
+it comes from three choices:
+
+- **State lives in git refs, not in a service.** Tasks, leases, verdicts and events are refs: a
+  clone/fetch carries them, and running `hive` needs no database, queue, vector store or memory
+  service — nothing to deploy, back up or migrate.
+- **No new runtime; it schedules the CLIs you already have.** The executors stay claude / codex /
+  dsh. Hive writes the tasks, dispatches them, judges the acceptance command and merges the commit;
+  there is no agent runtime of its own and no resident control plane.
+- **Concurrency comes from git, not from locks.** A claim is a lease with a TTL, conflicts go to
+  git and are recovered by mechanical rules; the card state machine has four states, the task DAG
+  is plain fields, and dispatch evaluates it on the spot.
+
+So the only runtime dependency is Node's built-ins: `npx -y @d86e/hive`, clone, run — working
+within three steps.
 
 ## What you get
 

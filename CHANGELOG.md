@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.8] - 2026-12-09
+
+### Documentation
+
+- The README introduction now explains *how* Hive stays lightweight instead of asserting it:
+  state lives in git refs (no database/queue/vector store/memory service), no new runtime (it
+  schedules the claude/codex/dsh CLIs), and concurrency comes from git leases rather than locks.
+
 ## [2.9.7] - 2026-12-09
 
 ### Changed

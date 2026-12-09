@@ -2,11 +2,19 @@
 
 [中文](README.zh-CN.md) · [English](README.md)
 
-**把一个仓库变成一支不会互相踩脚的智能体团队。**
+**多个智能体在同一个仓库里协作，状态就是 git。**
 
-Hive 用一条命令把 Claude Code、Codex 和 DeepSeek Harness 接成一支 git 原生的蜂群：女王负责
-规划与派发，worker 负责实现与验收，所有决策都活在 git ref 里，而不是某个数据库里。没有守护
-进程、没有控制平面、没有要伺候的服务。
+Hive 用一条命令把 Claude Code、Codex 和 DeepSeek Harness 接成一支蜂群。"轻"不是口号，来自三个
+取舍：
+
+- **状态存 git ref，不存服务。** 任务、租约、裁决、事件都是 ref：clone/fetch 就带走，跑
+  `hive` 不需要数据库、队列、向量库或记忆服务——没有要部署、备份、迁移的东西。
+- **不加新的运行时，只调度你已有的 CLI。** 执行器仍是 claude / codex / dsh：Hive 负责写任务、
+  派发、判定验收、合并提交；没有自己的 agent runtime，也没有常驻控制平面。
+- **并发靠 git，不靠锁。** 认领是带 TTL 的租约，冲突交给 git、按机械规则回收；任务只有四个
+  状态，DAG 是普通字段，派发时现场求值。
+
+所以运行时依赖只有 Node 内置模块：`npx -y @d86e/hive`、clone、跑，三步之内开始干活。
 
 ## 你能得到什么
 
