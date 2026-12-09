@@ -55,6 +55,15 @@ export function pickBox({ env = process.env, override } = {}) {
   return /^(zh|ja|ko)/i.test(tag) ? "ascii" : "unicode";
 }
 
+/**
+ * One paint's body: every row is addressed absolutely. LF-joined output would
+ * scroll the whole screen when the frame is taller than the terminal (board
+ * scrolled off the top); absolute rows clip at the bottom instead.
+ */
+export function paintRows(lines) {
+  return lines.map((line, index) => "\u001b[" + (index + 1) + ";1H" + line + "\u001b[K").join("");
+}
+
 export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   const options = parseArgs(argv);
   const lang = pickLanguage({ override: options.lang });
@@ -128,7 +137,10 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
   // terminals that wrap eagerly and scrolls the whole screen up.
   const ttyCols = process.stdout.columns || 0;
   const ttyRows = process.stdout.rows || 0;
-  const frameCols = () => (ttyCols ? ttyCols - 1 : 80);
+  // Leave two columns unused on the right: macOS terminals draw overlay
+  // scrollbars over the last cells, and a status/footer label placed on the
+  // final column gets visibly clipped ("执行器 cla").
+  const frameCols = () => (ttyCols ? Math.max(40, ttyCols - 2) : 80);
   const size = {
     cols: clampSize(Math.min(options.width ?? frameCols(), frameCols()), frameCols(), 40),
     rows: clampSize(Math.min(options.height ?? (ttyRows || 24), ttyRows || 24), ttyRows || 24, 12),
@@ -143,6 +155,18 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
 
   let done = false;
   const write = (chunk) => process.stdout.write(chunk);
+  // The terminal can be resized behind our back (profile restore, tmux, a
+  // window manager that does not deliver SIGWINCH). Re-read it on every paint
+  // and never trust the size captured at startup.
+  const refreshSize = () => {
+    const nowCols = process.stdout.columns || 0;
+    const nowRows = process.stdout.rows || 0;
+    if (nowCols) {
+      const usable = Math.max(40, nowCols - 2);
+      size.cols = clampSize(Math.min(options.width ?? usable, usable), size.cols, 40);
+    }
+    if (nowRows) size.rows = clampSize(Math.min(options.height ?? nowRows, nowRows), size.rows, 12);
+  };
   // In raw mode a bare LF does not return to column 0; emit CRLF explicitly.
   // Autowrap off: an accidental write in the last column (or an IME preedit
   // wider than the remaining cells) must never scroll the whole frame up.
@@ -157,8 +181,9 @@ export async function runTui(argv = [], { repo = process.cwd() } = {}) {
     }
     // A paint failure must never kill the interface: degrade to one plain line.
     try {
+      refreshSize();
       const lines = frame().split("\n").slice(0, size.rows);
-      const body = lines.map((line) => line + "\u001b[K").join("\r\n");
+      const body = paintRows(lines);
       const cursorX = inputCursorX(flags.input, size.cols, t);
       // Park the real cursor on the prompt: the IME draws its preedit there.
       write(SYNC_ON + "\u001b[H" + body

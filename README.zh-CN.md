@@ -66,7 +66,8 @@ cd your-repo
 hive
 ```
 
-（想显式接、或用 `--stealth`/`--force` 时再跑 `hive init`；不跑它 `hive` 也会替你接好。）
+普通文件夹也可以：目录还不是 Git 仓库时，`hive` 会先替你 `git init`（没装 Git 会提示先安装）。
+想显式接、或用 `--stealth`/`--force` 时再跑 `hive init`；不跑它 `hive` 也会替你接好。
 
 然后在提示框里说你要什么。女王建任务，循环派发，worker 提交，看板往前走。想查看或指挥某一张
 卡，用 `/task` 进入它的子会话，`esc` 回到女王。

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.16] - 2026-12-09
+
+### Fixed
+
+- The status bar and footer reserve two right-hand columns, so macOS overlay scrollbars no longer
+  clip the executor label ("执行器 cla") or the repository name.
+- The frame is painted row by row with absolute cursor positions: a frame taller than the terminal
+  clips at the bottom instead of scrolling the board off the top.
+- Every paint re-reads the terminal size, covering windows resized without a SIGWINCH.
+- A plain folder (no Git repository) is now initialised automatically with git init before hive
+  init, for hive, hive tui and hive init; a missing git gives an explicit "install Git" message.
+  --stealth still refuses to create a repository.
+- Adapter-search tests are isolated from the machine with HIVE_ADAPTER_DIRS, so an installed codex
+  elsewhere no longer breaks the suite.
+
 ## [2.9.15] - 2026-12-09
 
 ### Fixed

@@ -74,8 +74,9 @@ cd your-repo
 hive
 ```
 
-(If you prefer to wire it explicitly, or want to pass `--stealth`/`--force`, run
-`hive init` first; `hive` would have done it anyway.)
+A plain folder is fine: `hive` runs `git init` for you when the directory is not a repository yet
+(install Git first if it is missing). If you prefer to wire it explicitly, or want to pass
+`--stealth`/`--force`, run `hive init` first; `hive` would have done it anyway.
 
 Then just say what you want in the prompt. The queen creates tasks, the loop dispatches them,
 workers commit, and the board moves. `/task` opens one card as a sub-session when you want to

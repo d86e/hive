@@ -402,7 +402,7 @@ test("init enables git rerere once and leaves other config alone", () => {
   assert.equal(config("--get", "hive.keepme").stdout.trim(), "do-not-touch");
 });
 
-test("init fails clearly outside a git repository", () => {
+test("init initialises a plain folder by running git init first", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-nogit-"));
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "hive-nogit-bin-"));
   const env = { ...process.env };
@@ -419,9 +419,10 @@ test("init fails clearly outside a git repository", () => {
   }
 
   const result = hive(dir, env, ["init"]);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /not inside a git repository/);
-  assert.ok(!fs.existsSync(path.join(dir, ".hive")), "nothing is written before the git check");
+  assert.equal(result.status, 0);
+  assert.match(result.stderr, /not a Git repository here/);
+  assert.ok(fs.existsSync(path.join(dir, ".git")), "git init ran");
+  assert.ok(fs.existsSync(path.join(dir, ".hive")), "hive init ran after it");
 });
 
 test("doctor reports the rerere state", () => {

@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+
 import { anomaliesCli, interveneCli, reviewCli, superviseCli } from "./commands.js";
 import { spawnInherit } from "./exec.js";
 import { CORES, ensureCores } from "./deps.js";
@@ -20,12 +22,32 @@ const VERSION = JSON.parse((await import("node:fs")).readFileSync(new URL("../pa
  * One command should be enough: if the repository was never wired, do it now
  * (quietly) instead of asking the user to run `hive init` first.
  */
-function ensureWired(repo) {
+function ensureGitRepo(repo, lang) {
+  const probe = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: repo, encoding: "utf8" });
+  if (probe.status === 0) return { ok: true };
+  if (probe.error) {
+    return { ok: false, error: lang === "zh-CN" ? "未找到 git，请先安装 Git" : "git is not installed; install Git first" };
+  }
+  // One command is the promise: a plain folder is a valid starting point, and
+  // git init is safe (it creates .git and touches nothing else).
+  const made = spawnSync("git", ["init"], { cwd: repo, encoding: "utf8" });
+  if (made.status !== 0) {
+    return { ok: false, error: ((made.stderr || made.stdout || "").trim() || "git init failed") };
+  }
+  process.stderr.write(lang === "zh-CN"
+    ? "hive: 当前目录不是 Git 仓库，已自动 git init\n"
+    : "hive: not a Git repository here — initialised one with git init\n");
+  return { ok: true };
+}
+
+function ensureWired(repo, lang) {
   if (isInitialized(repo)) return { ok: true };
+  const git = ensureGitRepo(repo, lang);
+  if (!git.ok) return git;
   try {
     init(repo, { quiet: true });
   } catch (error) {
-    return { ok: false, error };
+    return { ok: false, error: error && error.message ? error.message : error };
   }
   return { ok: isInitialized(repo) };
 }
@@ -167,7 +189,7 @@ export async function main(argv) {
           + (ready.error ? " (" + ready.error + ")" : "") + "\n");
         return 1;
       }
-      const wired = ensureWired(repo);
+      const wired = ensureWired(repo, lang);
       if (!wired.ok) {
         process.stderr.write("hive: cannot initialize this repository"
           + (wired.error && wired.error.message ? " (" + wired.error.message + ")" : "") + "\n");
@@ -188,6 +210,15 @@ export async function main(argv) {
   }
 
   if (first === "init") {
+    // --stealth writes .git/info/exclude: auto-creating a repo there would
+    // defeat the "touch nothing" promise, so it keeps refusing outside Git.
+    if (!rest.includes("--stealth")) {
+      const git = ensureGitRepo(repo, lang);
+      if (!git.ok) {
+        process.stderr.write("hive init: " + git.error + "\n");
+        return 1;
+      }
+    }
     return init(repo, {
       force: rest.includes("--force"),
       stealth: rest.includes("--stealth"),
@@ -213,7 +244,7 @@ export async function main(argv) {
       return 1;
     }
     if (process.stdin.isTTY) {
-      const wired = ensureWired(repo);
+      const wired = ensureWired(repo, lang);
       if (!wired.ok) {
         process.stderr.write("hive: cannot initialize this repository\n");
         return 1;
@@ -230,7 +261,7 @@ export async function main(argv) {
       return 1;
     }
     if (process.stdin.isTTY && process.stdout.isTTY) {
-      const wired = ensureWired(repo);
+      const wired = ensureWired(repo, lang);
       if (!wired.ok) {
         process.stderr.write("hive: cannot initialize this repository\n");
         return 1;

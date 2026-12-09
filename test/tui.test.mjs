@@ -7,6 +7,7 @@ import { renderFrame } from "../src/tui/panes.js";
 import { demoState } from "../src/tui/demo.js";
 import { messages } from "../src/tui/i18n.js";
 import { normalizeCommand, suggest } from "../src/tui/suggest.js";
+import { paintRows } from "../src/tui/tui.js";
 import { findTask, readLimits, setLimit, setPaused, splitArgs } from "../src/tui/actions.js";
 import { deepSearchAdapter, findNamedAdapter, getPreferredAdapter, setPreferredAdapter } from "../src/tui/adapters.js";
 import { firstSelectable, groupTasks, nextSelectable } from "../src/tui/actions.js";
@@ -151,7 +152,7 @@ test("the executor search reaches beyond PATH", (t) => {
   writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   const found = deepSearchAdapter({ repo: join(home, "repo"), env: { HOME: home, PATH: "" } });
   assert.equal(found && found.adapter, "claude");
-  assert.equal(deepSearchAdapter({ repo: join(home, "repo"), env: { HOME: join(home, "empty"), PATH: "" } }), null);
+  assert.equal(deepSearchAdapter({ repo: join(home, "repo"), env: { HOME: join(home, "empty"), PATH: "", HIVE_ADAPTER_DIRS: join(home, "empty") } }), null);
 });
 
 test("card lookup matches by id or unique title fragment", () => {
@@ -599,4 +600,14 @@ test("a render failure becomes a fallback frame, never an exception", () => {
   });
   assert.equal(lines.length, 24);
   assert.ok(lines.join("\n").includes("render error"));
+});
+
+test("a paint addresses every row absolutely so it can never scroll the frame", () => {
+  const esc = String.fromCharCode(27);
+  const paint = paintRows(["status", "board", "chat"]);
+  assert.ok(paint.includes(esc + "[1;1Hstatus" + esc + "[K"));
+  assert.ok(paint.includes(esc + "[2;1Hboard" + esc + "[K"));
+  assert.ok(paint.includes(esc + "[3;1Hchat" + esc + "[K"));
+  assert.ok(!paint.includes(String.fromCharCode(10)), "no line feed: a tall frame must clip, not scroll");
+  assert.ok(!paint.includes(String.fromCharCode(13)), "no carriage return either");
 });

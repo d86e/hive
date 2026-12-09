@@ -109,6 +109,11 @@ export function findAdapter({ env = process.env, repo } = {}) {
 
 /** Locations a user-installed CLI commonly lands in, beyond PATH. */
 export function candidateDirs(env = process.env) {
+  // Explicit list wins: tests and locked-down machines can restrict the search
+  // to exactly these directories instead of every well-known install prefix.
+  if (typeof env.HIVE_ADAPTER_DIRS === "string" && env.HIVE_ADAPTER_DIRS !== "") {
+    return env.HIVE_ADAPTER_DIRS.split(":").filter((dir) => dir !== "" && dir !== ".");
+  }
   const home = env.HOME || env.USERPROFILE || "";
   const dirs = [
     path.join(home, ".local", "bin"),
