@@ -40,7 +40,11 @@ export function computeLayout({ height, eventsExpanded = false, chatCollapsed = 
   // Never let the minimum board push the queen off a short window.
   const maxRows = Math.max(3, budget - CHAT_MIN_ROWS);
   const low = Math.min(BOARD_MIN_ROWS, maxRows);
-  let rows = clamp(Math.min(BOARD_MAX_ROWS, maxRows), low, BOARD_MAX_ROWS);
+  // The board keeps about 2/5 of the window: enough for a glance, never so tall
+  // that the queen's conversation is squeezed out.
+  const shareRows = Math.max(3, Math.floor(height * 0.4) - BOARD_CHROME);
+  const cap = Math.min(BOARD_MAX_ROWS, shareRows, maxRows);
+  let rows = clamp(Math.min(cap, maxRows), Math.min(low, cap), cap);
   let chat = height - STATUS - FOOTER - events - BOARD_CHROME - rows;
   const floor = chatCollapsed ? CHAT_CHROME + 2 : CHAT_MIN_ROWS;
   if (chat < floor) {
