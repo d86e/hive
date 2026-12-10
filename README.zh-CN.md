@@ -132,6 +132,9 @@ DSH 插件管理器的更新按钮也受同一限制，发版当天可能显示�
 
 CLI profile（如 `web`）用 `--profile web`，然后用 `dsh web` 重启。
 
+`desktop` profile 归 Electron 应用独占，npm 安装的 `dsh` 会被拒绝；改用 DSH Desktop 自带的 CLI（macOS）：
+`"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add 'dsh-hive-panel@^2.1.3'`。
+
 **重启 DSH Desktop。** 只刷新页面不够——宿主插件在启动时加载。
 
 然后在蜂群标签页里打开你的仓库：已初始化的仓库会自动成为女王，面板也会把它自动注册给

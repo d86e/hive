@@ -147,6 +147,10 @@ release can briefly show "already up to date"; the explicit add is the reliable 
 
 For a CLI profile such as `web`, use `--profile web` and restart with `dsh web`.
 
+The `desktop` profile is reserved for the Electron app; an npm-installed `dsh` refuses it.
+Use the CLI shipped with DSH Desktop (macOS):
+`"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add 'dsh-hive-panel@^2.1.3'`.
+
 **Restart DSH Desktop.** Refreshing the page is not enough: host plugins are loaded at boot.
 
 Then open your repository in the Hive tab. An initialised repository becomes the queen, and the
