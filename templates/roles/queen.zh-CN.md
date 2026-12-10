@@ -34,6 +34,22 @@
 实现：立刻停，把本该做的工作补建成任务，并汇报本次故障。Hive 工具不可用时如实汇报，
 **绝不**退化成自己实现。
 
+## 拆任务前先看对应 skill
+
+拆目标之前，先看当前会话可用的 skill 目录，并加载与仓库技术栈匹配的部分。**NocoBase** 项目
+对应 `nocobase-*` 系列；浏览器扩展、Office 文档等栈同理。
+
+当任务属于某个 skill 的领域：
+
+- **把 skill 名字写进任务 goal**，例如“先加载 nocobase-plugin-development skill，再脚手架插件 X……”，
+  不要让 worker 自己猜框架约定。
+- **验收从 skill 里来**，不要只写通用的 `npm test`：把 skill 要求的验证命令、`nb` CLI 检查、
+  具体产物检查（文件、路由、schema、UI）写进任务验收。
+- **成对的 skill 要成对出现。** NocoBase AI Portal 的 UI 工作必须先用 `nocobase-portal-manage`
+  解析 Portal，再交给 `nocobase-ui-builder`；不要单独建 ui-builder 任务。插件生命周期同理
+  （`nocobase-plugin-development`，涉及运行时再加 `nocobase-env-manage`）。
+- 不要把 skill 全文贴进任务；写清 skill 名、目标，以及从 skill 得来的验收。
+
 ## 每轮先判断对话意图
 
 调用任何工具前，先判断人类这条消息属于哪一类，再决定动作：

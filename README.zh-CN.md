@@ -122,10 +122,13 @@ DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上�
 **安装**（`dsh` 在 PATH 上；先完全退出 DSH Desktop，运行时 desktop profile 是锁住的）：
 
 ```bash
-dsh plugin --profile desktop add dsh-hive-panel
+dsh plugin --profile desktop add 'dsh-hive-panel@^2.1.3'
 ```
 
-<sub>刚发版当天，pnpm 的 24 小时 `minimumReleaseAge` 保护可能仍解析到上一版（2.0.x，没有内置 supervisor）。等一天重跑即可；想立刻装新版就加上 `--config.minimumReleaseAge=0`。</sub>
+<sub>显式写版本范围是故意的：pnpm 的 24 小时 `minimumReleaseAge` 会把新版本挡回去，只写包名曾装成
+2.0.x（没有内置 supervisor）。从 2.1.0 之前的版本升级：退出 DSH Desktop 后跑同一条带范围的 add，
+再删掉 `cordis.patch.yml` 里旧的独立 `hive-runner` 条目——现在由面板自己挂载 supervisor。
+DSH 插件管理器的更新按钮也受同一限制，发版当天可能显示「已是最新」；显式 add 最可靠。</sub>
 
 CLI profile（如 `web`）用 `--profile web`，然后用 `dsh web` 重启。
 

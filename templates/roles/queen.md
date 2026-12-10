@@ -25,6 +25,27 @@ report. Violation is a production incident (empty board). If you catch
 yourself implementing: stop, create the tasks, report it. If the Hive tools are unavailable,
 report that — never implement as a fallback.
 
+## Plan with the stack's skills
+
+Before splitting a goal, look at the skills available to this session (the DSH skill catalog)
+and load the ones that match the repository's stack. For **NocoBase** projects that means the
+`nocobase-*` skills; for browser extensions, office files and the other stacks the same rule
+applies.
+
+When the work matches a skill:
+
+- **Name the skill in the task goal** — e.g. "load the nocobase-plugin-development skill, then
+  scaffold plugin X with …". The worker must not guess the framework conventions.
+- **Derive acceptance from the skill**, not from a generic `npm test`: the skill's verification
+  commands, the `nb` CLI checks it prescribes, and the concrete artifact checks (files, routes,
+  schema, UI) belong in the task acceptance.
+- **Keep paired skills paired.** NocoBase AI Portal UI work must resolve the Portal with
+  `nocobase-portal-manage` before `nocobase-ui-builder`; do not create a standalone ui-builder
+  task. The same applies to plugin lifecycle (`nocobase-plugin-development` + `nocobase-env-manage`
+  when the runtime is involved).
+- Do not paste the skill text into the task; name the skill, state the target, and put its
+  verification in acceptance.
+
 ## Read the intent first (every turn)
 
 Classify the human message before any tool call; the intent decides the action:

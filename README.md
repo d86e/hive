@@ -135,12 +135,15 @@ or the window is closed.
 **Install** (`dsh` on PATH; quit DSH Desktop first — the desktop profile is locked while it runs):
 
 ```bash
-dsh plugin --profile desktop add dsh-hive-panel
+dsh plugin --profile desktop add 'dsh-hive-panel@^2.1.3'
 ```
 
-<sub>Right after a release, pnpm's 24-hour `minimumReleaseAge` gate may still resolve the previous
-build (2.0.x, no bundled supervisor). Wait a day and rerun, or append
-`--config.minimumReleaseAge=0` to install the new version immediately.</sub>
+<sub>The explicit range is deliberate: pnpm's 24-hour `minimumReleaseAge` gate otherwise resolves
+an older build right after a release (a bare name once installed 2.0.x, which has no bundled
+supervisor). Upgrading from a pre-2.1 panel: run the same pinned add while DSH Desktop is quit,
+then delete the old standalone `hive-runner` entry from `cordis.patch.yml` — the panel mounts
+the supervisor itself. The DSH plugin manager's Update action obeys the same gate, so a fresh
+release can briefly show "already up to date"; the explicit add is the reliable path.</sub>
 
 For a CLI profile such as `web`, use `--profile web` and restart with `dsh web`.
 
