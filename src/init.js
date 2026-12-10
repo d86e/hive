@@ -63,6 +63,53 @@ export function isInitialized(repo) {
   }
 }
 
+/** Runtime state hive generates: ignored by the baseline commit, never staged. */
+const BASELINE_IGNORES = ['.hive/runs/', '.hive/events.jsonl'];
+
+/**
+ * git init alone leaves an unborn branch: workers and merge-on-commit need a HEAD, and a
+ * new project has no .gitignore (so a blanket add would swallow user docs and hive state).
+ * Create ONE empty baseline commit instead of staging anything, and add the hive runtime
+ * entries to .gitignore when the file exists or has to be created. Idempotent: a repo
+ * that already has a commit is left alone.
+ *
+ * @returns {{ created: boolean, note: string }}
+ */
+export function ensureBaselineCommit(repo) {
+  const head = capture("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: repo });
+  if (head.code === 0) return { created: false, note: "kept (HEAD present)" };
+  // Write the ignore entries but never stage anything: the baseline is a pure empty-tree
+  // commit, so files the user (or a previous hive run) staged can never leak into it.
+  const ignorePath = path.join(repo, ".gitignore");
+  let ignore = "";
+  try {
+    ignore = fs.readFileSync(ignorePath, "utf8");
+  } catch {
+    ignore = "";
+  }
+  const missing = BASELINE_IGNORES.filter((entry) => !ignore.split(/\r?\n/).includes(entry));
+  if (missing.length > 0) {
+    const prefix = ignore === "" || ignore.endsWith("\n") ? ignore : ignore + "\n";
+    fs.writeFileSync(ignorePath, prefix + missing.join("\n") + "\n");
+  }
+  const tree = capture("git", ["hash-object", "-t", "tree", "/dev/null"], { cwd: repo });
+  const treeSha = tree.code === 0 ? tree.stdout.trim() : "";
+  if (treeSha === "") return { created: false, note: "skipped (cannot build an empty tree)" };
+  const message = "chore: hive baseline";
+  let made = capture("git", ["commit-tree", treeSha, "-m", message], { cwd: repo });
+  if (made.code !== 0) {
+    // A fresh machine may lack user.name/user.email; the baseline is hive's own commit.
+    made = capture("git", [
+      "-c", "user.name=Hive", "-c", "user.email=hive@localhost",
+      "commit-tree", treeSha, "-m", message,
+    ], { cwd: repo });
+  }
+  const sha = made.code === 0 ? made.stdout.trim() : "";
+  if (sha === "") return { created: false, note: "skipped (" + (made.stderr.trim() || "git commit-tree failed") + ")" };
+  const updated = capture("git", ["update-ref", "HEAD", sha], { cwd: repo });
+  if (updated.code !== 0) return { created: false, note: "skipped (" + (updated.stderr.trim() || "git update-ref failed") + ")" };
+  return { created: true, note: missing.length > 0 ? "created (empty commit + .gitignore)" : "created (empty commit)" };
+}
 export function init(repo, { force = false, quiet = false, stealth = false, service = false } = {}) {
   const steps = [];
   const stateDir = path.join(repo, ".hive");
@@ -214,6 +261,14 @@ export function init(repo, { force = false, quiet = false, stealth = false, serv
   if (service) {
     const installed = installService({ repo });
     steps.push({ label: "service", code: installed.ok ? 0 : 1, note: installed.platform + " " + installed.unitPath });
+  }
+
+  // A repository without HEAD blocks every worker: make the baseline commit once, here,
+  // instead of asking the human to stage and commit (which would stage their docs and
+  // hive state too). Stealth promises nothing tracked is modified, so it opts out.
+  if (!stealth) {
+    const baseline = ensureBaselineCommit(repo);
+    steps.push({ label: "git baseline", code: 0, note: baseline.note });
   }
 
   if (!quiet) {

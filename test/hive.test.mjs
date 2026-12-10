@@ -658,3 +658,54 @@ test("hive refuses to initialise the user's home directory", () => {
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+function plainDir(env) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hive-plain-"));
+  return { dir, env };
+}
+
+test("init in a plain folder creates an empty baseline commit so HEAD exists", () => {
+  const { dir, env } = plainDir(fixture().env);
+  try {
+    fs.writeFileSync(path.join(dir, "user-doc.txt"), "user content\n");
+    const result = hive(dir, env, ["init"]);
+    assert.equal(result.status, 0, result.stderr);
+    const head = spawnSync("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: dir, encoding: "utf8" });
+    assert.equal(head.status, 0, "init must leave a HEAD");
+    const commit = spawnSync("git", ["cat-file", "-p", "HEAD"], { cwd: dir, encoding: "utf8" }).stdout;
+    assert.match(commit, /tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904/, "the baseline commit is an empty tree");
+    assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /\.hive\/runs\//);
+    const status = spawnSync("git", ["status", "--porcelain", "user-doc.txt"], { cwd: dir, encoding: "utf8" }).stdout;
+    assert.match(status, /^\?\?/, "the user file stays untracked");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("init repairs an initialised repository that never had a commit", () => {
+  const { dir, env } = plainDir(fixture().env);
+  try {
+    spawnSync("git", ["init", "-q"], { cwd: dir });
+    fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".hive", "roles.yaml"), "coder:\n  prompt: .hive/roles/coder.md\n");
+    const result = hive(dir, env, ["init"]);
+    assert.equal(result.status, 0, result.stderr);
+    const subject = spawnSync("git", ["log", "--format=%s", "-1"], { cwd: dir, encoding: "utf8" }).stdout.trim();
+    assert.equal(subject, "chore: hive baseline");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("init keeps an existing HEAD", () => {
+  const { dir, env } = fixture();
+  try {
+    const before = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).stdout.trim();
+    const result = hive(dir, env, ["init"]);
+    assert.equal(result.status, 0, result.stderr);
+    const after = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).stdout.trim();
+    assert.equal(after, before);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
