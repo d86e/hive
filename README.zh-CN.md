@@ -122,7 +122,7 @@ DSH 自带 Hive 面板：看板、女王对话、按角色的智能体并发上�
 **安装**（`dsh` 在 PATH 上；先完全退出 DSH Desktop，运行时 desktop profile 是锁住的）：
 
 ```bash
-dsh plugin --profile desktop add 'dsh-hive-panel@^2.1.3'
+dsh plugin --profile desktop add 'dsh-hive-panel@^2.1.4'
 ```
 
 <sub>显式写版本范围是故意的：pnpm 的 24 小时 `minimumReleaseAge` 会把新版本挡回去，只写包名曾装成
@@ -133,7 +133,7 @@ DSH 插件管理器的更新按钮也受同一限制，发版当天可能显示�
 CLI profile（如 `web`）用 `--profile web`，然后用 `dsh web` 重启。
 
 `desktop` profile 归 Electron 应用独占，npm 安装的 `dsh` 会被拒绝；改用 DSH Desktop 自带的 CLI（macOS）：
-`"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add 'dsh-hive-panel@^2.1.3'`。
+`"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add 'dsh-hive-panel@^2.1.4'`。
 
 **重启 DSH Desktop。** 只刷新页面不够——宿主插件在启动时加载。
 
