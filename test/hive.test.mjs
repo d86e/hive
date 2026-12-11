@@ -317,11 +317,15 @@ test("init chains the three tools and writes role files", () => {
   assert.match(skill, /hive_ops/);
   assert.match(skill, /setsid/);
   // Terminology: user-facing text says "task", never "卡"/"card" (tool args such
-  // as `card=`/`cards=` are code identifiers and excluded).
-  assert.doesNotMatch(queen, /\bcard(?:s)?\b(?!\s*=)/i);
-  assert.doesNotMatch(skill, /\bcard(?:s)?\b(?!\s*=)/i);
-  assert.doesNotMatch(queenZh, /卡/);
-  assert.doesNotMatch(skill, /卡/);
+  // as `card=`/`cards=` are code identifiers and excluded). The enforced vocabulary
+  // rule must quote the words it bans, so its section is exempt from the scan.
+  const withoutVocabulary = (text) => text
+    .replace(/## Vocabulary \(hard rule\)[\s\S]*?(?=\n## )/, "")
+    .replace(/## 术语（硬规则）[\s\S]*?(?=\n## )/, "");
+  assert.doesNotMatch(withoutVocabulary(queen), /\bcard(?:s)?\b(?!\s*=)/i);
+  assert.doesNotMatch(withoutVocabulary(skill), /\bcard(?:s)?\b(?!\s*=)/i);
+  assert.doesNotMatch(withoutVocabulary(queenZh), /卡/);
+  assert.doesNotMatch(withoutVocabulary(skill), /卡/);
 });
 
 test("init --force rewrites built-in contracts and keeps custom role files", () => {

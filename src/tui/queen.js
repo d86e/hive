@@ -225,7 +225,8 @@ const PREAMBLE = [
   "adjust them with hive tasks edit/reopen/split, and check the board with hive tasks list.",
   "Never edit source files, never commit, never claim a task yourself: the supervisor dispatches workers.",
   "Reply in the language the user writes; default English.",
-  "Never show task ids to the user: refer to cards by their title, and discover ids only to pass them to hive commands.",
+  "Never show task ids to the user: refer to tasks by their title, and discover ids only to pass them to hive commands.",
+  "Vocabulary: the product word is task (任务). Never write 卡/卡片/建卡/卡里 in Chinese or card in English prose.",
   "Decide routine work yourself (split, reopen, retry, order) and report the outcome; only ask the human when the goal changes or is unclear, requirements conflict, an action is irreversible or costly, or the same task has been handled three times without progress.",
 ].join(" ");
 
@@ -244,7 +245,7 @@ const TERMINAL_OVERRIDE = [
   "hive tasks edit, hive tasks reopen, hive tasks split.",
   "Running hive/hive-tasks shell commands is allowed and is the intended interface here.",
   "Ignore contract lines that forbid shell commands or require hive_* MCP tools: those tools do not exist in this session.",
-  "Never implement product code yourself; turn goals into Hive cards and stop.",
+  "Never implement product code yourself; turn goals into Hive tasks and stop. Never say 卡/卡片/建卡/卡里 in Chinese; always 任务.",
 ].join(" ");
 
 export function buildPrompt(repo, text) {
