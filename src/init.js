@@ -237,13 +237,17 @@ export function init(repo, { force = false, quiet = false, stealth = false, serv
   }
 
   const agentsBlock = fs.readFileSync(template("AGENTS.md"), "utf8");
-  if (stealth && isTracked(repo, "AGENTS.md")) {
-    skipped.push("AGENTS.md (tracked)");
-    steps.push({ label: "AGENTS.md", code: 0, note: "skipped (tracked)" });
-  } else {
-    const agents = syncAgentsMd(repo, agentsBlock);
-    steps.push({ label: "AGENTS.md", code: 0, note: agents.changed ? "synced" : "kept" });
-    if (stealth) excluded.push("AGENTS.md");
+  // Both host files carry the SAME managed block: Codex/DSH read AGENTS.md, Claude Code
+  // reads CLAUDE.md. Keeping one block source in both files prevents divergent rules.
+  for (const hostFile of ["AGENTS.md", "CLAUDE.md"]) {
+    if (stealth && isTracked(repo, hostFile)) {
+      skipped.push(hostFile + " (tracked)");
+      steps.push({ label: hostFile, code: 0, note: "skipped (tracked)" });
+      continue;
+    }
+    const agents = syncAgentsMd(repo, agentsBlock, hostFile);
+    steps.push({ label: hostFile, code: 0, note: agents.changed ? "synced" : "kept" });
+    if (stealth) excluded.push(hostFile);
   }
 
   if (stealth) {

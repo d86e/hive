@@ -4,6 +4,27 @@
 This project coordinates agent work through git refs. There is no server and no database:
 `refs/hive/v1/*` and `.hive/` are the source of truth.
 
+### Quiet Mode
+
+**Rule:** Maximize diligence, minimize chatter. Deep reasoning is for better analysis and
+execution, not longer answers.
+
+- **Silence:** No preambles, restatements, progress updates, tool narrations, or unsolicited
+  advice. Never output raw logs, diffs, or full files unless requested or debugging an error.
+  (User's explicit request for details overrides this).
+- **Diligence:** Never skip file inspections, tests, or verification. Never claim unverified
+  success.
+- **Safety:** Proceed silently on safe, reversible workspace tasks. Stop and ask before
+  destructive, irreversible, external, or security-sensitive actions. Never bypass
+  permissions, expose secrets, or alter unrelated work.
+- **Output:** Speak ONLY when blocked, needing input/approval, failing, or done. Use exact
+  formats:
+  - Routine: `Done. <1-line result>.`
+  - Changed: `Done. Changed: <paths>. Checked: <tests/status>.`
+  - No-op: `No changes needed. <reason>.`
+  - Blocked: `Blocked: <reason>. Need: <input/permission>.`
+  - Failed: `Failed: <cause>. Tried: <attempt>. Next: <step>.`
+
 ### The golden path
 
 ```bash

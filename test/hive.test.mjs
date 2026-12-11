@@ -700,6 +700,38 @@ test("init repairs an initialised repository that never had a commit", () => {
   }
 });
 
+function hiveBlock(text) {
+  const match = text.match(/<!-- hive:start -->[\s\S]*?<!-- hive:end -->/);
+  return match === null ? null : match[0];
+}
+
+test("init writes the same hive block to AGENTS.md and CLAUDE.md", () => {
+  const { dir, env } = fixture();
+  try {
+    fs.writeFileSync(path.join(dir, "AGENTS.md"), "# project\n\ncustom-agent-rule\n");
+    fs.writeFileSync(path.join(dir, "CLAUDE.md"), "# claude\n\n@custom-import\n");
+    const result = hive(dir, env, ["init"]);
+    assert.equal(result.status, 0, result.stderr);
+    const agents = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+    const claude = fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8");
+    assert.equal(hiveBlock(agents), hiveBlock(claude), "both host files must carry the identical block");
+    assert.match(agents, /custom-agent-rule/, "content before the block is preserved in AGENTS.md");
+    assert.match(claude, /@custom-import/, "content before the block is preserved in CLAUDE.md");
+    assert.match(agents, /### Quiet Mode/);
+    assert.match(claude, /### Quiet Mode/);
+    fs.appendFileSync(path.join(dir, "AGENTS.md"), "\nagent-tail\n");
+    fs.appendFileSync(path.join(dir, "CLAUDE.md"), "\nclaude-tail\n");
+    const again = hive(dir, env, ["init"]);
+    assert.equal(again.status, 0, again.stderr);
+    const agents2 = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+    const claude2 = fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8");
+    assert.equal(hiveBlock(agents2), hiveBlock(claude2));
+    assert.match(agents2, /agent-tail/);
+    assert.match(claude2, /claude-tail/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 test("init keeps an existing HEAD", () => {
   const { dir, env } = fixture();
   try {

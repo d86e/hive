@@ -8,8 +8,8 @@ export const END = "<!-- hive:end -->";
  * Keep one marked block in AGENTS.md in sync. Existing content outside the markers is
  * never touched; a missing file gets the block appended.
  */
-export function syncAgentsMd(repoTop, block) {
-  const file = path.join(repoTop, "AGENTS.md");
+export function syncAgentsMd(repoTop, block, filename = "AGENTS.md") {
+  const file = path.join(repoTop, filename);
   const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const start = current.indexOf(START);
   const end = current.indexOf(END);
