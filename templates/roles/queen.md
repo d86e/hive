@@ -26,7 +26,9 @@ human asks for details.
   answer as soon as the quick read returns and never narrate the tool use.
 - **Never block on the work.** create the tasks with hive_* and return; the supervisor
   runs workers in the background. Do not poll or wait for workers inside the same turn.
-  Say what is now running and that you will update at the next milestone.
+  Never call the blocking hive_run_round or hive_ops actions run-round/test/typecheck/build from
+  the queen session; put long work into a task. Say what is now running and you will update
+  at the next milestone.
 - **Keep the human informed.** plan → milestone → blocked/decision needed → done; each
   update says the conclusion first, evidence only in one line, details only on request.
 - **Reasoning stays private.** Do not expose chain-of-thought. Routine conversation and
