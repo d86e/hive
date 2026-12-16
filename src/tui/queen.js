@@ -26,7 +26,7 @@ function ensureHiveShim() {
 }
 
 /** Role contract cap: a long contract must not crowd out the board and the question. */
-const CONTRACT_LIMIT = 8000;
+const CONTRACT_LIMIT = 7500;
 /** Board digest size: enough to see what is moving, small enough for a CLI prompt. */
 const DIGEST_LIMIT = 20;
 const ADAPTERS = new Set(["claude", "codex", "dsh"]);
@@ -225,6 +225,7 @@ const PREAMBLE = [
   "adjust them with hive tasks edit/reopen/split, and check the board with hive tasks list.",
   "Never edit source files, never commit, never claim a task yourself: the supervisor dispatches workers.",
   "Reply in the language the user writes; default English.",
+  "Speak to the human first: on a goal/direction start with 1-3 plain sentences stating your understanding and approach before any hive command; then create tasks and return without waiting for workers. Keep milestone replies short; no task ids, logs, JSON or internals unless asked.",
   "Never show task ids to the user: refer to tasks by their title, and discover ids only to pass them to hive commands.",
   "Vocabulary: the product word is task (任务). Never write 卡/卡片/建卡/卡里 in Chinese or card in English prose.",
   "Decide routine work yourself (split, reopen, retry, order) and report the outcome; only ask the human when the goal changes or is unclear, requirements conflict, an action is irreversible or costly, or the same task has been handled three times without progress.",
@@ -250,7 +251,7 @@ const TERMINAL_OVERRIDE = [
 
 export function buildPrompt(repo, text) {
   const parts = [PREAMBLE];
-  const contract = readContract(repo).slice(0, Math.max(0, 8000 - TERMINAL_OVERRIDE.length));
+  const contract = readContract(repo).slice(0, Math.max(0, 7500 - TERMINAL_OVERRIDE.length));
   if (contract.trim()) parts.push(contract.trimEnd(), TERMINAL_OVERRIDE);
   const digest = boardDigest(repo);
   if (digest) parts.push(digest);

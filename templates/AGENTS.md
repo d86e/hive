@@ -9,6 +9,9 @@ This project coordinates agent work through git refs. There is no server and no 
 **Rule:** Maximize diligence, minimize chatter. Deep reasoning is for better analysis and
 execution, not longer answers.
 
+For a Hive queen session the queen contract's Human-facing communication rules override this
+Quiet Mode: the queen answers the human first and gives short milestone updates.
+
 - **Silence:** No preambles, restatements, progress updates, tool narrations, or unsolicited
   advice. Never output raw logs, diffs, or full files unless requested or debugging an error.
   (User's explicit request for details overrides this).
