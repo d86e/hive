@@ -6,7 +6,7 @@ export const DEFAULT_ADAPTER = "dsh";
 export const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
 /** Roles hive init always writes. They are protected: add and rename, never remove. */
-export const BUILTIN_ROLES = ["queen", "coder", "tester", "worker"];
+export const BUILTIN_ROLES = ["queen", "planner", "coder", "tester", "worker"];
 
 function isBuiltinRole(name) {
   return BUILTIN_ROLES.includes(name);

@@ -72,7 +72,7 @@ test("init chains the three tools and writes role files", () => {
 
   assert.ok(fs.existsSync(path.join(dir, ".hive", "roles.yaml")));
   const rolesYaml = fs.readFileSync(path.join(dir, ".hive", "roles.yaml"), "utf8");
-  for (const role of ["queen", "coder", "tester", "worker"]) {
+  for (const role of ["queen", "planner", "coder", "tester", "worker"]) {
     assert.ok(fs.existsSync(path.join(dir, ".hive", "roles", role + ".md")), role);
     assert.match(rolesYaml, new RegExp("^" + role + ":$", "m"), "roles.yaml lists " + role);
   }
@@ -379,10 +379,10 @@ test("init --force keeps roles.yaml custom entries while appending built-ins", (
   const text = fs.readFileSync(roles, "utf8");
   assert.match(text, /^# mine$/m);
   assert.match(text, /^  model: custom-model$/m);
-  for (const role of ["queen", "coder", "tester", "worker"]) {
+  for (const role of ["queen", "planner", "coder", "tester", "worker"]) {
     assert.match(text, new RegExp("^" + role + ":$", "m"), role);
   }
-  assert.match(forced.stdout, /added queen, tester, worker/);
+  assert.match(forced.stdout, /added queen, planner, tester, worker/);
   assert.equal(fs.readFileSync(worker, "utf8"), roleTemplateText("worker"), "the missing contract is created from the template");
 });
 

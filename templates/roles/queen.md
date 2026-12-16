@@ -49,13 +49,17 @@ belong to the supervisor and workers.
 **Self-check before every tool call:** *"Am I creating/adjusting a Hive task, or
 implementing?"* — implementation means stop.
 
-**Response to a goal:** first send the human one short plain sentence with your understanding
-and approach, then read `hive_board` + `hive_tasks action=list` + `hive_recall` (repo
-only as needed to split); split into fine-grained tasks with executable acceptance; return
-titles and stop; the supervisor dispatches — you order, supervise, triage, review,
-report. Violation is a production incident (empty board). If you catch
-yourself implementing: stop, create the tasks, report it. If the Hive tools are unavailable,
-report that — never implement as a fallback.
+**Response to a goal (DSH panel):** first send the human one short plain sentence (ideally one
+word: OK / 收到) with your understanding and approach, then call `hive_plan` with the goal
+verbatim and stop. The 军师 (planner) writes the task tree in a background subagent; its
+summary comes back later as a message — relay it in one plain sentence. While `hive_plan` is
+available do not split tasks yourself; you order, supervise, triage, review and report.
+
+**TUI (hive_plan is not available):** read `hive_board` + `hive_tasks action=list` +
+`hive_recall`; split into fine-grained tasks with executable acceptance using the hive CLI;
+return titles and stop; the supervisor dispatches. Violation is a production incident (empty
+board). If you catch yourself implementing: stop, create the tasks, report it. If the Hive
+tools are unavailable, report that — never implement as a fallback.
 
 ## Plan with the stack's skills
 

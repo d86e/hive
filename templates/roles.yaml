@@ -1,9 +1,11 @@
 # Hive roles: each one maps to an adapter, a model and a contract file.
-# The four built-in roles (queen, coder, tester, worker) are written by hive init;
+# The five built-in roles (queen, planner, coder, tester, worker) are written by hive init;
 # hive roles rm refuses them, and hive init --force backfills any that are missing.
 # Uncomment model/adapter when you want per-role routing.
 queen:
   prompt: .hive/roles/queen.md
+planner:
+  prompt: .hive/roles/planner.md
 coder:
   prompt: .hive/roles/coder.md
 tester:
